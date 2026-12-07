@@ -51,7 +51,7 @@ export default function TripScreen() {
     destinationPrayerDay(trip, settings, day)
       .then(setPrayer)
       .catch(() => setPrayerFailed(true));
-  }, [trip?.id, trip?.latitude, trip?.longitude, trip?.start_date, settings?.method, settings?.hanafiAsr]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [trip?.id, trip?.latitude, trip?.longitude, trip?.start_date, settings?.method, settings?.methodChosen, settings?.hanafiAsr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => {
     const map = new Map<string, ChecklistItem[]>();

@@ -33,7 +33,7 @@ import {
 import { LocationPicker, locateDevice } from '@/components/location/location-picker';
 import { useSavedLocation } from '@/lib/geo/location';
 import {
-  CALCULATION_METHODS,
+  CALCULATION_METHODS, autoMethodLabel, methodSelectValue, withMethodChoice,
   PRAYER_ORDER,
   computeCurrentPrayer,
   fetchPrayerDay,
@@ -69,14 +69,15 @@ function SettingsPopover({
         <div className="space-y-1.5">
           <Label>{tr('Calculation method')}</Label>
           <Select
-            value={String(settings.method)}
-            onValueChange={(v) => onChange({ ...settings, method: Number(v) })}
+            value={methodSelectValue(settings)}
+            onValueChange={(v) => onChange(withMethodChoice(settings, v))}
           >
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {CALCULATION_METHODS.map((m) => (
+              <SelectItem value="auto">{autoMethodLabel()}</SelectItem>
+                    {CALCULATION_METHODS.map((m) => (
                 <SelectItem key={m.id} value={String(m.id)}>
                   {trn(m.name)} <span className="text-muted-foreground">· {trn(m.region)}</span>
                 </SelectItem>

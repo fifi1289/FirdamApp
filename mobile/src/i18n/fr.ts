@@ -2470,4 +2470,9 @@ export const FR: Record<string, string> = {
   "5 Days": "5 jours",
   "7 Days": "7 jours",
   "Everyone": "Tout le monde",
+  "Automatic": "Automatique",
+  "Automatic · {0}": "Automatique · {0}",
+  "Your country’s method: {0}": "La méthode de votre pays : {0}",
+  "Gulf Region": "Région du Golfe",
+  "Gulf": "Golfe",
 };

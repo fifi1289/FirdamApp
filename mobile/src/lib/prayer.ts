@@ -10,6 +10,8 @@ import {
 } from 'adhan';
 import { useCallback, useEffect, useState } from 'react';
 import { locale, tr } from '@/lib/i18n';
+import { methodForCountry } from '@/shared/method-by-country';
+import { countryFromLocale, countryFromTimeZone, normalizeCountry } from '@/shared/partners';
 
 /**
  * Prayer times are calculated on the phone (no internet needed), so they and
@@ -39,7 +41,26 @@ export const METHODS: { id: string; name: string; region: string; params: () => 
   { id: 'qatar', name: 'Qatar', region: 'Qatar', params: () => CalculationMethod.Qatar() },
   { id: 'singapore', name: 'MUIS', region: 'Singapore', params: () => CalculationMethod.Singapore() },
   { id: 'turkey', name: 'Diyanet', region: 'Turkey', params: () => CalculationMethod.Turkey() },
+  // Same parameters as AlAdhan (firdam.com) for these authorities.
+  { id: 'morocco', name: 'Morocco', region: 'Morocco', params: () => custom(19, 17, { dhuhr: 5, maghrib: 5 }) },
+  { id: 'algeria', name: 'Algeria', region: 'Algeria', params: () => custom(18, 17) },
+  { id: 'tunisia', name: 'Tunisia', region: 'Tunisia', params: () => custom(18, 18) },
+  { id: 'gulf', name: 'Gulf Region', region: 'Gulf', params: () => custom(19.5, 0, {}, 90) },
+  { id: 'jordan', name: 'Jordan', region: 'Jordan', params: () => custom(18, 18, { maghrib: 5 }) },
+  { id: 'malaysia', name: 'JAKIM', region: 'Malaysia', params: () => custom(20, 18) },
+  { id: 'indonesia', name: 'KEMENAG', region: 'Indonesia', params: () => custom(20, 18) },
+  { id: 'france', name: 'UOIF', region: 'France', params: () => custom(12, 12) },
 ];
+
+/** A method the adhan library doesn't ship: angles, an Isha interval (minutes after Maghrib) and offsets. */
+function custom(fajr: number, isha: number, offsets: Partial<Record<'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', number>> = {}, ishaInterval = 0): CalculationParameters {
+  const p = CalculationMethod.Other();
+  p.fajrAngle = fajr;
+  p.ishaAngle = isha;
+  p.ishaInterval = ishaInterval;
+  p.methodAdjustments = { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0, ...offsets };
+  return p;
+}
 
 export interface PrayerPlace {
   latitude: number;
@@ -52,6 +73,8 @@ export interface PrayerPlace {
 
 export interface PrayerSettings {
   method: string;
+  /** False until the family picks a method: until then it follows the country of their city (Morocco → Morocco's method). */
+  methodChosen?: boolean;
   /** Hanafi Asr is later than the standard (Shafi'i, Maliki, Hanbali) Asr. */
   hanafiAsr: boolean;
   /** Prayers with an adhan alert. Sunrise has none. */
@@ -117,8 +140,26 @@ export function methodById(id: string) {
   return METHODS.find((m) => m.id === id) ?? METHODS[0];
 }
 
+/** The country of the prayer city, else the phone's time zone or region. */
+function placeCountry(settings: PrayerSettings): string | null {
+  const own = normalizeCountry(settings.place?.country);
+  if (own) return own;
+  try {
+    const { timeZone, locale: loc } = Intl.DateTimeFormat().resolvedOptions();
+    return countryFromTimeZone(timeZone) ?? countryFromLocale(loc);
+  } catch {
+    return null;
+  }
+}
+
+/** The method in use: the family's choice, or their country's own method. */
+export function activeMethodId(settings: PrayerSettings): string {
+  return settings.methodChosen ? settings.method : methodForCountry(placeCountry(settings));
+}
+
 function paramsFor(settings: PrayerSettings, coords: Coordinates): CalculationParameters {
-  const params = methodById(settings.method).params();
+  const method = activeMethodId(settings);
+  const params = methodById(method).params();
   params.madhab = settings.hanafiAsr ? Madhab.Hanafi : Madhab.Shafi;
   // Canada and northern Europe: keeps Fajr and Isha sensible in summer.
   params.highLatitudeRule = HighLatitudeRule.recommended(coords);
@@ -126,7 +167,7 @@ function paramsFor(settings: PrayerSettings, coords: Coordinates): CalculationPa
   // Egypt, Karachi and Singapore. Firdam shows the calculated time, the same
   // as the website (AlAdhan) and most timetables. Methods whose authority
   // publishes its own offsets (Dubai, Diyanet, Moonsighting) keep them.
-  if (!['dubai', 'turkey', 'moonsighting'].includes(settings.method)) {
+  if (!['dubai', 'turkey', 'moonsighting', 'morocco', 'jordan'].includes(method)) {
     params.methodAdjustments = { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
   }
   return params;

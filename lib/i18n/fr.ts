@@ -4184,4 +4184,7 @@ export const FR: Record<string, string> = {
   "Android app (Google Play)": "Application Android (Google Play)",
   "iPhone app (App Store)": "Application iPhone (App Store)",
   "A program for your weekend, at home or out, with every prayer on time: real places, halal food, recipes and a budget.": "Un programme pour votre week-end, à la maison ou dehors, avec chaque prière à l’heure : de vrais lieux, de la nourriture halal, des recettes et un budget.",
+  "Automatic": "Automatique",
+  "Automatic · {0}": "Automatique · {0}",
+  "Your country’s method: {0}": "La méthode de votre pays : {0}",
 };

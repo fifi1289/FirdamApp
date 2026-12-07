@@ -7,7 +7,7 @@ import { FormMessage } from '@/components/auth-shell';
 import { Button, Card, Field, T } from '@/components/ui';
 import { askForAlerts } from '@/lib/adhan-alerts';
 import { placeFromDevice, placeFromSearch } from '@/lib/location';
-import { METHODS, usePrayerSettings } from '@/lib/prayer';
+import { METHODS, activeMethodId, methodById, usePrayerSettings } from '@/lib/prayer';
 import { colors } from '@/theme';
 import { tr } from '@/lib/i18n';
 
@@ -118,8 +118,14 @@ export default function PrayerSettingsScreen() {
           <T size={13.5} color={colors.muted}>
             {tr('Choose the method your local mosque follows.')}
           </T>
+          <Choice
+            label={tr('Automatic')}
+            detail={tr('Your country’s method: {0}', [tr(methodById(activeMethodId({ ...settings, methodChosen: false })).name)])}
+            selected={!settings.methodChosen}
+            onPress={() => update({ methodChosen: false })}
+          />
           {METHODS.map((m) => (
-            <Choice key={m.id} label={m.name} detail={m.region} selected={settings.method === m.id} onPress={() => update({ method: m.id })} />
+            <Choice key={m.id} label={tr(m.name)} detail={tr(m.region)} selected={!!settings.methodChosen && settings.method === m.id} onPress={() => update({ method: m.id, methodChosen: true })} />
           ))}
         </View>
 

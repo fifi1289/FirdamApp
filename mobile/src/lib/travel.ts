@@ -1,8 +1,9 @@
 import type { ChecklistItem, Trip, TripKind } from '@/lib/db-types';
 import { callFunction } from '@/lib/functions';
-import type { PrayerSettings } from '@/lib/prayer';
+import { activeMethodId, type PrayerSettings } from '@/lib/prayer';
 import { supabase } from '@/lib/supabase';
 import { TRIP_KIND_LABELS, defaultChecklist } from '@/shared/travel-data';
+import { ALADHAN_METHOD_ID } from '@/shared/method-by-country';
 
 /** Travel: the family's trips, the same `trips` table as firdam.com. */
 export async function loadTrips(): Promise<Trip[]> {
@@ -62,19 +63,7 @@ export async function deleteTrip(id: string): Promise<void> {
 }
 
 /** AlAdhan method numbers for the app's calculation methods (the website's prayer-times function uses them). */
-const ALADHAN_METHOD: Record<string, number> = {
-  karachi: 1,
-  isna: 2,
-  mwl: 3,
-  ummalqura: 4,
-  egyptian: 5,
-  kuwait: 9,
-  qatar: 10,
-  singapore: 11,
-  turkey: 13,
-  moonsighting: 15,
-  dubai: 16,
-};
+const ALADHAN_METHOD: Record<string, number> = { ...ALADHAN_METHOD_ID, moonsighting: 15 };
 
 export interface DestinationDay {
   /** "HH:MM" in the destination's own time. */
@@ -92,7 +81,7 @@ export function destinationPrayerDay(trip: Trip, settings: PrayerSettings, day: 
     lat: trip.latitude.toFixed(4),
     lng: trip.longitude.toFixed(4),
     date,
-    method: ALADHAN_METHOD[settings.method] ?? 2,
+    method: ALADHAN_METHOD[activeMethodId(settings)] ?? 3,
     school: settings.hanafiAsr ? 1 : 0,
   });
 }

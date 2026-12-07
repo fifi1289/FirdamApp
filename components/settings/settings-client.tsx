@@ -36,7 +36,7 @@ import { cn } from '@/lib/utils';
 import { getAuthErrorMessage, signOut as signOutService, updatePassword } from '@/lib/auth/auth-service';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { useSavedLocation } from '@/lib/geo/location';
-import { CALCULATION_METHODS, usePrayerSettings } from '@/lib/prayer/prayer';
+import { CALCULATION_METHODS, autoMethodLabel, methodSelectValue, withMethodChoice, usePrayerSettings } from '@/lib/prayer/prayer';
 import { useReminderSettings } from '@/lib/reminders/reminders';
 import type { Profile } from '@/types/database';
 import { DeleteAccountCard } from '@/components/settings/delete-account-card';
@@ -251,13 +251,14 @@ export function SettingsClient({ profile: _profile }: { profile?: Profile | null
               <div className="space-y-1.5">
                 <Label>{tr('Method')}</Label>
                 <Select
-                  value={String(prayer.method)}
-                  onValueChange={(v) => updatePrayer({ ...prayer, method: Number(v) })}
+                  value={methodSelectValue(prayer)}
+                  onValueChange={(v) => updatePrayer(withMethodChoice(prayer, v))}
                 >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="auto">{autoMethodLabel()}</SelectItem>
                     {CALCULATION_METHODS.map((m) => (
                       <SelectItem key={m.id} value={String(m.id)}>
                         {trn(m.name)} · {trn(m.region)}

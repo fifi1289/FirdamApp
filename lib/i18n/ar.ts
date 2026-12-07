@@ -4268,4 +4268,12 @@ export const AR: Record<string, string> = {
   "Android app (Google Play)": "تطبيق أندرويد (Google Play)",
   "iPhone app (App Store)": "تطبيق آيفون (App Store)",
   "A program for your weekend, at home or out, with every prayer on time: real places, halal food, recipes and a budget.": "برنامج لعطلة نهاية الأسبوع، في البيت أو خارجه، مع كل صلاة في وقتها: أماكن حقيقية وطعام حلال ووصفات وميزانية.",
+  "Automatic": "تلقائي",
+  "Automatic · {0}": "تلقائي · {0}",
+  "Your country’s method: {0}": "طريقة بلدك: {0}",
+  "ISNA": "الجمعية الإسلامية لأمريكا الشمالية",
+  "JAKIM": "دائرة التنمية الإسلامية الماليزية",
+  "MUIS": "المجلس الإسلامي في سنغافورة",
+  "KEMENAG": "وزارة الشؤون الدينية الإندونيسية",
+  "UOIF": "اتحاد المنظمات الإسلامية في فرنسا",
 };

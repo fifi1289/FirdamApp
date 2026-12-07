@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { callEdgeFunction } from '@/lib/supabase/functions';
 import { tr, getLang } from '@/lib/i18n';
+import { countryFromLocale, countryFromTimeZone, normalizeCountry } from '@/features/groceries/partners';
+import { ALADHAN_METHOD_ID, methodForCountry } from '@/features/prayer-times/method-by-country';
 
 export interface PrayerTimings {
   Imsak: string;
@@ -59,11 +61,16 @@ export const CALCULATION_METHODS: { id: number; name: string; region: string }[]
   { id: 13, name: 'Diyanet', region: 'Turkey' },
   { id: 12, name: 'UOIF', region: 'France' },
   { id: 21, name: 'Morocco', region: 'Morocco' },
+  { id: 19, name: 'Algeria', region: 'Algeria' },
+  { id: 18, name: 'Tunisia', region: 'Tunisia' },
+  { id: 23, name: 'Jordan', region: 'Jordan' },
   { id: 14, name: 'Spiritual Administration of Muslims', region: 'Russia' },
 ];
 
 export interface PrayerSettings {
   method: number;
+  /** False until the family picks a method: until then it follows their country (Morocco → Morocco's method). */
+  methodChosen?: boolean;
   /** 0 = Shafi'i, Maliki, Hanbali (standard); 1 = Hanafi (later Asr) */
   school: 0 | 1;
 }
@@ -72,18 +79,54 @@ const SETTINGS_KEY = 'firdam.prayer.settings';
 const SETTINGS_EVENT = 'firdam-prayer-settings-changed';
 export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = { method: 2, school: 0 };
 
+/** Where the family is: Cloudflare's country cookie, else the time zone, else the language. */
+function browserCountry(): string | null {
+  try {
+    const m = document.cookie.match(/(?:^|; )firdam_country=([^;]*)/);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return normalizeCountry(m ? decodeURIComponent(m[1]) : null) ?? countryFromTimeZone(tz) ?? countryFromLocale(navigator.language);
+  } catch {
+    return null;
+  }
+}
+
+/** The method of the family's country (AlAdhan id). */
+export function countryMethodId(): number {
+  return ALADHAN_METHOD_ID[methodForCountry(browserCountry())];
+}
+
+/** The method picker's value: 'auto' while the family hasn't chosen. */
+export function methodSelectValue(s: PrayerSettings): string {
+  return s.methodChosen ? String(s.method) : 'auto';
+}
+
+/** Settings after picking in the method list ('auto' follows the country again). */
+export function withMethodChoice(s: PrayerSettings, value: string): PrayerSettings {
+  return value === 'auto'
+    ? { ...s, method: countryMethodId(), methodChosen: false }
+    : { ...s, method: Number(value), methodChosen: true };
+}
+
+/** "Automatic · Morocco" — the label of the 'auto' choice. */
+export function autoMethodLabel(): string {
+  const m = CALCULATION_METHODS.find((x) => x.id === countryMethodId());
+  return m ? tr('Automatic · {0}', [tr(m.name)]) : tr('Automatic');
+}
+
 function readSettings(): PrayerSettings {
+  let parsed: Partial<PrayerSettings> = {};
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_PRAYER_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<PrayerSettings>;
-    return {
-      method: typeof parsed.method === 'number' ? parsed.method : DEFAULT_PRAYER_SETTINGS.method,
-      school: parsed.school === 1 ? 1 : 0,
-    };
+    if (raw) parsed = JSON.parse(raw) as Partial<PrayerSettings>;
   } catch {
-    return DEFAULT_PRAYER_SETTINGS;
+    // storage unavailable
   }
+  const chosen = parsed.methodChosen === true && typeof parsed.method === 'number';
+  return {
+    method: chosen ? (parsed.method as number) : countryMethodId(),
+    methodChosen: chosen,
+    school: parsed.school === 1 ? 1 : 0,
+  };
 }
 
 export function usePrayerSettings() {

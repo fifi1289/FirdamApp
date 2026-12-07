@@ -14,6 +14,7 @@ import {
   PRAYERS,
   formatCountdown,
   formatTime,
+  activeMethodId,
   methodById,
   nextPrayer,
   qiblaDirection,
@@ -109,7 +110,7 @@ export default function Prayer() {
   const today = timesFor(settings, place, now);
   const next = nextPrayer(settings, place, now);
   const nextInfo = PRAYERS.find((p) => p.id === next.id)!;
-  const method = methodById(settings.method);
+  const method = methodById(activeMethodId(settings));
 
   return (
     <View style={styles.screen}>

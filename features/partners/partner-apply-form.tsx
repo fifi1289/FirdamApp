@@ -299,7 +299,7 @@ export function PartnerApplyForm() {
         </label>
         <label className="space-y-1.5 text-sm font-medium text-foreground sm:col-span-2">
           {tr('Tell families about your business *')}
-          <Textarea value={f.description} onChange={set('description')} maxLength={300} rows={3} placeholder={tr('What you offer and what makes it special, in one or two sentences.')} />
+          <Textarea value={f.description} onChange={set('description')} maxLength={500} rows={3} placeholder={tr('What you offer and what makes it special, in one or two sentences.')} />
         </label>
         <label className="space-y-1.5 text-sm font-medium text-foreground">
           {tr('Delivery details (optional)')}

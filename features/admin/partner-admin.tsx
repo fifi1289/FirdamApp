@@ -432,7 +432,7 @@ export function PartnerAdmin() {
               </label>
               <label className="space-y-1 text-sm font-medium sm:col-span-2">
                 Description
-                <Textarea value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} maxLength={300} rows={2} />
+                <Textarea value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} maxLength={500} rows={4} />
               </label>
               {topicsFor(form.department).length > 0 && (
                 <div className="space-y-1.5 text-sm font-medium sm:col-span-2">

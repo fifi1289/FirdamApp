@@ -2475,4 +2475,10 @@ export const FR: Record<string, string> = {
   "Your country’s method: {0}": "La méthode de votre pays : {0}",
   "Gulf Region": "Région du Golfe",
   "Gulf": "Golfe",
+  "More in Firdam": "Plus dans Firdam",
+  "Prayer times, Quran, calendar, finance and more": "Horaires de prière, Coran, calendrier, finances et plus",
+  "Everything else in Firdam, one tap away.": "Tout le reste de Firdam, à portée de main.",
+  "Opens prayer times": "Ouvre les horaires de prière",
+  "Assistant": "Assistant",
+  "Set your location to see prayer times.": "Indiquez votre position pour voir les heures de prière.",
 };

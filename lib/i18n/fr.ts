@@ -4187,4 +4187,9 @@ export const FR: Record<string, string> = {
   "Automatic": "Automatique",
   "Automatic · {0}": "Automatique · {0}",
   "Your country’s method: {0}": "La méthode de votre pays : {0}",
+  "More in Firdam": "Plus dans Firdam",
+  "Prayer times, Quran, calendar, finance and more": "Horaires de prière, Coran, calendrier, finances et plus",
+  "Everything else in Firdam, one tap away.": "Tout le reste de Firdam, à portée de main.",
+  "Opens prayer times": "Ouvre les horaires de prière",
+  "Assistant": "Assistant",
 };

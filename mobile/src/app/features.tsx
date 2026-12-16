@@ -54,12 +54,12 @@ export default function Features() {
           <HomeButton />
         </View>
         <T weight="extrabold" size={30} style={{ letterSpacing: -0.6 }} accessibilityRole="header">
-          {editing ? tr('Your favourites') : tr('All features')}
+          {editing ? tr('Your favourites') : tr('More in Firdam')}
         </T>
         <T size={14.5} color={colors.muted}>
           {editing
             ? tr('Choose up to {0}. They sit around the prayer on Home. {1} of {0} chosen.', [MAX_FAVOURITES, picked.length])
-            : tr('Everything in Firdam. Tap Edit favourites to choose what shows on Home.')}
+            : tr('Everything else in Firdam, one tap away.')}
         </T>
 
         {HOME_FEATURE_GROUPS.map((g) => (
@@ -111,11 +111,7 @@ export default function Features() {
             {note}
           </T>
         ) : null}
-        {editing ? (
-          <Button label={tr('Done')} onPress={done} />
-        ) : (
-          <Button label={tr('Edit favourites')} variant="secondary" onPress={() => setEditing(true)} />
-        )}
+        {editing ? <Button label={tr('Done')} onPress={done} /> : null}
       </ScrollView>
     </SafeAreaView>
   );

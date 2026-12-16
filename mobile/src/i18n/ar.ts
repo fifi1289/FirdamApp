@@ -2540,4 +2540,10 @@ export const AR: Record<string, string> = {
   "UOIF": "اتحاد المنظمات الإسلامية في فرنسا",
   "Gulf Region": "منطقة الخليج",
   "Gulf": "الخليج",
+  "More in Firdam": "المزيد في فردام",
+  "Prayer times, Quran, calendar, finance and more": "مواقيت الصلاة والقرآن والتقويم والمالية وغيرها",
+  "Everything else in Firdam, one tap away.": "كل ما تبقّى في فردام، بلمسة واحدة.",
+  "Opens prayer times": "يفتح مواقيت الصلاة",
+  "Assistant": "المساعد",
+  "Set your location to see prayer times.": "حدّد موقعك لترى أوقات الصلاة.",
 };

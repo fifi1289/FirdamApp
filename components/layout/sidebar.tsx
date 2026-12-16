@@ -22,8 +22,8 @@ import {
   lifeModules,
   mainModules,
   moduleIconMap,
-  type LifeModule,
 } from '@/features/modules/module-config';
+import type { LifeModule } from '@/types';
 import { tr, trn } from '@/lib/i18n';
 
 interface NavItem {

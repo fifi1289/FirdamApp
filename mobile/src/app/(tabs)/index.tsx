@@ -1,31 +1,23 @@
-import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/components/art';
-import { FEATURE_ICONS, FeatureRing } from '@/components/feature-ring';
+import { Icon, type IconName } from '@/components/art';
 import { openMeal } from '@/components/kitchen-plan';
 import { Badge, Photo } from '@/components/kitchen-ui';
 import { TabScreen } from '@/components/screen';
 import { Button, Card, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatDateISO, mealImage, useFreshMealPhotos } from '@/lib/kitchen';
-import { getCurrency, loadMonth } from '@/lib/finance';
-import { formatMoney, monthTotals } from '@/shared/finance-core';
 import { useKitchen } from '@/lib/kitchen-store';
 import { markSetupDone, setupDone } from '@/lib/setup';
-import { loadEvents, loadMembers } from '@/lib/calendar';
-import { duaOfTheDay } from '@/shared/duas';
-import { buildCalendarItems, iso, parseISODate, type CalendarItem } from '@/shared/calendar-core';
 import { formatPortions } from '@/shared/pantry-portions';
-import { useNow, usePrayerSettings } from '@/lib/prayer';
+import { PRAYERS, formatCountdown, formatTime, nextPrayer, useNow, usePrayerSettings } from '@/lib/prayer';
 import { mealForNow, mealForNowLabel } from '@/shared/plan-core';
-import { HOME_FEATURES } from '@/shared/home-features';
 import { effectiveExpiry } from '@/shared/kitchen-items';
-import { useFavourites } from '@/lib/home-favourites';
-import { colors, fonts } from '@/theme';
+import { colors } from '@/theme';
 import { LanguageButton } from '@/components/language-picker';
-import { locale, tr, isRTL } from '@/lib/i18n';
+import { locale, tr } from '@/lib/i18n';
 
 function todayLabel(now: Date) {
   return now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' });
@@ -63,184 +55,6 @@ function UseSoonCard() {
         {soon.length > 4 ? tr('+ {0} more · ', [soon.length - 4]) : ''}{tr('Tap to see them in your pantry.')}
       </T>
     </Pressable>
-  );
-}
-
-// Modules on firdam.com that are coming to the app.
-const COMING = [
-  { title: 'Ramadan', text: 'Suhoor and iftar times and a fasting tracker' },
-  { title: 'Travel', text: 'Halal-friendly trips, Umrah and Hajj with trusted agencies' },
-  { title: 'Community', text: 'Halaqas, iftars, Eid prayers and fundraisers near you' },
-  { title: 'Health', text: 'Sunnah habits, appointments and vaccinations' },
-];
-
-/** Finance & zakat: this month at a glance, opens the Finance screen. */
-function MoneyCard() {
-  const [month, setMonth] = useState<{ spent: number; giving: number; currency: string } | null>(null);
-  useEffect(() => {
-    const now = new Date();
-    Promise.all([loadMonth(now.getFullYear(), now.getMonth() + 1), getCurrency()])
-      .then(([rows, currency]) => {
-        const t = monthTotals(rows, []);
-        setMonth({ spent: t.expense, giving: t.giving, currency });
-      })
-      .catch(() => setMonth(null));
-  }, []);
-  return (
-    <Pressable accessibilityRole="button" accessibilityHint={tr('Opens Finance and zakat')} onPress={() => router.push('/finance')}>
-      <Card style={{ gap: 8 }}>
-        <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-          {tr('FINANCE & ZAKAT')}
-        </T>
-        {month && (month.spent > 0 || month.giving > 0) ? (
-          <T size={15} weight="semibold">
-            {tr('{0} spent · {1} given this month', [formatMoney(month.spent, month.currency), formatMoney(month.giving, month.currency)])}
-          </T>
-        ) : (
-          <T size={15} weight="semibold">
-            {tr('Budget, savings goals, sadaqah, and zakat al-mal and al-fitr')}
-          </T>
-        )}
-        <T size={14} weight="bold" color={colors.walnut}>
-          {tr('Open Finance ›')}
-        </T>
-      </Card>
-    </Pressable>
-  );
-}
-
-/** The next family events in the coming month; opens the Calendar. */
-function UpcomingCard() {
-  const [items, setItems] = useState<CalendarItem[] | null>(null);
-  useEffect(() => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 30);
-    Promise.all([loadEvents(), loadMembers()])
-      .then(([events, members]) => setItems(buildCalendarItems(events, members, new Map(), start, end).slice(0, 3)))
-      .catch(() => setItems([]));
-  }, []);
-  if (!items || items.length === 0) return null;
-  const today = iso(new Date());
-  return (
-    <Pressable accessibilityRole="button" accessibilityHint={tr('Opens the family calendar')} onPress={() => router.push('/calendar')}>
-      <Card style={{ gap: 8 }}>
-        <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-          {tr('COMING UP')}
-        </T>
-        {items.map((it) => (
-          <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <T size={13} weight="bold" color={colors.walnut} style={{ width: 64 }}>
-              {it.date === today ? tr('Today') : parseISODate(it.date).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' })}
-            </T>
-            <T size={14.5} weight="semibold" style={{ flex: 1 }} numberOfLines={1}>
-              {tr(it.title)}
-            </T>
-          </View>
-        ))}
-        <T size={13.5} weight="bold" color={colors.walnut}>
-          {tr('Open the calendar ›')}
-        </T>
-      </Card>
-    </Pressable>
-  );
-}
-
-/** Today's dua, as on the website's Home; opens Quran & Duas. */
-function DuaCard() {
-  const dua = duaOfTheDay();
-  return (
-    <Pressable accessibilityRole="button" accessibilityHint={tr('Opens Quran and Duas')} onPress={() => router.push('/quran')}>
-      <Card style={{ gap: 8 }}>
-        <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-          {tr('DUA OF THE DAY · {0}', [tr(dua.title).toUpperCase()])}
-        </T>
-        <T style={{ fontFamily: fonts.arabic, textAlign: 'right', writingDirection: 'rtl', lineHeight: 40 }} size={21}>
-          {dua.arabic}
-        </T>
-        {!isRTL() ? (
-          <T size={14} style={{ lineHeight: 20 }} numberOfLines={3}>
-            {dua.translation}
-          </T>
-        ) : null}
-        <T size={13.5} weight="bold" color={colors.walnut}>
-          {tr('More duas ›')}
-        </T>
-      </Card>
-    </Pressable>
-  );
-}
-
-function ComingSoonCard() {
-  return (
-    <Card style={{ gap: 10 }}>
-      <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-        {tr('COMING SOON TO THE APP')}
-      </T>
-      {COMING.map((c) => (
-        <View key={c.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={styles.soonDot} />
-          <View style={{ flex: 1 }}>
-            <T size={14.5} weight="semibold">
-              {tr(c.title)}
-            </T>
-            <T size={12.5} color={colors.muted}>
-              {tr(c.text)}
-            </T>
-          </View>
-          <Badge label={tr('Soon')} tone="amber" />
-        </View>
-      ))}
-    </Card>
-  );
-}
-
-/** Everything not on the ring, one tap away: a strip under the ring, then All features. */
-function MoreFeatures() {
-  const { favourites } = useFavourites();
-  const rest = HOME_FEATURES.filter((f) => !favourites.includes(f.id) && f.id !== 'prayer' && !f.soon);
-  return (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-          {tr('MORE IN FIRDAM')}
-        </T>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/features')}>
-          <T size={13} weight="bold" color={colors.walnut}>
-            {tr('See all ›')}
-          </T>
-        </Pressable>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
-        {rest.map((f) => (
-          <Pressable
-            key={f.id}
-            accessibilityRole="button"
-            accessibilityLabel={tr(f.label)}
-            onPress={() => router.push(f.app as Href)}
-            style={({ pressed }) => [styles.more, pressed && { opacity: 0.85 }]}
-          >
-            <View style={styles.moreIcon}>
-              <Icon name={FEATURE_ICONS[f.id]} size={22} color={colors.walnut} />
-            </View>
-            <T size={12} weight="bold" numberOfLines={2} style={{ textAlign: 'center' }}>
-              {tr(f.label)}
-            </T>
-          </Pressable>
-        ))}
-        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/features', params: { edit: '1' } })} style={[styles.more, styles.moreEdit]}>
-          <View style={[styles.moreIcon, { backgroundColor: colors.card }]}>
-            <T size={22} weight="bold" color={colors.walnut}>
-              +
-            </T>
-          </View>
-          <T size={12} weight="bold" numberOfLines={2} style={{ textAlign: 'center' }}>
-            {tr('Edit ring')}
-          </T>
-        </Pressable>
-      </ScrollView>
-    </View>
   );
 }
 
@@ -318,6 +132,75 @@ function TonightCard() {
   );
 }
 
+/** The next prayer in one line; opens Prayer. */
+function PrayerLine() {
+  const { settings } = usePrayerSettings();
+  const now = useNow(30000);
+  const place = settings?.place ?? null;
+  const next = settings && place ? nextPrayer(settings, place, now) : null;
+  const info = next ? PRAYERS.find((p) => p.id === next.id) : null;
+  const label =
+    next && info
+      ? `${tr('Next prayer: {0} at {1}', [tr(info.name), formatTime(next.at)])} · ${formatCountdown(next.at.getTime() - now.getTime())}`
+      : tr('Set your location to see prayer times.');
+  return (
+    <Pressable accessibilityRole="button" accessibilityHint={tr('Opens prayer times')} onPress={() => router.push('/prayer')} style={({ pressed }) => [styles.prayer, pressed && { opacity: 0.85 }]}>
+      <Icon name="prayer" size={18} color={colors.goldText} />
+      <T size={14} weight="semibold" color={colors.linen} numberOfLines={1} style={{ flex: 1 }}>
+        {label}
+      </T>
+      <Icon name="chevron" size={16} color={colors.goldText} />
+    </Pressable>
+  );
+}
+
+const MAIN: { label: string; icon: IconName; section: 'plan' | 'recipes' | 'pantry' }[] = [
+  { label: 'Meal plan', icon: 'plate', section: 'plan' },
+  { label: 'Recipes', icon: 'recipes', section: 'recipes' },
+  { label: 'Pantry', icon: 'pantry', section: 'pantry' },
+];
+
+/** The three main things, one tap each. */
+function MainShortcuts() {
+  return (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      {MAIN.map((m) => (
+        <Pressable
+          key={m.section}
+          accessibilityRole="button"
+          accessibilityLabel={tr(m.label)}
+          onPress={() => router.push({ pathname: '/kitchen', params: { section: m.section } })}
+          style={({ pressed }) => [styles.main, pressed && { opacity: 0.85 }]}
+        >
+          <View style={styles.mainIcon}>
+            <Icon name={m.icon} size={26} color={colors.walnut} />
+          </View>
+          <T size={14} weight="bold" numberOfLines={1}>
+            {tr(m.label)}
+          </T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Everything else in Firdam, folded behind one button. */
+function MoreButton() {
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/features')} style={({ pressed }) => [styles.all, pressed && { opacity: 0.85 }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T size={15} weight="bold">
+          {tr('More in Firdam')}
+        </T>
+        <T size={13} color={colors.muted}>
+          {tr('Prayer times, Quran, calendar, finance and more')}
+        </T>
+      </View>
+      <Icon name="chevron" size={18} color={colors.walnut} />
+    </Pressable>
+  );
+}
+
 /** Opens Notifications: every reminder Firdam sends, in one place. */
 function BellButton() {
   return (
@@ -342,19 +225,19 @@ export default function Today() {
   const now = useNow(60000);
   return (
     <TabScreen home action={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LanguageButton /><BellButton /></View>} title={todayLabel(now)} subtitle={tr('Assalamu alaikum{0}', [firstName ? `, ${firstName}` : ''])}>
-      <FeatureRing />
-      <MoreFeatures />
-      <DuaCard />
-      <UseSoonCard />
+      <PrayerLine />
       <TonightCard />
-      <UpcomingCard />
-      <MoneyCard />
-      <ComingSoonCard />
+      <MainShortcuts />
+      <UseSoonCard />
+      <MoreButton />
     </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  prayer: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.espresso, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
+  main: { flex: 1, alignItems: 'center', gap: 8, paddingVertical: 16, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  mainIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   more: { width: 84, alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   moreEdit: { borderStyle: 'dashed', borderColor: colors.sand },
   moreIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },

@@ -4276,4 +4276,9 @@ export const AR: Record<string, string> = {
   "MUIS": "المجلس الإسلامي في سنغافورة",
   "KEMENAG": "وزارة الشؤون الدينية الإندونيسية",
   "UOIF": "اتحاد المنظمات الإسلامية في فرنسا",
+  "More in Firdam": "المزيد في فردام",
+  "Prayer times, Quran, calendar, finance and more": "مواقيت الصلاة والقرآن والتقويم والمالية وغيرها",
+  "Everything else in Firdam, one tap away.": "كل ما تبقّى في فردام، بلمسة واحدة.",
+  "Opens prayer times": "يفتح مواقيت الصلاة",
+  "Assistant": "المساعد",
 };

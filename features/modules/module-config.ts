@@ -274,6 +274,14 @@ export const HIDDEN_MODULE_IDS = new Set(['planner', 'health', 'community', 'tra
 /** The modules shown in menus, the home page and the landing page. */
 export const lifeModules: LifeModule[] = allModules.filter((m) => !HIDDEN_MODULE_IDS.has(m.id));
 
+/** The three things on Home and at the top of the menu (the shopping list goes with the pantry). Everything else sits under "More". */
+export const MAIN_MODULE_IDS = new Set(['meals', 'recipes', 'pantry', 'shopping']);
+
+/** The main modules, in the order they are shown. */
+export const mainModules: LifeModule[] = ['meals', 'recipes', 'pantry', 'shopping']
+  .map((id) => lifeModules.find((m) => m.id === id))
+  .filter((m): m is LifeModule => !!m);
+
 /** Groups that still have a visible module. */
 export const VISIBLE_MODULE_GROUPS: ModuleGroup[] = MODULE_GROUPS.filter((g) => lifeModules.some((m) => m.group === g));
 

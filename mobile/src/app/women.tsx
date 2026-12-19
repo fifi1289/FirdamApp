@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import {
   WOMEN_NOTE_MAX,
   WOMEN_OTHER_MAX,
   WOMEN_ROLES,
+  WOMEN_NETWORK_OPEN,
   WOMEN_SKILLS,
   womenProblem,
   type WomenAnswer,
@@ -25,7 +26,13 @@ import { tr } from '@/lib/i18n';
 const EMPTY: WomenAnswer = { role: 'work', skills: [], other_skill: null, country: null, online_ok: true, note: null, contact_ok: false };
 
 /** "Women helping women": join the list (looking for work, hiring, or both). Same as firdam.com/women. */
+/** Closed for now: anyone who opens it goes back Home. */
 export default function WomenScreen() {
+  if (!WOMEN_NETWORK_OPEN) return <Redirect href="/" />;
+  return <WomenForm />;
+}
+
+function WomenForm() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
   const { home } = usePartnerCountry();

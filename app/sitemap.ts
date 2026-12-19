@@ -15,7 +15,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page('', 1, 'weekly'),
     page('/auth/register', 0.8, 'monthly'),
     page('/partners', 0.7, 'monthly'),
-    page('/women', 0.7, 'monthly'),
     page('/support', 0.6, 'monthly'),
     page('/security', 0.5, 'monthly'),
     page('/privacy', 0.4, 'yearly'),

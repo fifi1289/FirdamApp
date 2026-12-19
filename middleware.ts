@@ -3,7 +3,7 @@ import { createServerClient } from '@supabase/ssr';
 import { FREE_LAUNCH } from '@/lib/plan/launch';
 import { SITE } from '@/lib/site';
 
-const PUBLIC_PATHS = ['/partners', '/privacy', '/terms', '/security', '/support', '/auth', '/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password', '/auth/verify-email'];
+const PUBLIC_PATHS = ['/partners', '/women', '/privacy', '/terms', '/security', '/support', '/auth', '/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password', '/auth/verify-email'];
 
 function isPublicPath(pathname: string): boolean {
   return (

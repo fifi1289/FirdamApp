@@ -19,6 +19,7 @@ import { CommunityModeration } from '@/features/community/community-moderation';
 import { HalalPlaceReview } from '@/features/admin/halal-place-review';
 import { AdminProfiles, useAdminProfiles } from '@/features/admin/admin-profiles';
 import { PartnerAdmin } from '@/features/admin/partner-admin';
+import { WomenAdmin } from '@/features/admin/women-admin';
 import { RecipeFill } from '@/features/admin/recipe-fill';
 import { RecipePhotoRegenerate } from '@/features/admin/recipe-photo-regenerate';
 import { RecipePhotos } from '@/features/admin/recipe-photos';
@@ -193,6 +194,7 @@ export function AdminDashboard() {
           <TabsTrigger value="review">Review ({pending.length})</TabsTrigger>
           <TabsTrigger value="live">Live listings</TabsTrigger>
           <TabsTrigger value="partners">Partner shops{partnerCounts?.newRequests ? ` (${partnerCounts.newRequests} new)` : ''}</TabsTrigger>
+          <TabsTrigger value="women">Women helping women</TabsTrigger>
           <TabsTrigger value="places">Halal places</TabsTrigger>
           <TabsTrigger value="community">Community</TabsTrigger>
           <TabsTrigger value="recipes">Recipes</TabsTrigger>
@@ -223,6 +225,9 @@ export function AdminDashboard() {
         </TabsContent>
         <TabsContent value="partners" className="mt-0">
           <PartnerAdmin />
+        </TabsContent>
+        <TabsContent value="women" className="mt-0">
+          <WomenAdmin />
         </TabsContent>
         <TabsContent value="places" className="mt-0">
           <HalalPlaceReview />

@@ -15,6 +15,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { signIn, getAuthErrorMessage } from '@/lib/auth/auth-service';
 import { emailSchema } from '@/lib/auth/validation';
 import { Turnstile, TURNSTILE_SITE_KEY } from '@/components/auth/turnstile';
+import { afterSignIn } from '@/lib/auth/after-sign-in';
 import { tr, trn } from '@/lib/i18n';
 import { GOOGLE_CLIENT_ID, GoogleIdentityButton } from '@/components/auth/google-identity-button';
 
@@ -67,7 +68,7 @@ function LoginForm() {
       // can run before the cookies are set and bounce the user back to login.
       await supabase.auth.getSession();
 
-      const redirect = searchParams.get('redirect') ?? '/dashboard';
+      const redirect = searchParams.get('redirect') ?? afterSignIn();
       // Two-step verification: ask for the code from the authenticator app.
       const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
@@ -90,7 +91,7 @@ function LoginForm() {
   }, []);
 
   const googleDone = React.useCallback(() => {
-    const next = searchParams.get('redirect') ?? '/dashboard';
+    const next = searchParams.get('redirect') ?? afterSignIn();
     router.push(next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
     router.refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,7 +101,7 @@ function LoginForm() {
     setGoogleLoading(true);
     try {
       const supabase = createSupabaseBrowserClient();
-      const redirect = searchParams.get('redirect') ?? '/dashboard';
+      const redirect = searchParams.get('redirect') ?? afterSignIn();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {

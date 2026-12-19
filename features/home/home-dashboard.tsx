@@ -20,6 +20,7 @@ import {
   type PrayerDay,
 } from '@/lib/prayer/prayer';
 import { TodayCookingCard } from '@/features/home/today-cooking-card';
+import { WOMEN_NETWORK_OPEN } from '@/features/women/women-network';
 import { MAIN_MODULE_IDS, VISIBLE_MODULE_GROUPS, lifeModules, mainModules } from '@/features/modules/module-config';
 import { ModuleCard } from '@/features/modules/module-card';
 import { normalizePlan, type MockMeal } from '@/features/meals/meal-plan-generator';
@@ -166,6 +167,7 @@ export function HomeDashboard() {
       </Card>
 
       {/* Women helping women: the new project, while it gathers sisters */}
+      {WOMEN_NETWORK_OPEN && (
       <Link
         href="/women"
         className="mt-5 flex items-center gap-4 rounded-2xl border border-primary/25 bg-primary/5 p-5 transition-colors hover:border-primary/50"
@@ -185,6 +187,7 @@ export function HomeDashboard() {
         </div>
         <ArrowRight className="h-5 w-5 text-primary" />
       </Link>
+      )}
 
       {/* Today in the kitchen */}
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">

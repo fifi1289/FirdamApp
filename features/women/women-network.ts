@@ -1,5 +1,11 @@
 // "Women helping women": shared by firdam.com and the app.
 
+/**
+ * Hidden until the legal answer comes back: no Home cards, and the page and app
+ * screen are closed. Admin and the saved answers stay. Set to true to bring it back.
+ */
+export const WOMEN_NETWORK_OPEN = false;
+
 export type WomenRole = 'work' | 'hire' | 'both';
 
 export const WOMEN_ROLES: { id: WomenRole; label: string; hint: string }[] = [

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/art';
+import { WOMEN_NETWORK_OPEN } from '@/shared/women-network';
 import { openMeal } from '@/components/kitchen-plan';
 import { Badge, Photo } from '@/components/kitchen-ui';
 import { TabScreen } from '@/components/screen';
@@ -256,7 +257,7 @@ export default function Today() {
       <TonightCard />
       <MainShortcuts />
       <UseSoonCard />
-      <WomenCard />
+      {WOMEN_NETWORK_OPEN ? <WomenCard /> : null}
       <MoreButton />
     </TabScreen>
   );

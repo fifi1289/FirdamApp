@@ -2,7 +2,10 @@ import { HeartHandshake, Laptop, Lock, Store } from 'lucide-react';
 
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
+import { notFound } from 'next/navigation';
+
 import { WomenForm } from '@/features/women/women-form';
+import { WOMEN_NETWORK_OPEN } from '@/features/women/women-network';
 import { tr, trn } from '@/lib/i18n';
 
 export const metadata = {
@@ -19,6 +22,7 @@ const POINTS = [
 ];
 
 export default function WomenPage() {
+  if (!WOMEN_NETWORK_OPEN) notFound();
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <SiteHeader />

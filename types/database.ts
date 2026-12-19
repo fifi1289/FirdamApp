@@ -1129,6 +1129,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      women_network: {
+        Row: {
+          id: string;
+          user_id: string;
+          role: 'work' | 'hire' | 'both';
+          skills: string[];
+          other_skill: string | null;
+          country: string | null;
+          online_ok: boolean;
+          note: string | null;
+          contact_ok: boolean;
+          account_email: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          role: 'work' | 'hire' | 'both';
+          skills?: string[];
+          other_skill?: string | null;
+          country?: string | null;
+          online_ok?: boolean;
+          note?: string | null;
+          contact_ok?: boolean;
+        };
+        Update: {
+          role?: 'work' | 'hire' | 'both';
+          skills?: string[];
+          other_skill?: string | null;
+          country?: string | null;
+          online_ok?: boolean;
+          note?: string | null;
+          contact_ok?: boolean;
+        };
+        Relationships: [];
+      };
       partner_clicks: {
         Row: { id: number; partner_id: string; user_id: string | null; source: 'web' | 'app' | null; created_at: string };
         Insert: { partner_id: string; user_id?: string | null; source?: 'web' | 'app' | null; created_at?: string };

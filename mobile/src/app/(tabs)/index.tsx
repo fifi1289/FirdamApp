@@ -184,6 +184,33 @@ function MainShortcuts() {
   );
 }
 
+/** Women helping women: the new project, while it gathers sisters. */
+function WomenCard() {
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/women')} style={({ pressed }) => [styles.women, pressed && { opacity: 0.85 }]}>
+      <View style={styles.womenIcon}>
+        <Icon name="family" size={24} color={colors.white} />
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <T size={15} weight="bold">
+            {tr('Women helping women')}
+          </T>
+          <View style={styles.soon}>
+            <T size={11} weight="extrabold" color={colors.espresso}>
+              {tr('Coming soon')}
+            </T>
+          </View>
+        </View>
+        <T size={13} color={colors.muted}>
+          {tr('Looking for work, or need help with your business? Join the list.')}
+        </T>
+      </View>
+      <Icon name="chevron" size={18} color={colors.walnut} />
+    </Pressable>
+  );
+}
+
 /** Everything else in Firdam, folded behind one button. */
 function MoreButton() {
   return (
@@ -229,6 +256,7 @@ export default function Today() {
       <TonightCard />
       <MainShortcuts />
       <UseSoonCard />
+      <WomenCard />
       <MoreButton />
     </TabScreen>
   );
@@ -237,6 +265,9 @@ export default function Today() {
 const styles = StyleSheet.create({
   prayer: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.espresso, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
   main: { flex: 1, alignItems: 'center', gap: 8, paddingVertical: 16, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  women: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: colors.tint, borderWidth: 1, borderColor: colors.line },
+  womenIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.walnut, alignItems: 'center', justifyContent: 'center' },
+  soon: { backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   mainIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   more: { width: 84, alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   moreEdit: { borderStyle: 'dashed', borderColor: colors.sand },

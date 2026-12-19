@@ -21,6 +21,7 @@ import {
   passwordStrength,
   STRENGTH_LABELS,
 } from '@/lib/auth/validation';
+import { afterSignIn, rememberAfterSignIn } from '@/lib/auth/after-sign-in';
 import { tr, trn } from '@/lib/i18n';
 import { GOOGLE_CLIENT_ID, GoogleIdentityButton } from '@/components/auth/google-identity-button';
 
@@ -83,8 +84,13 @@ export default function RegisterPage() {
     }
   };
 
+  // Coming from a page such as firdam.com/women: go back there after signing in.
+  React.useEffect(() => {
+    rememberAfterSignIn(new URLSearchParams(window.location.search).get('redirect'));
+  }, []);
+
   const googleDone = React.useCallback(() => {
-    const next = '/dashboard';
+    const next = afterSignIn();
     router.push(next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
     router.refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,7 +103,7 @@ export default function RegisterPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(afterSignIn())}`,
         },
       });
       if (error) throw error;

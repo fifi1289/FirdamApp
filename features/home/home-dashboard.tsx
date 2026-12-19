@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ChefHat, ChevronDown, Moon, ShoppingCart, Utensils } from 'lucide-react';
+import { ArrowRight, ChefHat, ChevronDown, HeartHandshake, Moon, ShoppingCart, Utensils } from 'lucide-react';
 
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent } from '@/components/ui/card';
@@ -30,6 +30,7 @@ import { hijriMonthLabel } from '@/lib/prayer/prayer';
 interface Snapshot {
   meals: MockMeal[];
   groceriesLeft: number;
+  joinedWomen: boolean;
 }
 
 function greeting(now: Date): string {
@@ -103,9 +104,10 @@ export function HomeDashboard() {
     let cancelled = false;
     (async () => {
       const today = isoDate();
-      const [plans, groceries] = await Promise.all([
+      const [plans, groceries, women] = await Promise.all([
         supabase.from('meal_plans').select('plan_data').order('created_at', { ascending: false }).limit(1),
         supabase.from('grocery_items').select('id').eq('checked', false),
+        user ? supabase.from('women_network').select('id').eq('user_id', user.id).limit(1) : Promise.resolve({ data: [] as { id: string }[] }),
       ]);
       if (cancelled) return;
       let meals: MockMeal[] = [];
@@ -114,12 +116,12 @@ export function HomeDashboard() {
         const plan = normalizePlan(record.plan_data as Record<string, unknown>);
         meals = plan.days.find((day) => day.date === today)?.meals ?? [];
       }
-      setSnap({ meals, groceriesLeft: groceries.data?.length ?? 0 });
+      setSnap({ meals, groceriesLeft: groceries.data?.length ?? 0, joinedWomen: !!women.data?.length });
     })();
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, [supabase, user]);
 
   const current = prayer ? computeCurrentPrayer(prayer.timings, now) : null;
   const name = user ? firstNameFor(user) : '';
@@ -162,6 +164,27 @@ export function HomeDashboard() {
           </Link>
         </div>
       </Card>
+
+      {/* Women helping women: the new project, while it gathers sisters */}
+      <Link
+        href="/women"
+        className="mt-5 flex items-center gap-4 rounded-2xl border border-primary/25 bg-primary/5 p-5 transition-colors hover:border-primary/50"
+      >
+        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <HeartHandshake className="h-5 w-5" />
+        </span>
+        <div className="flex-1">
+          <p className="font-semibold text-foreground">
+            {tr('Women helping women')} <span className="ms-1 rounded-full bg-brand-gold/25 px-2 py-0.5 text-xs font-semibold">{tr('Coming soon')}</span>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {snap?.joinedWomen
+              ? tr('You’re on the list. Tap to change your answer.')
+              : tr('Looking for work, or need help with your business? Join the list.')}
+          </p>
+        </div>
+        <ArrowRight className="h-5 w-5 text-primary" />
+      </Link>
 
       {/* Today in the kitchen */}
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">

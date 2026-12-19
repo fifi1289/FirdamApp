@@ -16,6 +16,7 @@ import { BrandSplash } from '@/components/brand-splash';
 import { FirdamAlertHost } from '@/components/firdam-alert';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { useNewestUpdate } from '@/lib/fresh-start';
 import { useLanguage } from '@/lib/i18n';
 import { loadCachedRecipeTranslations } from '@/lib/recipe-i18n';
 import { colors } from '@/theme';
@@ -43,7 +44,9 @@ function Navigator() {
     const t = setTimeout(() => setShown(true), 1400);
     return () => clearTimeout(t);
   }, []);
-  const ready = fontsLoaded && !loading && shown;
+  // A fresh install gets the newest version while the logo shows.
+  const updating = useNewestUpdate();
+  const ready = fontsLoaded && !loading && shown && !updating;
 
   useEffect(() => {
     if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});

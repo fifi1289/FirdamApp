@@ -38,7 +38,7 @@ import {
 } from '@/features/recipes/recipe-api';
 import { useRecipeFavorites } from '@/features/recipes/use-favorites';
 import { RecipeFormDialog } from '@/features/recipes/recipe-form-dialog';
-import { CookWithWhatIHave } from '@/features/recipes/cook-with-what-i-have';
+import { CookGuide } from '@/features/recipes/cook-guide';
 import { sameAllergy } from '@/lib/recipes/allergens';
 import { tr, trn } from '@/lib/i18n';
 import { sameFood } from '@/supabase/functions/_shared/kitchen-items';
@@ -284,7 +284,7 @@ export function RecipesDashboard() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'all', label: tr('All recipes') },
-    { value: 'cook', label: tr('What can I cook?') },
+    { value: 'cook', label: tr('Cook with what I have') },
     { value: 'favorites', label: tr('Favourites{0}', [favorites.size ? ` (${favorites.size})` : '']) },
     { value: 'mine', label: tr('My recipes{0}', [myCount ? ` (${myCount})` : '']) },
   ];
@@ -328,7 +328,7 @@ export function RecipesDashboard() {
                 <ShieldCheck className="h-3.5 w-3.5 text-brand-sage" /> {tr('Only showing recipes free from')} {freeFrom.join(', ')}.
               </p>
             )}
-            <CookWithWhatIHave recipes={safeRecipes} />
+            <CookGuide recipes={safeRecipes} />
           </>
         )
       ) : (

@@ -134,6 +134,13 @@ export function KitchenHome() {
           </span>
           <span aria-hidden>›</span>
         </Link>
+        <Link href="/dashboard/recipes?tab=cook" className="flex items-center justify-between rounded-3xl border bg-card p-4 font-bold transition-colors hover:bg-muted">
+          <span>
+            {tr('Cook with what I have')}
+            <span className="block text-sm font-normal text-muted-foreground">{tr('Pick your meals and what you have: get 3 ideas for each.')}</span>
+          </span>
+          <span aria-hidden>›</span>
+        </Link>
         <div className="flex justify-end">
           <Link href="/dashboard/kitchen/setup" className="text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">
             {tr('Change my kitchen answers')}

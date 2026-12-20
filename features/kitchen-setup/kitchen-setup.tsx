@@ -331,7 +331,7 @@ function Tiles({ choices, picked, onToggle }: { choices: Choice[]; picked: strin
   );
 }
 
-function Chips({ choices, picked, onToggle }: { choices: Choice[]; picked: string[]; onToggle: (k: string) => void }) {
+export function Chips({ choices, picked, onToggle }: { choices: Choice[]; picked: string[]; onToggle: (k: string) => void }) {
   return (
     <div className="flex flex-wrap gap-2">
       {choices.map((c) => {

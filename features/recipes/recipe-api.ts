@@ -23,6 +23,8 @@ export interface RecipeSummary {
   mealType: MealTypeKey;
   /** In the Dessert category (planned as a snack when added to a plan). */
   dessert?: boolean;
+  /** The library's own meal type name ("Drink", "Homemade basics"…), when there is one. */
+  mealTypeName?: string | null;
   difficulty: Difficulty;
   prepMinutes: number;
   cookMinutes: number;
@@ -100,6 +102,7 @@ function catalogSummary(r: CatalogRow): RecipeSummary {
     cuisine: r.cuisine?.name ?? null,
     mealType,
     dessert: (r.meal_type?.name ?? '').toLowerCase() === 'dessert',
+    mealTypeName: r.meal_type?.name ?? null,
     difficulty: difficultyOf(r.difficulty?.name),
     prepMinutes: r.prep_time_minutes ?? 0,
     cookMinutes: r.cook_time_minutes ?? 0,

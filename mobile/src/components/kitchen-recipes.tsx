@@ -162,7 +162,7 @@ export function RecipesView({ use, allow, except }: { use?: string; allow?: stri
               <Section title={tr('For')}>
                 <Chip label={allergies.length ? tr('Safe for my family') : tr('Fits my diet')} selected={filters.has('safe')} onPress={() => toggle('safe')} tone="sage" />
                 <Chip label={tr('30 min or less')} selected={filters.has('quick')} onPress={() => toggle('quick')} />
-                {k.pantry.length ? <Chip label={tr('Cook with what I have')} selected={filters.has('cook')} onPress={() => toggle('cook')} /> : null}
+                <Chip label={tr('Cook with what I have')} selected={false} onPress={() => router.push('/cook-guide')} />
               </Section>
               <Section title={tr('Meal')}>
                 {MEALS.map((m) => (

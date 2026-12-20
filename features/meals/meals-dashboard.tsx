@@ -1,5 +1,6 @@
 'use client';
 
+import { useSetupGate } from '@/features/kitchen-setup/use-setup-gate';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -66,6 +67,7 @@ import { tr, trn } from '@/lib/i18n';
 type View = 'home' | 'preferences' | 'plan';
 
 export function MealsDashboard() {
+  useSetupGate();
   const supabase = createSupabaseBrowserClient();
   const [view, setView] = useState<View>('home');
   const [loading, setLoading] = useState(true);
@@ -205,8 +207,13 @@ export function MealsDashboard() {
       return;
     }
     
+    const { data: kitchen } = await (supabase as unknown as { from: (t: string) => any })
+      .from('kitchen_profiles')
+      .select('dislikes')
+      .maybeSingle();
     if (data) {
       setPreferences({
+        dislikes: (kitchen?.dislikes as string[] | undefined) ?? [],
         planningDuration: data.planning_duration,
         mealTypes: data.meal_types,
         usePantryFirst: data.use_pantry_first,

@@ -6,6 +6,7 @@
 import { getMealImage } from '@/features/meals/meal-images';
 import type { MealPreferencesState } from '@/features/meals/meals-config';
 import { conflictsWithAllergies, fitsDiet } from '@/lib/recipes/allergens';
+import { dislikedIngredient } from '@/features/kitchen-setup/setup-core';
 import { checkNeeds, Ledger, type PantryLike } from '@/supabase/functions/_shared/pantry-engine';
 import { tr } from '@/lib/i18n';
 
@@ -252,10 +253,14 @@ export function buildPlanFromRecipes(all: RecipeRow[], input: MealPlanGeneratorI
   const firmDiets = diets.filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
   const strict = all.filter((r) => recipeSuits(r, preferences.allergies ?? [], diets));
   const firm = firmDiets.length === diets.length ? strict : all.filter((r) => recipeSuits(r, preferences.allergies ?? [], firmDiets));
-  const recipes = strict.length ? strict : firm;
+  const allowed = strict.length ? strict : firm;
+  // Foods the family would rather not eat are left out whenever something else fits.
+  const dislikes = preferences.dislikes ?? [];
+  const liked = dislikes.length ? allowed.filter((r) => !dislikedIngredient(ingredientNames(r), dislikes)) : allowed;
+  const recipes = liked.length ? liked : allowed;
   if (recipes.length === 0) {
     throw new Error(
-      'No recipes in the library match these allergies and diets yet. Try removing a diet, or add your own recipes.'
+      'No recipes in the library match these allergies and diets yet. Try removing a diet.'
     );
   }
   const cuisinePrefs = preferences.cuisinePreferences ?? {};
@@ -503,7 +508,10 @@ export function swapPlanMeal(
         r.recipe_ingredients.length > 0 &&
         recipeSuits(r, allergies, tier.diets)
     );
-    const inCuisine = wanted.length ? options.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : options;
+    const dislikes = preferences.dislikes ?? [];
+    const liked = dislikes.length ? options.filter((r) => !dislikedIngredient(ingredientNames(r), dislikes)) : options;
+    const pool = liked.length ? liked : options;
+    const inCuisine = wanted.length ? pool.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : pool;
     // Never leave the chosen cuisines: if none fit, the app offers the AI chef.
     const pick = shuffle(inCuisine)[0];
     if (!pick) continue;
@@ -519,6 +527,64 @@ export function swapPlanMeal(
     };
   }
   return null;
+}
+
+/**
+ * "I'm tired tonight": tonight's meal becomes a quick one (20 minutes or less, or
+ * 30 if none fits) that suits the family, and the planned meal moves to the next
+ * day; each later day's meal of the same kind moves one day on, and the last one
+ * of the week drops off. Returns null when no quick recipe fits.
+ */
+export function tiredTonight(
+  plan: GeneratedMealPlan,
+  date: string,
+  type: string,
+  all: RecipeRow[],
+  preferences: MealPreferencesState,
+  householdSize: number
+): { plan: GeneratedMealPlan; quick: MockMeal; moved: MockMeal | null } | null {
+  const tonight = plan.days.find((d) => d.date === date)?.meals.find((m) => m.type === type);
+  if (!tonight) return null;
+  const used = new Set(plan.days.flatMap((d) => d.meals.map((m) => m.id)));
+  const key = mealTypeKey(type);
+  const allergies = preferences.allergies ?? [];
+  const firm = (preferences.dietaryPreferences ?? []).filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
+  const dislikes = preferences.dislikes ?? [];
+  const wanted = (preferences.cuisinePreferences?.[type] ?? []).map((c) => c.toLowerCase());
+  const minutes = (r: RecipeRow) => (r.prep_time_minutes ?? 0) + (r.cook_time_minutes ?? 0);
+  let pick: RecipeRow | undefined;
+  for (const limit of [20, 30]) {
+    const options = all.filter(
+      (r) =>
+        !used.has(r.id) &&
+        [key, ...(NEAR_TYPES[key] ?? [])].includes(mealTypeKey(r.meal_type?.name ?? '')) &&
+        r.recipe_ingredients.length > 0 &&
+        minutes(r) > 0 &&
+        minutes(r) <= limit &&
+        recipeSuits(r, allergies, firm) &&
+        !(dislikes.length && dislikedIngredient(ingredientNames(r), dislikes))
+    );
+    const inCuisine = wanted.length ? options.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : [];
+    pick = shuffle(inCuisine)[0] ?? shuffle(options)[0];
+    if (pick) break;
+  }
+  if (!pick) return null;
+  const quick = toMockMeal(pick, type, householdSize);
+  let carry: MockMeal | null = tonight;
+  let moved: MockMeal | null = null;
+  const days = plan.days.map((d) => {
+    if (d.date === date) return { ...d, meals: d.meals.map((m) => (m.type === type ? quick : m)) };
+    if (d.date > date && carry) {
+      const here = d.meals.find((m) => m.type === type);
+      if (!here) return d;
+      const next: MockMeal = carry;
+      if (!moved) moved = next;
+      carry = here;
+      return { ...d, meals: d.meals.map((m) => (m.type === type ? next : m)) };
+    }
+    return d;
+  });
+  return { plan: { ...plan, days }, quick, moved };
 }
 
 /** Ids of library meals saved before their recipe had ingredients. */

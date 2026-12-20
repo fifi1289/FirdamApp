@@ -89,6 +89,10 @@ function Navigator() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="household" />
         <Stack.Screen name="setup" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="kitchen-setup" />
+        <Stack.Screen name="today-plan" />
+        <Stack.Screen name="cook-guide" />
+        <Stack.Screen name="guests" />
       </Stack.Protected>
     </Stack>
   );

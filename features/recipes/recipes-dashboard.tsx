@@ -1,9 +1,9 @@
 'use client';
 
+import { useSetupGate } from '@/features/kitchen-setup/use-setup-gate';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ChefHat, Clock, Flame, Heart, Loader2, Plus, Search, ShieldCheck, Users } from 'lucide-react';
+import { ChefHat, Clock, Flame, Heart, Loader2, Search, ShieldCheck, Users } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { AppShell } from '@/components/layout/app-shell';
@@ -24,8 +24,6 @@ import { MealImage } from '@/features/meals/meal-image';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { ALLERGEN_RULES, conflictsWithAllergies, fitsDiet } from '@/lib/recipes/allergens';
 import { cn } from '@/lib/utils';
-import { usePlan } from '@/lib/plan/plan';
-import { UpgradeDialog } from '@/components/plan/upgrade-prompt';
 import {
   fetchAllRecipes,
   fetchRecipeFacts,
@@ -36,8 +34,7 @@ import {
   type RecipeSummary,
 } from '@/features/recipes/recipe-api';
 import { useRecipeFavorites } from '@/features/recipes/use-favorites';
-import { RecipeFormDialog } from '@/features/recipes/recipe-form-dialog';
-import { CookWithWhatIHave } from '@/features/recipes/cook-with-what-i-have';
+import { CookGuide } from '@/features/recipes/cook-guide';
 import { sameAllergy } from '@/lib/recipes/allergens';
 import { tr, trn } from '@/lib/i18n';
 import { sameFood } from '@/supabase/functions/_shared/kitchen-items';
@@ -152,7 +149,7 @@ export function RecipeCard({
 const PAGE_SIZE = 48;
 
 export function RecipesDashboard() {
-  const router = useRouter();
+  useSetupGate();
   const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('all');
@@ -180,10 +177,7 @@ export function RecipesDashboard() {
     }
   }, []);
   const [facts, setFacts] = useState<Map<string, RecipeFacts> | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const { favorites, toggle } = useRecipeFavorites();
-  const { atLimit } = usePlan();
 
   useEffect(() => {
     fetchRecipeFacts()
@@ -272,19 +266,12 @@ export function RecipesDashboard() {
     }
   };
 
-  const startNew = () => {
-    if (atLimit('customRecipes', myCount)) {
-      setUpgradeOpen(true);
-      return;
-    }
-    setFormOpen(true);
-  };
-
   const tabs: { value: Tab; label: string }[] = [
     { value: 'all', label: tr('All recipes') },
-    { value: 'cook', label: tr('What can I cook?') },
+    { value: 'cook', label: tr('Cook with what I have') },
     { value: 'favorites', label: tr('Favourites{0}', [favorites.size ? ` (${favorites.size})` : '']) },
-    { value: 'mine', label: tr('My recipes{0}', [myCount ? ` (${myCount})` : '']) },
+    // Adding recipes is no longer offered; families who already added some still see them.
+    ...(myCount ? [{ value: 'mine' as Tab, label: tr('My recipes{0}', [` (${myCount})`]) }] : []),
   ];
 
   return (
@@ -295,10 +282,6 @@ export function RecipesDashboard() {
       >
         <Button variant="outline" size="sm" asChild>
           <Link href="/dashboard/meals">{tr('Meal planner')}</Link>
-        </Button>
-        <Button size="sm" onClick={startNew}>
-          <Plus className="mr-2 h-4 w-4" />
-          {tr('Add your recipe')}
         </Button>
       </PageHeader>
 
@@ -326,7 +309,7 @@ export function RecipesDashboard() {
                 <ShieldCheck className="h-3.5 w-3.5 text-brand-sage" /> {tr('Only showing recipes free from')} {freeFrom.join(', ')}.
               </p>
             )}
-            <CookWithWhatIHave recipes={safeRecipes} />
+            <CookGuide recipes={safeRecipes} />
           </>
         )
       ) : (
@@ -462,18 +445,10 @@ export function RecipesDashboard() {
             <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
               {tab === 'favorites'
                 ? tr('Tap the heart on any recipe to keep it here.')
-                : tab === 'mine'
-                  ? tr('Add a family favourite. Your recipes are private: only your family sees them.')
-                  : recipes.length === 0
+                : recipes.length === 0
                     ? tr('Run the database migrations to add the starter halal recipes.')
                     : tr('Try a different search or filter.')}
             </p>
-            {tab === 'mine' && (
-              <Button size="sm" className="mt-5" onClick={startNew}>
-                <Plus className="mr-2 h-4 w-4" />
-                {tr('Add your recipe')}
-              </Button>
-            )}
           </CardContent>
         </Card>
       ) : (
@@ -503,12 +478,6 @@ export function RecipesDashboard() {
       </>
       )}
 
-      <RecipeFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        onSaved={(id) => router.push(`/dashboard/recipes/u-${id}`)}
-      />
-      <UpgradeDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} limitKey="customRecipes" />
     </AppShell>
   );
 }

@@ -31,6 +31,8 @@ export type MealPreferencesState = {
   dietaryPreferences: string[];
   allergies: string[];
   cuisinePreferences: CuisinePreferences;
+  /** Foods to leave out when something else fits (from the kitchen setup). */
+  dislikes?: string[];
 };
 
 export function getMealTypeLabel(key: string): string {

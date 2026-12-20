@@ -78,7 +78,7 @@ function imageSlug(s: string) { return s.toLowerCase().normalize("NFKD").replace
 async function generateFoodImage(apiKey: string, prompt: string): Promise<ArrayBuffer> {
   const res = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: env("IMAGE_MODEL") ?? "gpt-image-1-mini", prompt, size: "1536x1024", quality: env("IMAGE_QUALITY") ?? "medium", n: 1, output_format: "webp", output_compression: 60 }),
+    body: JSON.stringify({ model: env("IMAGE_MODEL") ?? "gpt-image-1.5", prompt, size: "1536x1024", quality: env("IMAGE_QUALITY") ?? "low", n: 1, output_format: "webp", output_compression: 60 }),
   });
   if (!res.ok) { const e = new Error(`OpenAI images ${res.status}: ${(await res.text()).slice(0, 200)}`) as Error & { status?: number }; e.status = res.status; throw e; }
   const b64 = ((await res.json()) as { data?: { b64_json?: string }[] }).data?.[0]?.b64_json;
@@ -142,6 +142,25 @@ async function askName(apiKey: string, instruction: string, name: string): Promi
   const res = await fetchOpenAI(apiKey, { model: "gpt-4o-mini", temperature: 0, max_tokens: 60, messages: [{ role: "system", content: instruction }, { role: "user", content: name }] });
   return res.ok ? (await aiText(res)).replace(/^["'«]|["'»]$/g, "").trim() : "";
 }
+const FR_NAME_RULE = "Give the name a French cookbook would use for this dish. Translate every English word (cake, cookies, pudding, bars, with, and, cream, chicken…) into French, e.g. 'Lemon bars' → 'Carrés au citron', 'Chicken bourek' → 'Bourek au poulet'. Keep a dish's own foreign name as it is (Simit, Kunafa, Shemai), and translate the words in brackets. Answer with the name only.";
+async function frenchName(apiKey: string, english: string): Promise<string> {
+  const text = await askName(apiKey, FR_NAME_RULE, english);
+  return text && !NON_LATIN.test(text) ? text : english;
+}
+/** Re-asks the French name of new recipes whose French name is still the English one. */
+async function fixFrenchNames(limit: number): Promise<{ fixed: string[]; kept: string[] }> {
+  const apiKey = env("OPENAI_API_KEY")!;
+  const rows = await rest<{ recipe_id: string; name: string; recipe: { name: string; source: string } }[]>(`recipe_translations?select=recipe_id,name,recipe:recipes!inner(name,source)&lang=eq.fr&recipe.source=eq.ai-wish&limit=2000`);
+  const todo = rows.filter((r) => r.name === r.recipe.name).slice(0, limit);
+  const fixed: string[] = [], kept: string[] = [];
+  for (const r of todo) {
+    const fr = await frenchName(apiKey, r.recipe.name);
+    if (fr === r.recipe.name) { kept.push(fr); continue; }
+    await rest(`recipe_translations?recipe_id=eq.${r.recipe_id}&lang=eq.fr`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ name: fr }) });
+    fixed.push(`${r.recipe.name} → ${fr}`);
+  }
+  return { fixed, kept };
+}
 async function translateMeal(apiKey: string, m: TranslatableMeal, lang: "fr" | "ar"): Promise<boolean> {
   const url = env("SUPABASE_URL")!, key = env("SUPABASE_SERVICE_ROLE_KEY")!;
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
@@ -160,10 +179,9 @@ async function translateMeal(apiKey: string, m: TranslatableMeal, lang: "fr" | "
     if (!ARABIC.test(text) || LATIN.test(text)) return false;
     name = text;
   }
-  if (lang === "fr" && (NON_LATIN.test(name) || (name === m.name && /\(.+\)/.test(m.name)))) {
+  if (lang === "fr" && (NON_LATIN.test(name) || name === m.name)) {
     // French name left in English or mixed with Arabic: ask again for the name alone.
-    const text = await askName(apiKey, "Translate this dish name into French: keep the dish's own name as it is and translate the words in brackets into French. Answer with the name only.", m.name);
-    name = text && !NON_LATIN.test(text) ? text : m.name;
+    name = await frenchName(apiKey, m.name);
   }
   const steps = okList(t.steps, source.steps.length) ? t.steps! : [];
   const saved = await fetch(`${url}/rest/v1/rpc/save_recipe_translations`, { method: "POST", headers, body: JSON.stringify({ rows: [{ recipe_id: m.id, lang, name, short_description: t.description?.trim() || null, steps }] }) });
@@ -409,11 +427,11 @@ async function saveCuisine(w: Written): Promise<string | null> {
   return id;
 }
 
-async function photographAndShow(newIds: string[], budgetMs: number) {
-  const waiting = await rest<{ id: string }[]>("recipes?select=id&source=in.(ai-fill,ai-cuisine)&is_active=eq.false&image_path=is.null&order=created_at&limit=6");
+async function photographAndShow(newIds: string[], budgetMs: number, offset = 0) {
+  const waiting = await rest<{ id: string }[]>(`recipes?select=id&source=in.(ai-fill,ai-cuisine,ai-wish)&is_active=eq.false&image_path=is.null&order=created_at&limit=6&offset=${offset}`);
   const ids = Array.from(new Set([...newIds, ...waiting.map((w) => w.id)]));
   if (ids.length) await photographRecipes(ids, budgetMs);
-  await rest("recipes?source=in.(ai-fill,ai-cuisine)&is_active=eq.false&image_path=not.is.null", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ is_active: true }) });
+  await rest("recipes?source=in.(ai-fill,ai-cuisine,ai-wish)&is_active=eq.false&image_path=not.is.null", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ is_active: true }) });
 }
 
 async function skip(key: string, error: string) {
@@ -456,6 +474,164 @@ async function fillCuisines(limit: number): Promise<{ made: string[]; rejected: 
   return { made, rejected, ids, remaining: Math.max(0, gaps.length - made.length) };
 }
 
+// ── dishes Firdaous approved (recipe_wishlist) ──
+interface Wish { id: number; dish: string; cuisine: string; meal: string; tags: string[]; tries: number }
+const LIGHT_MEALS = ["Drink", "Homemade basics"];
+const WISH_WORD: Record<string, string> = { Dessert: "dessert", Drink: "drink", "Homemade basics": "homemade kitchen basic (made at home instead of bought)", Snack: "snack", Breakfast: "breakfast or brunch dish", Lunch: "lunch dish", Dinner: "dinner dish" };
+
+async function writeWish(wish: Wish, problem: string | null): Promise<Written> {
+  const apiKey = env("OPENAI_API_KEY");
+  if (!apiKey) throw new Error("AI is not set up.");
+  const where = wish.cuisine === "International" ? "well-known" : wish.cuisine;
+  const res = await fetchOpenAI(apiKey, { model: MODEL, temperature: 0.5, response_format: { type: "json_object" }, messages: [
+    { role: "system", content: [
+      "You write authentic, practical home recipes for Muslim families. Every rule below is a hard rule:",
+      "- Write the real, usual home version of the exact dish asked for.",
+      "- Strictly halal: no pork or pork products, no alcohol in any form (no wine, liqueur, rum, mirin, beer, vanilla extract; vanilla powder or vanilla sugar is fine), no blood, gelatin only if halal or agar.",
+      "- Write 'halal' before meat, poultry, sausages, gelatin and stock (e.g. 'halal lamb shoulder', 'halal chicken stock').",
+      "- Name every ingredient plainly so its allergens are obvious ('wheat flour', 'pine nuts', 'plain yogurt'); no ready-made mixes or sauces that hide them.",
+      "- Give the weight in grams of every ingredient for the servings stated (for liquids, grams = millilitres).",
+      "- The name is the dish's usual name in Latin letters, with a short, accurate English description in brackets when the name alone isn't clear, e.g. 'Kahk (Egyptian Eid cookies)'.",
+      "- Every quantity is a number ('2', '0.5'); for frying oil give the amount you pour in.",
+    ].join("\n") },
+    { role: "user", content: `Write the home recipe for "${wish.dish}", a ${where} ${WISH_WORD[wish.meal] ?? "dish"}.` +
+      (problem ? ` The last try was rejected because it ${problem}. Fix that.` : "") +
+      ` Answer as JSON: {"name":"","description":"one sentence","difficulty":"Easy|Medium","prepTime":minutes,"cookTime":minutes,"servings":number of portions this makes (for small pieces like cookies, the number of pieces; for jars of spreads, sauces or spice mixes, the number of 1-tablespoon portions),"kidFriendly":true|false,"ingredients":[{"name":"","quantity":"","unit":"","grams":weight in grams of this quantity}],"recipe":["step","..."]}` },
+  ] });
+  if (!res.ok) throw new Error((await describeOpenAIFailure(res)).message);
+  const o = JSON.parse((await aiText(res)) || "{}") as Record<string, unknown>;
+  const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const raw = (Array.isArray(o.ingredients) ? o.ingredients : []).map((x) => x as Record<string, unknown>);
+  const servings = Math.max(1, Math.round(num(o.servings, 4)));
+  const facts = computeNutrition(raw.map((x) => ({ name: String(x.name ?? ""), grams: num(x.grams) })), servings);
+  const weighed = raw.filter((x) => num(x.grams) > 0).length;
+  return {
+    weighed: raw.length > 0 && weighed >= raw.length - 2,
+    name: String(o.name ?? wish.dish).trim().slice(0, 120), description: String(o.description ?? "").trim().slice(0, 300),
+    type: wish.meal, cuisine: wish.cuisine, difficulty: String(o.difficulty ?? "Easy"),
+    prepTime: Math.round(num(o.prepTime, 10)), cookTime: Math.round(num(o.cookTime, 0)), servings,
+    protein: facts.protein, carbs: facts.carbs, calories: facts.calories, kidFriendly: o.kidFriendly === true,
+    ingredients: raw.map((x) => {
+      const q = Number(String(x.quantity ?? "").replace(",", "."));
+      const numeric = String(x.quantity ?? "").trim() !== "" && Number.isFinite(q) && q > 0;
+      const g = num(x.grams);
+      return { name: String(x.name ?? "").trim().slice(0, 80), quantity: numeric ? String(x.quantity).trim().slice(0, 20) : g > 0 ? String(Math.round(g)) : "", unit: numeric ? String(x.unit ?? "").trim().replace(/^-$/, "").slice(0, 20) : g > 0 ? "g" : "", grams: g };
+    }).filter((x) => x.name).slice(0, 25),
+    recipe: (Array.isArray(o.recipe) ? o.recipe : []).map((s) => String(s).trim().slice(0, 600)).filter(Boolean).slice(0, 15),
+  };
+}
+
+/** Keep the name Firdaous approved ("Vegetarian harira"), with the writer's description in brackets if the name has none. */
+function wishName(w: Written, wish: Wish): string {
+  if (/\(.+\)/.test(wish.dish)) return wish.dish;
+  const desc = w.name.match(/\((.+)\)\s*$/)?.[1];
+  return (desc ? `${wish.dish} (${desc})` : wish.dish).slice(0, 120);
+}
+
+function wishProblem(w: Written, wish: Wish, existing: Set<string>): string | null {
+  w.name = wishName(w, wish);
+  const light = LIGHT_MEALS.includes(wish.meal);
+  if (w.name.length < 3 || w.ingredients.length < (light ? 2 : 4) || w.recipe.length < (light ? 2 : 3)) return "was incomplete";
+  if (!/^[A-Za-z]/.test(w.name)) return "had a name that does not start in Latin letters";
+  if (existing.has(baseName(w.name))) return `repeated a dish the library already has (${w.name})`;
+  const halal = haramReason(w.ingredients.map((i) => i.name), w.recipe);
+  if (halal) return `was not halal (${halal})`;
+  if (!w.weighed) return "did not give the weight in grams of every ingredient";
+  if (!light && w.ingredients.filter((i) => i.grams >= 20).length < 2) return "was too simple; write the real dish";
+  if (!(w.calories >= 0) || (!light && !(w.calories > 0))) return "had no nutrition numbers";
+  return null;
+}
+
+async function checkWish(apiKey: string, w: Written, wish: Wish): Promise<string | null> {
+  const res = await fetchOpenAI(apiKey, { model: CHECK_MODEL, temperature: 0, max_tokens: 200, response_format: { type: "json_object" }, messages: [
+    { role: "system", content: "You are a strict food editor checking a halal family cooking app's recipe library for accuracy. Be strict: when unsure, answer false. Answer only with JSON." },
+    { role: "user", content: [
+      `Asked for: ${wish.dish} (${wish.cuisine}, ${wish.meal})`, `Recipe name: ${w.name}`, `Description: ${w.description}`,
+      `Ingredients: ${w.ingredients.map((i) => `${i.quantity} ${i.unit} ${i.name}`.trim()).join(", ")}`, `Steps: ${w.recipe.join(" | ").slice(0, 2500)}`,
+      "",
+      `Answer JSON {"is_that_dish": boolean (this really is the usual home recipe of the dish asked for, not something else), "name_matches": boolean (the name and description truthfully describe this recipe), "method_sound": boolean (the steps would work and are safe to follow at home), "halal": boolean (no pork, alcohol, blood or non-halal gelatin), "reason": "max 12 words"}`,
+    ].join("\n") } ] });
+  if (!res.ok) throw new Error((await describeOpenAIFailure(res)).message);
+  const c = JSON.parse((await aiText(res)) || "{}") as Record<string, unknown>;
+  const why = String(c.reason ?? "").slice(0, 100);
+  if (c.is_that_dish !== true) return `was not the real ${wish.dish} (${why})`;
+  if (c.name_matches !== true) return `had a name or description that does not match the recipe (${why})`;
+  if (c.method_sound !== true) return `had steps that would not work (${why})`;
+  if (c.halal !== true) return `was not clearly halal (${why})`;
+  return null;
+}
+
+/** "Healthy" only when the numbers say so, whatever the list said. */
+function healthyByNumbers(w: Written, meal: string): boolean {
+  if (meal === "Drink") return w.calories <= 120;
+  if (meal === "Dessert" || meal === "Snack") return w.calories <= 200;
+  if (meal === "Homemade basics") return false;
+  return w.calories <= 500 && w.protein >= 15;
+}
+
+async function saveWish(w: Written, wish: Wish): Promise<string | null> {
+  // save_ai_recipe hands back an existing recipe of the same name: never touch that one.
+  const before = await rest<{ id: string }[]>(`recipes?select=id&name=ilike.${encodeURIComponent(w.name)}&limit=1`);
+  if (before.length) return null;
+  const id = await rest<string | null>("rpc/save_ai_recipe", { method: "POST", body: JSON.stringify({ meal: w }) });
+  if (!id) return null;
+  await rest(`recipes?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ protein: w.protein, carbs: w.carbs, calories: w.calories, source: "ai-wish", is_active: false }) });
+  const tags = [
+    ...wish.tags.filter((t) => t !== "Healthy"),
+    ...(wish.tags.includes("Healthy") && healthyByNumbers(w, wish.meal) ? ["Healthy"] : []),
+    ...(w.kidFriendly ? ["Kid-friendly"] : []), ...(w.protein >= 25 ? ["High-protein"] : []), ...(!LIGHT_MEALS.includes(wish.meal) && w.carbs <= 25 ? ["Low-carb"] : []),
+  ];
+  if (tags.length) {
+    const ids = await tagIds(Array.from(new Set(tags)));
+    await rest("recipe_tags?on_conflict=recipe_id,tag_id", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(ids.map((tag_id) => ({ recipe_id: id, tag_id }))) });
+  }
+  return id;
+}
+
+async function fillWishes(limit: number): Promise<{ made: string[]; rejected: string[]; ids: string[]; remaining: number }> {
+  const wishes = await rest<Wish[]>(`recipe_wishlist?select=id,dish,cuisine,meal,tags,tries&status=eq.pending&order=id&limit=${limit}`);
+  const apiKey = env("OPENAI_API_KEY")!;
+  const names = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const page = await rest<{ name: string }[]>(`recipes?select=name&or=(is_active.eq.true,source.eq.ai-wish)&order=id`, { headers: { Range: `${from}-${from + 999}` } });
+    for (const r of page) names.add(baseName(r.name));
+    if (page.length < 1000) break;
+  }
+  const made: string[] = [], rejected: string[] = [], ids: string[] = [];
+  const stopAt = Date.now() + 80_000;
+  for (const wish of wishes) {
+    if (Date.now() > stopAt) break;
+    // Claim it, so a run that overlaps doesn't write the same dish twice.
+    const claimed = await rest<unknown[]>(`recipe_wishlist?id=eq.${wish.id}&status=eq.pending&tries=eq.${wish.tries}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ tries: wish.tries + 1 }) });
+    if (!claimed.length) continue;
+    let problem: string | null = null, saved: string | null = null;
+    for (let attempt = 0; attempt < 2 && !saved; attempt++) {
+      try {
+        const w = await writeWish(wish, problem);
+        problem = wishProblem(w, wish, names) ?? (await checkWish(apiKey, w, wish));
+        if (problem) { rejected.push(`${wish.dish}: ${problem}`); if (problem.startsWith("repeated")) break; continue; }
+        saved = await saveWish(w, wish);
+        if (!saved) { problem = "could not be saved (name already in the library or not halal)"; break; }
+        made.push(w.name);
+        ids.push(saved);
+        names.add(baseName(w.name));
+        const meal = { id: saved, name: w.name, description: w.description, ingredients: w.ingredients, recipe: w.recipe };
+        for (const lang of ["fr", "ar"] as const) {
+          for (let t = 0; t < 2; t++) if (await translateMeal(apiKey, meal, lang).catch((e) => { console.error("translate", e); return false; })) break;
+        }
+      } catch (e) { problem = (e as Error).message; console.error("recipe-fill wish", wish.dish, problem); }
+    }
+    const finalStatus = saved ? "done" : (problem?.startsWith("repeated") || wish.tries + 1 >= 3) ? "rejected" : "pending";
+    await rest(`recipe_wishlist?id=eq.${wish.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: finalStatus, recipe_id: saved, last_error: saved ? null : (problem ?? "unknown").slice(0, 300) }) });
+  }
+  if (ids.length) {
+    await rest("rpc/retag_recipe_allergens", { method: "POST", body: "{}" }).catch(() => null);
+    await rest("rpc/fill_recipe_micros", { method: "POST", body: "{}" }).catch(() => null);
+  }
+  const left = await rest<unknown[]>("recipe_wishlist?select=id&status=eq.pending");
+  return { made, rejected, ids, remaining: left.length };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Use POST." }, 405);
@@ -473,7 +649,21 @@ Deno.serve(async (req) => {
       (globalThis as any).EdgeRuntime?.waitUntil?.(photographAndShow(r.ids, 120_000).catch((e) => console.error("photos", e)));
       return json({ made: r.made, rejected: r.rejected, remaining: r.remaining });
     }
-    return json({ error: "Use action cuisine or cuisine-status." }, 400);
+    if (body.action === "wish") {
+      const r = await fillWishes(Math.min(4, Math.max(1, Number(body.limit) || 2)));
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).EdgeRuntime?.waitUntil?.(photographAndShow(r.ids, 120_000).catch((e) => console.error("photos", e)));
+      return json({ made: r.made, rejected: r.rejected, remaining: r.remaining });
+    }
+    if (body.action === "fix-fr") return json(await fixFrenchNames(Math.min(80, Math.max(1, Number(body.limit) || 40))));
+    if (body.action === "photos") {
+      // Backlog only: starts further down the waiting list so it doesn't photograph what the wish run is on.
+      const offset = Math.min(60, Math.max(0, Number(body.offset) || 6));
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).EdgeRuntime?.waitUntil?.(photographAndShow([], 140_000, offset).catch((e) => console.error("photos", e)));
+      return json({ started: true, offset });
+    }
+    return json({ error: "Use action cuisine, cuisine-status, wish or photos." }, 400);
   } catch (e) {
     console.error(e);
     return json({ error: (e as Error).message }, 500);

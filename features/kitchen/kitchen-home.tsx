@@ -127,6 +127,13 @@ export function KitchenHome() {
       <PageHeader title={tr('Kitchen')} description={tr('Meals, lunchboxes, recipes, shopping and pantry in one place.')} />
       <div className="mx-auto max-w-3xl space-y-4">
         <MealsTabs active="kitchen" />
+        <Link href="/dashboard/kitchen/today" className="flex items-center justify-between rounded-3xl border bg-card p-4 font-bold transition-colors hover:bg-muted">
+          <span>
+            {tr('Today in the kitchen')}
+            <span className="block text-sm font-normal text-muted-foreground">{tr('What to do and when, around work, rest and prayers.')}</span>
+          </span>
+          <span aria-hidden>›</span>
+        </Link>
         <div className="flex justify-end">
           <Link href="/dashboard/kitchen/setup" className="text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">
             {tr('Change my kitchen answers')}

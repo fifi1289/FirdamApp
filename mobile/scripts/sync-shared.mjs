@@ -19,6 +19,7 @@ const FILES = {
   'features/meals/meal-images.ts': 'meal-images.ts',
   'features/meals/plan-core.ts': 'plan-core.ts',
   'features/kitchen-setup/setup-core.ts': 'setup-core.ts',
+  'features/kitchen-setup/day-plan.ts': 'day-plan.ts',
   'features/groceries/grocery-utils.ts': 'grocery-utils.ts',
   'supabase/functions/_shared/pantry-units.ts': 'pantry-units.ts',
   'supabase/functions/_shared/pantry-engine.ts': 'pantry-engine.ts',

@@ -54,6 +54,13 @@ export function KitchenHome({ onOpen }: { onOpen: (s: Section) => void }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/today-plan')} style={styles.todayLink}>
+        <View style={{ flex: 1 }}>
+          <T weight="bold" size={16}>{tr('Today in the kitchen')}</T>
+          <T size={13} color={colors.muted}>{tr('What to do and when, around work, rest and prayers.')}</T>
+        </View>
+        <T size={20} weight="bold" color={colors.muted}>›</T>
+      </Pressable>
       <Pressable accessibilityRole="link" onPress={() => router.push('/kitchen-setup')} hitSlop={8} style={{ alignSelf: 'flex-end' }}>
         <T size={13} weight="bold" color={colors.muted}>{tr('Change my kitchen answers')}</T>
       </Pressable>
@@ -314,6 +321,7 @@ function Tile({
 }
 
 const styles = StyleSheet.create({
+  todayLink: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: 20, padding: 14 },
   dinner: { backgroundColor: colors.espresso, borderRadius: 24, padding: 18, gap: 12, overflow: 'hidden' },
   star: { position: 'absolute', right: -40, top: -40, opacity: 0.3 },
   lunch: { backgroundColor: colors.sageTint, borderRadius: 24, padding: 18, flexDirection: 'row', gap: 14, alignItems: 'center' },

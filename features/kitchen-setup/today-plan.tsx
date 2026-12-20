@@ -1,0 +1,197 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+import { Clock, Loader2, Moon } from 'lucide-react';
+
+import { dayMeals, planDay, type DayItem, type DayPlan, type StoredStage } from '@/features/kitchen-setup/day-plan';
+import { formatTime, fromRows, type KitchenProfile } from '@/features/kitchen-setup/setup-core';
+import { useSetupGate } from '@/features/kitchen-setup/use-setup-gate';
+import { insideRamadan } from '@/features/fasting/makeup-core';
+import { formatDateISO, getStartOfWeek } from '@/features/meals/plan-core';
+import { useSavedLocation } from '@/lib/geo/location';
+import { getLang, tr } from '@/lib/i18n';
+import { fetchPrayerDay, usePrayerSettings } from '@/lib/prayer/prayer';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/utils';
+
+type Db = { from: (t: string) => any };
+type PlanMealRow = { id: string; type: string; name: string; image?: string; prepTime: number; cookTime: number; needsAI?: string };
+
+const hhmm = (t?: string) => (t ? t.slice(0, 5) : undefined);
+
+/** "45 min", "1 h 20". */
+export function minutesLabel(n: number): string {
+  if (n < 60) return tr('{0} min', [n]);
+  return tr('{0} h {1}', [Math.floor(n / 60), n % 60 ? String(n % 60).padStart(2, '0') : '']).trim();
+}
+
+/** What an item says, translated. Recipe parts come already in the right language. */
+export function itemTitle(i: DayItem): string {
+  return i.kind === 'ahead' || (i.kind === 'tomorrow' && i.keeps?.hours) ? i.title : tr(i.title);
+}
+
+/**
+ * Today: every kitchen job at its time, around work, rest and prayers, from the
+ * week's meal plan and the kitchen setup answers. The app shows the same plan.
+ */
+export function TodayPlan() {
+  useSetupGate();
+  const supabase = useMemo(() => createSupabaseBrowserClient() as unknown as Db, []);
+  const lang = getLang();
+  const { location } = useSavedLocation();
+  const { settings, ready: settingsReady } = usePrayerSettings();
+  const [profile, setProfile] = useState<KitchenProfile | null>(null);
+  const [meals, setMeals] = useState<{ today: PlanMealRow[]; tomorrow: PlanMealRow[] } | null>(null);
+  const [facts, setFacts] = useState<Record<string, { make_ahead: boolean | null; fridge_days: number | null }>>({});
+  const [stages, setStages] = useState<Record<string, StoredStage[]>>({});
+  const [prayers, setPrayers] = useState<Record<string, string> | null>(null);
+
+  const now = useMemo(() => new Date(), []);
+  const today = formatDateISO(now);
+  const tomorrowDate = useMemo(() => {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    return d;
+  }, [now]);
+  const ramadan = insideRamadan(today);
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from('kitchen_profiles').select('*').maybeSingle(),
+      supabase.from('meal_preferences').select('*').maybeSingle(),
+      supabase.from('meal_plans').select('plan_data, created_at').order('created_at', { ascending: false }).limit(20),
+    ]).then(async ([k, m, plans]: { data: any }[]) => {
+      setProfile(fromRows(k.data, m.data));
+      const find = (date: string) => {
+        const week = formatDateISO(getStartOfWeek(new Date(`${date}T12:00:00`)));
+        const plan = (plans.data ?? []).find((p: any) => p.plan_data?.weekStartDate === week)?.plan_data;
+        return (plan?.days?.find((d: any) => d.date === date)?.meals ?? []) as PlanMealRow[];
+      };
+      const t = find(today);
+      const tm = find(formatDateISO(tomorrowDate));
+      setMeals({ today: t, tomorrow: tm });
+      const ids = Array.from(new Set([...t, ...tm].map((x) => x.id).filter((id) => /^[0-9a-f-]{36}$/.test(id))));
+      if (!ids.length) return;
+      const [f, s] = await Promise.all([
+        supabase.from('recipes').select('id, make_ahead, fridge_days').in('id', ids),
+        supabase.from('recipe_stages').select('recipe_id, stages').in('recipe_id', ids),
+      ]);
+      setFacts(Object.fromEntries((f.data ?? []).map((r: any) => [r.id, r])));
+      setStages(Object.fromEntries((s.data ?? []).map((r: any) => [r.recipe_id, r.stages])));
+    });
+  }, [supabase, today, tomorrowDate]);
+
+  useEffect(() => {
+    if (!location || !settingsReady) return;
+    fetchPrayerDay(location.latitude, location.longitude, settings)
+      .then((d) => setPrayers({ fajr: d.timings.Fajr, dhuhr: d.timings.Dhuhr, asr: d.timings.Asr, maghrib: d.timings.Maghrib, isha: d.timings.Isha }))
+      .catch(() => setPrayers({}));
+  }, [location, settings, settingsReady]);
+
+  const plan: DayPlan | null = useMemo(() => {
+    if (!profile || !meals) return null;
+    const opts = { ramadan, ramadanMeals: profile.ramadanMeals, lang, facts, stages };
+    const p = Object.fromEntries(Object.entries(prayers ?? {}).map(([k, v]) => [k, hhmm(v.split(' ')[0])]));
+    return planDay({
+      profile,
+      weekday: now.getDay(),
+      meals: dayMeals(meals.today, opts),
+      tomorrowMeals: dayMeals(meals.tomorrow, opts),
+      tomorrowWeekday: tomorrowDate.getDay(),
+      prayers: p,
+      ramadan,
+    });
+  }, [profile, meals, facts, stages, prayers, ramadan, lang, now, tomorrowDate]);
+
+  if (!plan) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label={tr('Loading')} />
+      </div>
+    );
+  }
+
+  const noMeals = !meals?.today.length && !meals?.tomorrow.length;
+
+  return (
+    <div className="mx-auto w-full max-w-2xl space-y-5">
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label={tr('Morning')} value={minutesLabel(plan.morningMinutes)} />
+        <Stat label={tr('Evening')} value={minutesLabel(plan.eveningMinutes)} />
+        <Stat label={tr('Rest kept free')} value={plan.rest ? `${formatTime(plan.rest.from, lang)}–${formatTime(plan.rest.to, lang)}` : '—'} />
+      </div>
+
+      {noMeals ? (
+        <div className="rounded-3xl border bg-card p-6 text-center">
+          <p className="font-semibold">{tr('No meals planned for today yet.')}</p>
+          <Link href="/dashboard/meals" className="mt-3 inline-flex h-11 items-center rounded-2xl bg-primary px-5 font-bold text-primary-foreground">
+            {tr('Plan my week')}
+          </Link>
+        </div>
+      ) : (
+        <ol className="space-y-2">
+          {plan.items.map((i, n) => (
+            <li key={`${i.at}-${n}`} className="flex items-start gap-3">
+              <span className={cn('w-20 shrink-0 pt-3 text-end text-sm font-bold', i.kind === 'prayer' ? 'text-foreground' : 'text-muted-foreground')}>
+                {formatTime(i.at, lang)}
+              </span>
+              <Item item={i} lang={lang} />
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="text-center text-xs text-muted-foreground">
+        {prayers && Object.keys(prayers).length
+          ? tr('Prayer times for your saved location. Cooking times come from your kitchen answers.')
+          : tr('Set your location to see prayer times.')}{' '}
+        <Link href="/dashboard/kitchen/setup" className="underline">
+          {tr('Change my kitchen answers')}
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-muted px-3 py-2.5">
+      <div className="text-xs font-bold text-muted-foreground">{label}</div>
+      <div className="text-lg font-extrabold">{value}</div>
+    </div>
+  );
+}
+
+function Item({ item: i, lang }: { item: DayItem; lang: string }) {
+  if (i.kind === 'prayer') {
+    return (
+      <div className="flex flex-1 items-center gap-2 rounded-2xl bg-[#3B2A24] px-4 py-3 font-bold text-[#FFFDF9]">
+        <Moon className="h-4 w-4 text-[#C49A6C]" aria-hidden />
+        {tr(i.title)}
+      </div>
+    );
+  }
+  if (i.kind === 'home') {
+    return <div className="flex-1 rounded-2xl border border-dashed border-[#C49A6C] px-4 py-3 font-semibold text-muted-foreground">{tr(i.title)}</div>;
+  }
+  const when = i.kind === 'tomorrow' ? tr('For tomorrow') : i.kind === 'ahead' ? tr('Get ahead') : null;
+  return (
+    <Link href={i.mealId && /^[0-9a-f-]{36}$/.test(i.mealId) ? `/dashboard/recipes/c-${i.mealId}` : '/dashboard/meals'} className="flex flex-1 items-center gap-3 rounded-2xl border bg-card p-3 transition-colors hover:bg-muted">
+      {i.image ? <img src={i.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : <span className="h-14 w-14 shrink-0 rounded-xl bg-muted" />}
+      <div className="min-w-0 flex-1">
+        {when && <div className="text-xs font-bold text-[#4C7A5D]">{when}</div>}
+        <div className="font-bold leading-tight">{itemTitle(i)}</div>
+        <div className="truncate text-sm text-muted-foreground">{tr(i.name ?? '')}</div>
+        {i.readyAt && <div className="text-xs font-semibold text-[#7A3229]">{tr('Ready around {0}. Next time, cook it the evening before.', [formatTime(i.readyAt, lang)])}</div>}
+        {i.keeps?.hours ? <div className="text-xs text-muted-foreground">{tr('Keeps up to {0} h in the fridge', [i.keeps.hours])}</div> : null}
+        {i.keeps?.days ? <div className="text-xs text-muted-foreground">{tr('Keeps up to {0} days in the fridge', [i.keeps.days])}</div> : null}
+      </div>
+      {i.minutes ? (
+        <span className="flex shrink-0 items-center gap-1 text-sm font-bold text-[#4C7A5D]">
+          <Clock className="h-3.5 w-3.5" aria-hidden />
+          {minutesLabel(i.minutes)}
+        </span>
+      ) : null}
+    </Link>
+  );
+}

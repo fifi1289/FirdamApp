@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import {
   COURSES,
   COURSE_LABEL,
   EMPTY_GUESTS,
+  brunchPreset,
   GUEST_NEEDS,
   OCCASIONS,
   defaultCourses,
@@ -56,6 +57,7 @@ function fromRow(r: any): Saved {
 /** Guests: when, who, which courses, then a menu and a plan counted back from the arrival. Same as firdam.com/dashboard/kitchen/guests. */
 export default function GuestsScreen() {
   const k = useKitchen();
+  const params = useLocalSearchParams<{ brunch?: string }>();
   const lang = getLang();
   const [step, setStep] = useState<Step>('list');
   const [saved, setSaved] = useState<Saved[] | null>(null);
@@ -197,6 +199,19 @@ export default function GuestsScreen() {
     setRounds({});
     setStep('when');
   };
+  const startBrunch = () => {
+    const children = k.household?.children ?? 0;
+    setE(brunchPreset({ adults: Math.max(1, (k.household?.people ?? 2) - children), children }));
+    setOpenId(null);
+    setMenu(null);
+    setRounds({});
+    setStep('when');
+  };
+  // Opened from "Weekend brunch" on the kitchen screen.
+  useEffect(() => {
+    if (params.brunch === '1') startBrunch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.brunch]);
   const open = (s: Saved) => {
     setE(s.event);
     setMenu(s.menu);
@@ -409,7 +424,7 @@ export default function GuestsScreen() {
                         ? tr('Shop: {0} things for {1} people', [s.count, e.adults + e.children])
                         : tr('Check you have everything')
                       : s.kind === 'arrive'
-                        ? tr('Guests arrive')
+                        ? e.occasions.length === 1 && e.occasions[0] === 'brunch' ? tr('Brunch is served') : tr('Guests arrive')
                         : `${s.label} · ${tr(s.dishName ?? '')} (${tr('{0} min', [s.minutes])})`;
                   return (
                     <View key={n} style={{ gap: 2 }}>
@@ -430,7 +445,12 @@ export default function GuestsScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        {step === 'list' && <Button label={tr('Plan for guests')} onPress={start} />}
+        {step === 'list' && (
+          <View style={{ gap: 8 }}>
+            <Button label={tr('Plan for guests')} onPress={start} />
+            <Button label={tr('Weekend brunch for the family')} variant="secondary" onPress={startBrunch} />
+          </View>
+        )}
         {step === 'when' && <Button label={tr('Next')} onPress={() => setStep('who')} disabled={!e.date || !e.occasions.length} />}
         {step === 'who' && <Button label={tr('Next')} onPress={() => setStep('menu')} disabled={e.adults + e.children === 0} />}
         {step === 'menu' && <Button label={tr('Make my plan')} onPress={() => (setRounds({}), setStep('plan'))} disabled={!e.courses.length} />}

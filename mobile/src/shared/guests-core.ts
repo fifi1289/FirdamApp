@@ -60,6 +60,20 @@ export type GuestEvent = {
 
 export const EMPTY_GUESTS: GuestEvent = { date: '', time: '18:00', occasions: ['dinner'], adults: 6, children: 0, allergies: [], needs: [], courses: ['starter', 'main', 'side', 'dessert'], cuisines: [] };
 
+/** The next Saturday (or today if it's the weekend and still morning), for "Weekend brunch". */
+export function nextWeekendDay(now = new Date()): string {
+  const d = new Date(now);
+  const day = d.getDay();
+  const morning = d.getHours() < 9;
+  if (!((day === 6 || day === 0) && morning)) d.setDate(d.getDate() + ((6 - day + 7) % 7 || 7));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Weekend brunch for the family: the Guests flow, filled in. */
+export function brunchPreset(family: { adults: number; children: number }, now = new Date()): GuestEvent {
+  return { ...EMPTY_GUESTS, date: nextWeekendDay(now), time: '10:30', occasions: ['brunch'], adults: Math.max(1, family.adults), children: family.children, courses: ['main', 'side', 'drinks'] };
+}
+
 /** Portions to cook: children 12 and under eat about ¾ of an adult portion. */
 export const guestPortions = (e: Pick<GuestEvent, 'adults' | 'children'>) => e.adults + e.children * 0.75;
 
@@ -126,6 +140,15 @@ export function pickMenu(all: MenuCandidate[], e: GuestEvent, usualCuisines: str
   const liked = e.cuisines.length ? e.cuisines : usualCuisines;
   const seen = new Set<string>();
   const menu: MenuDish[] = [];
+  // At a brunch the "side" is a second breakfast dish: breads, pancakes, msemen.
+  const pickBrunchSide = (round: number) => {
+    const pool = all.filter((c) => (c.mealType ?? '').toLowerCase().includes('breakfast') && !seen.has(base(c.name)) && (!e.cuisines.length || (c.cuisine != null && e.cuisines.includes(c.cuisine))));
+    if (!pool.length) return null;
+    const sorted = [...pool].sort((a, b) => (liked.includes(a.cuisine ?? '') ? -3 : 0) + jitter(a.key, round + 7) * 3 - ((liked.includes(b.cuisine ?? '') ? -3 : 0) + jitter(b.key, round + 7) * 3));
+    const c = sorted[round % sorted.length];
+    seen.add(base(c.name));
+    return c;
+  };
   const pick = (course: Course, filter: (c: MenuCandidate) => boolean, round: number) => {
     const pool = all
       .filter((c) => courseOf(c) === course && filter(c) && fitsOccasion(c, course, e.occasions))
@@ -145,8 +168,12 @@ export function pickMenu(all: MenuCandidate[], e: GuestEvent, usualCuisines: str
     seen.add(base(c.name));
     return c;
   };
+  const brunchOnly = e.occasions.length === 1 && e.occasions[0] === 'brunch';
   for (const course of e.courses) {
-    const c = pick(course, () => true, rounds[course] ?? 0);
+    const c =
+      brunchOnly && course === 'side'
+        ? pickBrunchSide(rounds.side ?? 0)
+        : pick(course, () => true, rounds[course] ?? 0);
     if (!c) continue;
     const note =
       course === 'dessert' && e.needs.includes('diabetic') ? (c.lowSugar ? 'Lower in sugar' : 'Keep some fruit for the diabetic guest') : undefined;

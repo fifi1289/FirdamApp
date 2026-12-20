@@ -13,6 +13,7 @@ import {
   COURSES,
   COURSE_LABEL,
   EMPTY_GUESTS,
+  brunchPreset,
   GUEST_NEEDS,
   OCCASIONS,
   defaultCourses,
@@ -33,6 +34,7 @@ import { addAmountsToShopping } from '@/features/recipes/recipe-actions';
 import { conflictsWithAllergies, fitsDiet } from '@/lib/recipes/allergens';
 import { checkNeeds, Ledger, type PantryLike } from '@/lib/pantry/engine';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { useHousehold } from '@/lib/pantry/portions';
 import { getLang, tr, trn } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -75,6 +77,7 @@ export function longDay(date: string, lang: string): string {
 export function GuestsPlanner() {
   const supabase = useMemo(() => createSupabaseBrowserClient() as unknown as Db, []);
   const lang = getLang();
+  const { household } = useHousehold();
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [step, setStep] = useState<Step | null>(null);
@@ -200,6 +203,19 @@ export function GuestsPlanner() {
     setRounds({});
     setStep('when');
   };
+  const startBrunch = () => {
+    const children = household?.children ?? 0;
+    setE(brunchPreset({ adults: Math.max(1, (household?.people ?? 2) - children), children }));
+    setOpenId(null);
+    setMenu(null);
+    setRounds({});
+    setStep('when');
+  };
+  // Opened from "Weekend brunch" on the kitchen page.
+  useEffect(() => {
+    if (step === null && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('brunch') === '1' && household) startBrunch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [household]);
   const open = (s: Saved) => {
     setE(s.event);
     setMenu(s.menu);
@@ -269,6 +285,9 @@ export function GuestsPlanner() {
       <div className="mx-auto max-w-xl space-y-4">
         <Button className="h-12 w-full" onClick={start}>
           <Users className="mr-2 h-4 w-4" /> {tr('Plan for guests')}
+        </Button>
+        <Button variant="outline" className="h-12 w-full" onClick={startBrunch}>
+          {tr('Weekend brunch for the family')}
         </Button>
         {saved === null ? (
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-label={tr('Loading')} />
@@ -507,7 +526,7 @@ export function GuestsPlanner() {
                     ? tr('Shop: {0} things for {1} people', [s.count, e.adults + e.children])
                     : tr('Check you have everything')
                   : s.kind === 'arrive'
-                    ? tr('Guests arrive')
+                    ? e.occasions.length === 1 && e.occasions[0] === 'brunch' ? tr('Brunch is served') : tr('Guests arrive')
                     : `${s.label} · ${trn(s.dishName ?? '')} (${tr('{0} min', [s.minutes])})`;
               return (
                 <div key={n} className="flex gap-3 text-sm">

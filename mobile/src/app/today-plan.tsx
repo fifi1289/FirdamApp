@@ -16,6 +16,7 @@ import { supabase } from '@/lib/supabase';
 import { dayMeals, planDay, type DayItem, type StoredStage } from '@/shared/day-plan';
 import { insideRamadan } from '@/shared/makeup-core';
 import { formatTime, fromRows, type KitchenProfile } from '@/shared/setup-core';
+import { guestJobsOn } from '@/shared/guests-core';
 import { colors, radius } from '@/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -57,6 +58,18 @@ export default function TodayPlanScreen() {
   const tomorrowMeals = dayOf(formatDateISO(tomorrow));
   const ids = [...todayMeals, ...tomorrowMeals].map((m) => m.id).filter((id) => /^[0-9a-f-]{36}$/.test(id));
   const idKey = [...new Set(ids)].sort().join(',');
+
+  const [guestJobs, setGuestJobs] = useState<ReturnType<typeof guestJobsOn>>([]);
+  useEffect(() => {
+    const end = new Date(now);
+    end.setDate(end.getDate() + 3);
+    supabase
+      .from('guest_events')
+      .select('event_date, adults, children, steps')
+      .gte('event_date', today)
+      .lte('event_date', formatDateISO(end))
+      .then(({ data }) => setGuestJobs(guestJobsOn((data ?? []) as never[], today)));
+  }, [today, now]);
 
   useEffect(() => {
     Promise.all([
@@ -172,6 +185,25 @@ export default function TodayPlanScreen() {
               accessibilityLabel={tr('Remind me at each step')}
             />
           </View>
+          {guestJobs.length > 0 ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/guests')} style={styles.guests}>
+              <T weight="bold" size={16}>{tr('For your guests')}</T>
+              {guestJobs.map((s, n) => (
+                <View key={n} style={{ flexDirection: 'row', gap: 10 }}>
+                  <T size={13} weight="bold" color={colors.muted} style={{ width: 64 }}>{formatTime(s.at.slice(11), lang)}</T>
+                  <T size={14} style={{ flex: 1 }}>
+                    {s.kind === 'shop'
+                      ? s.count
+                        ? tr('Shop: {0} things for {1} people', [s.count, s.people])
+                        : tr('Check you have everything')
+                      : s.kind === 'arrive'
+                        ? tr('Guests arrive')
+                        : `${s.label} · ${tr(s.dishName ?? '')}`}
+                  </T>
+                </View>
+              ))}
+            </Pressable>
+          ) : null}
           {!todayMeals.length && !tomorrowMeals.length ? (
             <View style={styles.empty}>
               <T weight="bold" style={{ textAlign: 'center' }}>{tr('No meals planned for today yet.')}</T>
@@ -242,6 +274,7 @@ function Item({ item: i, lang }: { item: DayItem; lang: string }) {
 }
 
 const styles = StyleSheet.create({
+  guests: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: 20, padding: 14, gap: 8 },
   screen: { flex: 1, backgroundColor: colors.linen },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 8 },
   round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },

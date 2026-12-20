@@ -1,6 +1,7 @@
 import { tr } from '@/lib/i18n';
 import { formatDateISO, mealImage } from '@/lib/kitchen';
-import { scheduleKitchenReminders } from '@/lib/kitchen-reminders';
+import { scheduleKitchenReminders, type ExtraReminder } from '@/lib/kitchen-reminders';
+import { guestJobsOn } from '@/shared/guests-core';
 import { getKitchenState, refreshKitchen } from '@/lib/kitchen-store';
 import { loadPrayerSettings, timesFor } from '@/lib/prayer';
 import { supabase } from '@/lib/supabase';
@@ -42,7 +43,24 @@ export async function refreshKitchenReminders(): Promise<void> {
   const today = formatDateISO(now);
   const todayMeals = dayOf(today);
   const tomorrowMeals = dayOf(formatDateISO(tomorrow));
-  if (!todayMeals.length && !tomorrowMeals.length) return;
+  // Guest jobs for today (shopping, cooking) get reminders too.
+  const guests = await supabase.from('guest_events').select('event_date, adults, children, steps').gte('event_date', today).lte('event_date', formatDateISO(new Date(now.getTime() + 3 * 86_400_000)));
+  const extra: ExtraReminder[] = guestJobsOn((guests.data ?? []) as never[], today)
+    .filter((s) => s.kind !== 'arrive')
+    .map((s) => {
+      const [h, m] = s.at.slice(11).split(':').map(Number);
+      const when = new Date(now);
+      when.setHours(h, m, 0, 0);
+      return {
+        when,
+        title: tr('For your guests'),
+        body: s.kind === 'shop' ? (s.count ? tr('Shop: {0} things for {1} people', [s.count, s.people]) : tr('Check you have everything')) : `${s.label} · ${tr(s.dishName ?? '')}`,
+      };
+    });
+  if (!todayMeals.length && !tomorrowMeals.length) {
+    await scheduleKitchenReminders(now, [], todayItemTitle, extra);
+    return;
+  }
   const ids = [...new Set([...todayMeals, ...tomorrowMeals].map((m) => m.id).filter((id) => /^[0-9a-f-]{36}$/.test(id)))];
   const [kp, mp, f, s, settings] = await Promise.all([
     supabase.from('kitchen_profiles').select('*').maybeSingle(),
@@ -51,7 +69,10 @@ export async function refreshKitchenReminders(): Promise<void> {
     ids.length ? supabase.from('recipe_stages').select('recipe_id, stages').in('recipe_id', ids) : Promise.resolve({ data: [] }),
     loadPrayerSettings(),
   ]);
-  if (!kp.data) return;
+  if (!kp.data) {
+    await scheduleKitchenReminders(now, [], todayItemTitle, extra);
+    return;
+  }
   const profile = fromRows(kp.data as never, mp.data as never);
   const ramadan = insideRamadan(today);
   const opts = {
@@ -71,5 +92,5 @@ export async function refreshKitchenReminders(): Promise<void> {
     prayers: t ? { fajr: hhmm(t.fajr), dhuhr: hhmm(t.dhuhr), asr: hhmm(t.asr), maghrib: hhmm(t.maghrib), isha: hhmm(t.isha) } : {},
     ramadan,
   });
-  await scheduleKitchenReminders(now, plan.items, todayItemTitle);
+  await scheduleKitchenReminders(now, plan.items, todayItemTitle, extra);
 }

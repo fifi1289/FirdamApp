@@ -13,7 +13,8 @@ import { formatDateISO, getStartOfWeek, tiredTonight, type GeneratedMealPlan } f
 import { loadLibraryRecipes } from '@/features/meals/meal-plan-generator';
 import { householdFrom } from '@/lib/pantry/portions';
 import { useSavedLocation } from '@/lib/geo/location';
-import { getLang, tr } from '@/lib/i18n';
+import { getLang, tr, trn } from '@/lib/i18n';
+import { guestJobsOn } from '@/features/kitchen-setup/guests-core';
 import { fetchPrayerDay, usePrayerSettings } from '@/lib/prayer/prayer';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -64,6 +65,18 @@ export function TodayPlan() {
     return d;
   }, [now]);
   const ramadan = insideRamadan(today);
+
+  const [guestJobs, setGuestJobs] = useState<ReturnType<typeof guestJobsOn>>([]);
+  useEffect(() => {
+    const end = new Date(now);
+    end.setDate(end.getDate() + 3);
+    supabase
+      .from('guest_events')
+      .select('event_date, adults, children, steps')
+      .gte('event_date', today)
+      .lte('event_date', formatDateISO(end))
+      .then(({ data }: { data: any[] | null }) => setGuestJobs(guestJobsOn(data ?? [], today)));
+  }, [supabase, today, now]);
 
   useEffect(() => {
     Promise.all([
@@ -193,6 +206,28 @@ export function TodayPlan() {
           </button>
         )
       ) : null}
+
+      {guestJobs.length > 0 && (
+        <div className="space-y-2 rounded-3xl border bg-card p-4">
+          <Link href="/dashboard/kitchen/guests" className="font-bold hover:underline">
+            {tr('For your guests')}
+          </Link>
+          {guestJobs.map((s, n) => (
+            <div key={n} className="flex gap-3 text-sm">
+              <span className="w-20 shrink-0 text-end font-bold text-muted-foreground">{formatTime(s.at.slice(11), lang)}</span>
+              <span className="flex-1">
+                {s.kind === 'shop'
+                  ? s.count
+                    ? tr('Shop: {0} things for {1} people', [s.count, s.people])
+                    : tr('Check you have everything')
+                  : s.kind === 'arrive'
+                    ? tr('Guests arrive')
+                    : `${s.label} · ${trn(s.dishName ?? '')}`}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {noMeals ? (
         <div className="rounded-3xl border bg-card p-6 text-center">

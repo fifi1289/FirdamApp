@@ -390,7 +390,7 @@ function OwnWords({
   );
 }
 
-function Stepper({ label, sub, value, onChange }: { label: string; sub: string; value: number; onChange: (v: number) => void }) {
+export function Stepper({ label, sub, value, onChange }: { label: string; sub: string; value: number; onChange: (v: number) => void }) {
   return (
     <div className="flex items-center gap-3 rounded-3xl border bg-card p-4">
       <div className="flex-1">
@@ -410,7 +410,7 @@ function Stepper({ label, sub, value, onChange }: { label: string; sub: string; 
   );
 }
 
-function TimeStepper({ label, value, lang, onChange }: { label: string; value: string; lang: string; onChange: (v: string) => void }) {
+export function TimeStepper({ label, value, lang, onChange }: { label: string; value: string; lang: string; onChange: (v: string) => void }) {
   return (
     <div className="space-y-2">
       <Label>{label}</Label>

@@ -28,7 +28,10 @@ function minutesLabel(n: number): string {
  * Msemen · 15 min"). Replaces the earlier ones each time the plan is worked out,
  * so a changed plan never leaves an old reminder behind.
  */
-export async function scheduleKitchenReminders(day: Date, items: DayItem[], titleOf: (i: DayItem) => string): Promise<void> {
+/** A reminder outside the meal plan, e.g. a guest job: when, title, body. */
+export type ExtraReminder = { when: Date; title: string; body: string };
+
+export async function scheduleKitchenReminders(day: Date, items: DayItem[], titleOf: (i: DayItem) => string, extra: ExtraReminder[] = []): Promise<void> {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
   await Promise.all(
     scheduled
@@ -52,6 +55,12 @@ export async function scheduleKitchenReminders(day: Date, items: DayItem[], titl
         data: { kind: KIND, url: '/today-plan' },
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, ...(Platform.OS === 'android' ? { channelId: KIND } : {}) },
+    }).catch(() => {});
+  }
+  for (const x of extra.filter((e) => e.when.getTime() > now + 60_000).slice(0, 20)) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: x.title, body: x.body, data: { kind: KIND, url: '/today-plan' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: x.when, ...(Platform.OS === 'android' ? { channelId: KIND } : {}) },
     }).catch(() => {});
   }
 }

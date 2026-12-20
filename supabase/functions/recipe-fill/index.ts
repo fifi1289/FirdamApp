@@ -500,7 +500,15 @@ async function writeWish(wish: Wish, problem: string | null): Promise<Written> {
   };
 }
 
+/** Keep the name Firdaous approved ("Vegetarian harira"), with the writer's description in brackets if the name has none. */
+function wishName(w: Written, wish: Wish): string {
+  if (/\(.+\)/.test(wish.dish)) return wish.dish;
+  const desc = w.name.match(/\((.+)\)\s*$/)?.[1];
+  return (desc ? `${wish.dish} (${desc})` : wish.dish).slice(0, 120);
+}
+
 function wishProblem(w: Written, wish: Wish, existing: Set<string>): string | null {
+  w.name = wishName(w, wish);
   const light = LIGHT_MEALS.includes(wish.meal);
   if (w.name.length < 3 || w.ingredients.length < (light ? 2 : 4) || w.recipe.length < (light ? 2 : 3)) return "was incomplete";
   if (!/^[A-Za-z]/.test(w.name)) return "had a name that does not start in Latin letters";

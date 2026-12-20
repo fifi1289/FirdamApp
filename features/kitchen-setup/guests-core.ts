@@ -78,7 +78,7 @@ const SOUP = /\b(soup|harira|chorba|shorba|lentil soup|bissara|veloute|chowder)\
 const STARTER = /\b(bourek|briouats?|sambousek|samosas?|samsa|fatayer|pastilla|brik|bric|spring rolls?|kibbeh|falafel|ta'?ameya|pakoras?|mezze|vine leaves|grape leaves|dolma|warak|yalanji|croquettes?|fritters?|skewers)\b/i;
 const SIDE = /\b(salad|salade|zaalouk|taktouka|hummus|houmous|mutabal|moutabal|mtabbal|baba ganoush|tabbouleh|fattoush|khobz|bread|flatbread|naan|batbout|bing|pilaf|rice|raita|pickles?|slaw|roasted vegetables|mixed vegetables|potatoes|fries)\b/i;
 /** Words that make a dish a meal on its own, not a side. */
-const MEAL_WORDS = /\b(chicken|lamb|beef|veal|meat|duck|turkey|confit|kefta|stuffed|noodles?|mince|qeema|keema|kofta|kebabs?|fish|salmon|tuna|shrimps?|prawns?|tagine|tajine|curry|stew|bowl|biryani|khichuri|couscous|chowder|(?:cheese)?burger|wrap|sandwich|omelet+e?|pasta)\b/i;
+const MEAL_WORDS = /\b(dinner|special|chicken|lamb|beef|veal|meat|duck|turkey|confit|kefta|stuffed|noodles?|mince|qeema|keema|kofta|kebabs?|fish|salmon|tuna|shrimps?|prawns?|tagine|tajine|curry|stew|bowl|biryani|khichuri|couscous|chowder|(?:cheese)?burger|wrap|sandwich|omelet+e?|pasta)\b/i;
 const DRINK = /\b(juice|tea|chai|coffee|kahwe?|qahwa|cocoa|hot chocolate|sahlab|salep|smoothie|milkshake|lemonade|latte|karak|ayran|lassi|sharbat|sherbet|qamar ?al ?din|jallab|tamarind drink|sobia|hibiscus|karkade)\b/i;
 const BAKED = /\b(scones?|cakes?|biscuits?|cookies?|sandwich(es)?|buns?)\b/i;
 const SWEET = /\b(sweet|honey|syrup|sugar|chocolate|caramel|cake|cookies?|halwa|halva|pudding|jam|candy|dates?)\b/i;

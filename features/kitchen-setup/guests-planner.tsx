@@ -301,7 +301,7 @@ export function GuestsPlanner() {
               <span>
                 <span className="block font-bold">{longDay(s.event.date, lang)}</span>
                 <span className="block text-sm text-muted-foreground">
-                  {formatTime(s.event.time, lang)} · {tr('{0} adults, {1} children', [s.event.adults, s.event.children])} · {s.menu.map((m) => trn(m.name)).join(', ')}
+                  {[formatTime(s.event.time, lang), tr('{0} adults, {1} children', [s.event.adults, s.event.children]), s.menu.map((m) => trn(m.name)).join(', ')].filter(Boolean).join(' · ')}
                 </span>
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground rtl:rotate-180" />

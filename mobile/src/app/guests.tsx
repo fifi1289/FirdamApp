@@ -281,7 +281,7 @@ export default function GuestsScreen() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <T weight="bold">{longDay(s.event.date, lang)}</T>
                   <T size={13} color={colors.muted} numberOfLines={2}>
-                    {formatTime(s.event.time, lang)} · {tr('{0} adults, {1} children', [s.event.adults, s.event.children])} · {s.menu.map((m) => tr(m.name)).join(', ')}
+                    {[formatTime(s.event.time, lang), tr('{0} adults, {1} children', [s.event.adults, s.event.children]), s.menu.map((m) => tr(m.name)).join(', ')].filter(Boolean).join(' · ')}
                   </T>
                 </View>
                 <T size={20} weight="bold" color={colors.muted}>{isRTL() ? '‹' : '›'}</T>

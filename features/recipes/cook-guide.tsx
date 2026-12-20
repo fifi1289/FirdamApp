@@ -14,6 +14,7 @@ import {
   GUIDE_MEALS,
   GUIDE_MEAL_LABEL,
   HAVE_CHOICES,
+  assumedStaple,
   countUses,
   guideMealOf,
   pickIdeas,
@@ -25,7 +26,7 @@ import { fetchRecipeNeeds, formatDuration, totalMinutes, type RecipeNeeds, type 
 import { parseHaveList } from '@/features/recipes/pantry-match';
 import { addAmountsToShopping } from '@/features/recipes/recipe-actions';
 import { checkNeeds, type PantryLike, type RecipeCheck } from '@/lib/pantry/engine';
-import { formatAmount, matchScore } from '@/lib/pantry/units';
+import { formatAmount, isBasic, matchScore } from '@/lib/pantry/units';
 import { useHousehold } from '@/lib/pantry/portions';
 import { sameFood } from '@/supabase/functions/_shared/kitchen-items';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -105,7 +106,7 @@ export function CookGuide({ recipes }: { recipes: RecipeSummary[] }) {
       if (answeredHave && n && n.ingredients.length) {
         const check = checkNeeds(n.ingredients, stock, { factor: portions / (n.servings || portions) });
         checks.set(r.key, check);
-        c.toBuy = check.missingCount + check.shortCount;
+        c.toBuy = check.lines.filter((l) => (l.status === 'missing' || l.status === 'short') && !isBasic(l.need.name) && !assumedStaple(l.need.name)).length;
         c.uses = countUses(names, named, sameFood);
         c.usesExpiring = expiring.some((e) => names.some((i) => matchScore(e.name, i) >= 2));
       }
@@ -141,7 +142,7 @@ export function CookGuide({ recipes }: { recipes: RecipeSummary[] }) {
     if (!check) return;
     setAdding(key);
     try {
-      const n = await addAmountsToShopping(check.lines.filter((l) => l.shortfall).map((l) => l.shortfall!), `For ${name}`);
+      const n = await addAmountsToShopping(check.lines.filter((l) => l.shortfall && !isBasic(l.need.name) && !assumedStaple(l.need.name)).map((l) => l.shortfall!), `For ${name}`);
       toast.success(tr('Added {0} item{1} to Shopping', [n, n === 1 ? '' : 's']));
     } catch {
       toast.error(tr('Could not add to your shopping list'));
@@ -294,7 +295,7 @@ export function CookGuide({ recipes }: { recipes: RecipeSummary[] }) {
                   {list.map((c) => {
                     const r = byId.get(c.key)!;
                     const check = checks.get(c.key);
-                    const gaps = check?.lines.filter((l) => l.status === 'missing' || l.status === 'short') ?? [];
+                    const gaps = check?.lines.filter((l) => (l.status === 'missing' || l.status === 'short') && !isBasic(l.need.name) && !assumedStaple(l.need.name)) ?? [];
                     return (
                       <div key={c.key} className="flex flex-col overflow-hidden rounded-2xl border bg-card">
                         <Link href={`/dashboard/recipes/${r.key}`}>

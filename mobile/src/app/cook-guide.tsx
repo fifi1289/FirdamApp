@@ -10,8 +10,8 @@ import { checkRecipe, fitsDiets, ingredientNames, isSafeFor, loadRecipes, recipe
 import { useKitchen } from '@/lib/kitchen-store';
 import { sameFood } from '@/shared/kitchen-items';
 import { CUISINE_CHOICES, dislikedIngredient, type Choice } from '@/shared/setup-core';
-import { GUIDE_MEALS, GUIDE_MEAL_LABEL, HAVE_CHOICES, countUses, guideMealOf, pickIdeas, type GuideCandidate, type GuideMeal } from '@/shared/cook-guide';
-import { formatAmount } from '@/shared/pantry-units';
+import { GUIDE_MEALS, GUIDE_MEAL_LABEL, HAVE_CHOICES, assumedStaple, countUses, guideMealOf, pickIdeas, type GuideCandidate, type GuideMeal } from '@/shared/cook-guide';
+import { formatAmount, isBasic } from '@/shared/pantry-units';
 import { colors, radius } from '@/theme';
 
 type Step = 'meals' | 'have' | 'cuisines' | 'ideas';
@@ -63,7 +63,7 @@ export default function CookGuideScreen() {
       if (answeredHave && names.length) {
         const check = checkRecipe(r, stock, portions);
         checks.set(r.id, check);
-        c.toBuy = check.missingCount + check.shortCount;
+        c.toBuy = check.lines.filter((l) => (l.status === 'missing' || l.status === 'short') && !isBasic(l.need.name) && !assumedStaple(l.need.name)).length;
         c.uses = countUses(names, named, sameFood);
         c.usesExpiring = expiring.some((e) => names.some((n) => sameFood(e.name, n)));
       }
@@ -201,7 +201,7 @@ export default function CookGuideScreen() {
                     list.map((c) => {
                       const r = byId.get(c.key)!;
                       const check = checks.get(c.key);
-                      const gaps = check?.lines.filter((l) => l.status === 'missing' || l.status === 'short') ?? [];
+                      const gaps = check?.lines.filter((l) => (l.status === 'missing' || l.status === 'short') && !isBasic(l.need.name) && !assumedStaple(l.need.name)) ?? [];
                       return (
                         <Pressable key={c.key} accessibilityRole="button" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} style={styles.card}>
                           <Photo uri={recipeImage(r, meal === 'dessert' || meal === 'drink' ? 'snack' : meal)} size={84} radius={14} />

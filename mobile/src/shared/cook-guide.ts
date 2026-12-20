@@ -68,6 +68,12 @@ function jitter(key: string, round: number): number {
   return ((h >>> 0) % 1000) / 1000;
 }
 
+/** Cupboard basics every kitchen has (with salt and spices): never listed as "to buy" in ideas. */
+const ASSUMED = /\b(oil|sugar|icing sugar|salt|pepper|water|flour)\b/i;
+export function assumedStaple(name: string): boolean {
+  return ASSUMED.test(name) && !/\b(peppers?\b.*(bell|red|green|sweet)|bell|chil+i)/i.test(name);
+}
+
 /** Lower is better. */
 function rank(c: GuideCandidate, a: GuideAnswers, round: number): number {
   let s = 0;
@@ -77,7 +83,7 @@ function rank(c: GuideCandidate, a: GuideAnswers, round: number): number {
     if (c.usesExpiring) s -= 2;
   }
   const liked = a.cuisines.length ? a.cuisines : a.usualCuisines ?? [];
-  if (liked.length && c.cuisine && liked.includes(c.cuisine)) s -= a.cuisines.length ? 0 : 2;
+  if (liked.length && c.cuisine && liked.includes(c.cuisine)) s -= a.cuisines.length ? 0 : 5;
   if (c.minutes > 0 && c.minutes <= 30) s -= 0.5;
   return s + jitter(c.key, round) * 2.5;
 }

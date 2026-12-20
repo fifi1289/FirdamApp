@@ -122,8 +122,8 @@ async function isAdminUser(userId: string): Promise<boolean> {
  * AI food photos for recipes: one prompt style for the whole library, stored in
  * the public `recipe-images` bucket and saved on recipes.image_path.
  *
- * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1-mini),
- * IMAGE_QUALITY (low | medium | high, default medium).
+ * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1.5),
+ * IMAGE_QUALITY (low | medium | high, default low).
  */
 
 const IMAGE_BUCKET = "recipe-images";
@@ -135,7 +135,7 @@ function secret(name: string): string | undefined {
 }
 
 function imageModel(): { model: string; quality: string } {
-  return { model: secret("IMAGE_MODEL") ?? "gpt-image-1-mini", quality: secret("IMAGE_QUALITY") ?? "medium" };
+  return { model: secret("IMAGE_MODEL") ?? "gpt-image-1.5", quality: secret("IMAGE_QUALITY") ?? "low" };
 }
 
 function buildImagePrompt(r: { name: string; cuisine?: string | null; details?: string | null }): string {
@@ -329,8 +329,8 @@ async function photographRecipes(ids: string[], budgetMs = 120_000): Promise<voi
  * The admin page calls POST repeatedly (a few photos per call keeps each call
  * well inside the edge-function time limit).
  *
- * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1-mini),
- * IMAGE_QUALITY (low | medium | high, default medium).
+ * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1.5),
+ * IMAGE_QUALITY (low | medium | high, default low).
  */
 
 const corsHeaders = {
@@ -391,8 +391,8 @@ Deno.serve(async (req) => {
     const user = await getUser(req);
     if (!user || !(await isAdminUser(user.id))) return json({ error: "Admins only." }, 403);
 
-    const model = env("IMAGE_MODEL") ?? "gpt-image-1-mini";
-    const quality = env("IMAGE_QUALITY") ?? "medium";
+    const model = env("IMAGE_MODEL") ?? "gpt-image-1.5";
+    const quality = env("IMAGE_QUALITY") ?? "low";
     const costPerImage = PRICES[model]?.[quality] ?? null;
 
     if (req.method === "GET") {

@@ -12,8 +12,8 @@ import { generateVerifiedFoodImage, imageSlug, uploadFoodImage } from "../_share
  * The admin page calls POST repeatedly (a few photos per call keeps each call
  * well inside the edge-function time limit).
  *
- * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1-mini),
- * IMAGE_QUALITY (low | medium | high, default medium).
+ * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1.5),
+ * IMAGE_QUALITY (low | medium | high, default low).
  */
 
 const corsHeaders = {
@@ -74,8 +74,8 @@ Deno.serve(async (req) => {
     const user = await getUser(req);
     if (!user || !(await isAdminUser(user.id))) return json({ error: "Admins only." }, 403);
 
-    const model = env("IMAGE_MODEL") ?? "gpt-image-1-mini";
-    const quality = env("IMAGE_QUALITY") ?? "medium";
+    const model = env("IMAGE_MODEL") ?? "gpt-image-1.5";
+    const quality = env("IMAGE_QUALITY") ?? "low";
     const costPerImage = PRICES[model]?.[quality] ?? null;
 
     if (req.method === "GET") {

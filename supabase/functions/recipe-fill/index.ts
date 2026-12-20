@@ -75,7 +75,7 @@ function imageSlug(s: string) { return s.toLowerCase().normalize("NFKD").replace
 async function generateFoodImage(apiKey: string, prompt: string): Promise<ArrayBuffer> {
   const res = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: env("IMAGE_MODEL") ?? "gpt-image-1-mini", prompt, size: "1536x1024", quality: env("IMAGE_QUALITY") ?? "medium", n: 1, output_format: "webp", output_compression: 60 }),
+    body: JSON.stringify({ model: env("IMAGE_MODEL") ?? "gpt-image-1.5", prompt, size: "1536x1024", quality: env("IMAGE_QUALITY") ?? "low", n: 1, output_format: "webp", output_compression: 60 }),
   });
   if (!res.ok) { const e = new Error(`OpenAI images ${res.status}: ${(await res.text()).slice(0, 200)}`) as Error & { status?: number }; e.status = res.status; throw e; }
   const b64 = ((await res.json()) as { data?: { b64_json?: string }[] }).data?.[0]?.b64_json;
@@ -139,6 +139,25 @@ async function askName(apiKey: string, instruction: string, name: string): Promi
   const res = await fetchOpenAI(apiKey, { model: "gpt-4o-mini", temperature: 0, max_tokens: 60, messages: [{ role: "system", content: instruction }, { role: "user", content: name }] });
   return res.ok ? (await aiText(res)).replace(/^["'«]|["'»]$/g, "").trim() : "";
 }
+const FR_NAME_RULE = "Give the name a French cookbook would use for this dish. Translate every English word (cake, cookies, pudding, bars, with, and, cream, chicken…) into French, e.g. 'Lemon bars' → 'Carrés au citron', 'Chicken bourek' → 'Bourek au poulet'. Keep a dish's own foreign name as it is (Simit, Kunafa, Shemai), and translate the words in brackets. Answer with the name only.";
+async function frenchName(apiKey: string, english: string): Promise<string> {
+  const text = await askName(apiKey, FR_NAME_RULE, english);
+  return text && !NON_LATIN.test(text) ? text : english;
+}
+/** Re-asks the French name of new recipes whose French name is still the English one. */
+async function fixFrenchNames(limit: number): Promise<{ fixed: string[]; kept: string[] }> {
+  const apiKey = env("OPENAI_API_KEY")!;
+  const rows = await rest<{ recipe_id: string; name: string; recipe: { name: string; source: string } }[]>(`recipe_translations?select=recipe_id,name,recipe:recipes!inner(name,source)&lang=eq.fr&recipe.source=eq.ai-wish&limit=2000`);
+  const todo = rows.filter((r) => r.name === r.recipe.name).slice(0, limit);
+  const fixed: string[] = [], kept: string[] = [];
+  for (const r of todo) {
+    const fr = await frenchName(apiKey, r.recipe.name);
+    if (fr === r.recipe.name) { kept.push(fr); continue; }
+    await rest(`recipe_translations?recipe_id=eq.${r.recipe_id}&lang=eq.fr`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ name: fr }) });
+    fixed.push(`${r.recipe.name} → ${fr}`);
+  }
+  return { fixed, kept };
+}
 async function translateMeal(apiKey: string, m: TranslatableMeal, lang: "fr" | "ar"): Promise<boolean> {
   const url = env("SUPABASE_URL")!, key = env("SUPABASE_SERVICE_ROLE_KEY")!;
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
@@ -157,10 +176,9 @@ async function translateMeal(apiKey: string, m: TranslatableMeal, lang: "fr" | "
     if (!ARABIC.test(text) || LATIN.test(text)) return false;
     name = text;
   }
-  if (lang === "fr" && (NON_LATIN.test(name) || (name === m.name && /\(.+\)/.test(m.name)))) {
+  if (lang === "fr" && (NON_LATIN.test(name) || name === m.name)) {
     // French name left in English or mixed with Arabic: ask again for the name alone.
-    const text = await askName(apiKey, "Translate this dish name into French: keep the dish's own name as it is and translate the words in brackets into French. Answer with the name only.", m.name);
-    name = text && !NON_LATIN.test(text) ? text : m.name;
+    name = await frenchName(apiKey, m.name);
   }
   const steps = okList(t.steps, source.steps.length) ? t.steps! : [];
   const saved = await fetch(`${url}/rest/v1/rpc/save_recipe_translations`, { method: "POST", headers, body: JSON.stringify({ rows: [{ recipe_id: m.id, lang, name, short_description: t.description?.trim() || null, steps }] }) });
@@ -406,8 +424,8 @@ async function saveCuisine(w: Written): Promise<string | null> {
   return id;
 }
 
-async function photographAndShow(newIds: string[], budgetMs: number) {
-  const waiting = await rest<{ id: string }[]>("recipes?select=id&source=in.(ai-fill,ai-cuisine,ai-wish)&is_active=eq.false&image_path=is.null&order=created_at&limit=6");
+async function photographAndShow(newIds: string[], budgetMs: number, offset = 0) {
+  const waiting = await rest<{ id: string }[]>(`recipes?select=id&source=in.(ai-fill,ai-cuisine,ai-wish)&is_active=eq.false&image_path=is.null&order=created_at&limit=6&offset=${offset}`);
   const ids = Array.from(new Set([...newIds, ...waiting.map((w) => w.id)]));
   if (ids.length) await photographRecipes(ids, budgetMs);
   await rest("recipes?source=in.(ai-fill,ai-cuisine,ai-wish)&is_active=eq.false&image_path=not.is.null", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ is_active: true }) });
@@ -634,7 +652,15 @@ Deno.serve(async (req) => {
       (globalThis as any).EdgeRuntime?.waitUntil?.(photographAndShow(r.ids, 120_000).catch((e) => console.error("photos", e)));
       return json({ made: r.made, rejected: r.rejected, remaining: r.remaining });
     }
-    return json({ error: "Use action cuisine, cuisine-status or wish." }, 400);
+    if (body.action === "fix-fr") return json(await fixFrenchNames(Math.min(80, Math.max(1, Number(body.limit) || 40))));
+    if (body.action === "photos") {
+      // Backlog only: starts further down the waiting list so it doesn't photograph what the wish run is on.
+      const offset = Math.min(60, Math.max(0, Number(body.offset) || 6));
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).EdgeRuntime?.waitUntil?.(photographAndShow([], 140_000, offset).catch((e) => console.error("photos", e)));
+      return json({ started: true, offset });
+    }
+    return json({ error: "Use action cuisine, cuisine-status, wish or photos." }, 400);
   } catch (e) {
     console.error(e);
     return json({ error: (e as Error).message }, 500);

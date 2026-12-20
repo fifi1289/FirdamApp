@@ -1,5 +1,6 @@
 'use client';
 
+import { useSetupGate } from '@/features/kitchen-setup/use-setup-gate';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -152,6 +153,7 @@ export function RecipeCard({
 const PAGE_SIZE = 48;
 
 export function RecipesDashboard() {
+  useSetupGate();
   const router = useRouter();
   const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
   const [loading, setLoading] = useState(true);

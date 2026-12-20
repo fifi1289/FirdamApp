@@ -51,8 +51,12 @@ export const AI_PLANS_PER_MONTH = { free: 2, paid: 8 } as const;
 // ---------- Preferences, household, plan ----------
 
 export async function loadPreferences(): Promise<MealPreferencesState> {
-  const { data } = await supabase.from('meal_preferences').select('*').maybeSingle();
+  const [{ data }, { data: kitchen }] = await Promise.all([
+    supabase.from('meal_preferences').select('*').maybeSingle(),
+    supabase.from('kitchen_profiles').select('dislikes').maybeSingle(),
+  ]);
   const row = data as MealPreferencesRow | null;
+  const dislikes = ((kitchen as { dislikes?: string[] } | null)?.dislikes ?? []) as string[];
   if (!row) return { ...DEFAULT_PREFERENCES, mealTypes: [...DEFAULT_PREFERENCES.mealTypes], dietaryPreferences: [], allergies: [], cuisinePreferences: {} };
   return {
     planningDuration: row.planning_duration,
@@ -61,6 +65,7 @@ export async function loadPreferences(): Promise<MealPreferencesState> {
     dietaryPreferences: row.dietary_preferences ?? [],
     allergies: row.allergies ?? [],
     cuisinePreferences: row.cuisine_preferences ?? {},
+    dislikes,
   };
 }
 

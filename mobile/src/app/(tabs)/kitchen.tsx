@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { AFFILIATE_NOTE, DEPARTMENT_PICKS, amazonIsAffiliate, amazonSearchUrl, a
 import { SHOPPING_DEPARTMENTS } from '@/shared/shopping-departments';
 import { Button, Card, T } from '@/components/ui';
 import { useKitchen } from '@/lib/kitchen-store';
+import { supabase } from '@/lib/supabase';
 import { usePartnerShops } from '@/lib/partners';
 import { colors } from '@/theme';
 import { tr } from '@/lib/i18n';
@@ -35,6 +36,19 @@ export default function Kitchen() {
     if (params.section && SECTIONS.includes(params.section)) setSection(params.section as Section);
   }, [params.section]);
   const [refreshing, setRefreshing] = useState(false);
+  // Setup comes first: the kitchen questions before any recipe or plan (unless they chose "Later").
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) return;
+      supabase
+        .from('kitchen_profiles')
+        .select('user_id')
+        .maybeSingle()
+        .then(({ data: row, error }) => {
+          if (!error && !row) router.push('/kitchen-setup');
+        });
+    });
+  }, []);
   // Shopping departments: Groceries by default, the others always one tap away at the top.
   const [dept, setDept] = useState('groceries');
 

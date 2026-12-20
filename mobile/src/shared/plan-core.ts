@@ -7,6 +7,7 @@
 import { getMealImage } from './meal-images';
 import type { MealPreferencesState } from './meals-config';
 import { conflictsWithAllergies, fitsDiet } from './allergens';
+import { dislikedIngredient } from './setup-core';
 import { checkNeeds, Ledger, type PantryLike } from './pantry-engine';
 import { tr } from '@/lib/i18n';
 
@@ -253,7 +254,11 @@ export function buildPlanFromRecipes(all: RecipeRow[], input: MealPlanGeneratorI
   const firmDiets = diets.filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
   const strict = all.filter((r) => recipeSuits(r, preferences.allergies ?? [], diets));
   const firm = firmDiets.length === diets.length ? strict : all.filter((r) => recipeSuits(r, preferences.allergies ?? [], firmDiets));
-  const recipes = strict.length ? strict : firm;
+  const allowed = strict.length ? strict : firm;
+  // Foods the family would rather not eat are left out whenever something else fits.
+  const dislikes = preferences.dislikes ?? [];
+  const liked = dislikes.length ? allowed.filter((r) => !dislikedIngredient(ingredientNames(r), dislikes)) : allowed;
+  const recipes = liked.length ? liked : allowed;
   if (recipes.length === 0) {
     throw new Error(
       'No recipes in the library match these allergies and diets yet. Try removing a diet, or add your own recipes.'
@@ -504,7 +509,10 @@ export function swapPlanMeal(
         r.recipe_ingredients.length > 0 &&
         recipeSuits(r, allergies, tier.diets)
     );
-    const inCuisine = wanted.length ? options.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : options;
+    const dislikes = preferences.dislikes ?? [];
+    const liked = dislikes.length ? options.filter((r) => !dislikedIngredient(ingredientNames(r), dislikes)) : options;
+    const pool = liked.length ? liked : options;
+    const inCuisine = wanted.length ? pool.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : pool;
     // Never leave the chosen cuisines: if none fit, the app offers the AI chef.
     const pick = shuffle(inCuisine)[0];
     if (!pick) continue;

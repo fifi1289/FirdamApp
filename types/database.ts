@@ -1129,6 +1129,63 @@ export type Database = {
         };
         Relationships: [];
       };
+      kitchen_profiles: {
+        Row: {
+          user_id: string;
+          adults: number;
+          children: number;
+          allergies_note: string | null;
+          dislikes: string[];
+          dislikes_note: string | null;
+          goals: string[];
+          goals_note: string | null;
+          meals: string[];
+          ramadan_meals: string[];
+          busy: Record<string, unknown>;
+          cook_ahead: 'yes' | 'sometimes' | 'no';
+          cook_slots: Record<string, unknown>;
+          done_at: string | null;
+          skipped: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          adults?: number;
+          children?: number;
+          allergies_note?: string | null;
+          dislikes?: string[];
+          dislikes_note?: string | null;
+          goals?: string[];
+          goals_note?: string | null;
+          meals?: string[];
+          ramadan_meals?: string[];
+          busy?: Record<string, unknown>;
+          cook_ahead?: 'yes' | 'sometimes' | 'no';
+          cook_slots?: Record<string, unknown>;
+          done_at?: string | null;
+          skipped?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          adults?: number;
+          children?: number;
+          allergies_note?: string | null;
+          dislikes?: string[];
+          dislikes_note?: string | null;
+          goals?: string[];
+          goals_note?: string | null;
+          meals?: string[];
+          ramadan_meals?: string[];
+          busy?: Record<string, unknown>;
+          cook_ahead?: 'yes' | 'sometimes' | 'no';
+          cook_slots?: Record<string, unknown>;
+          done_at?: string | null;
+          skipped?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       women_network: {
         Row: {
           id: string;

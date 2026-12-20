@@ -54,6 +54,9 @@ export function KitchenHome({ onOpen }: { onOpen: (s: Section) => void }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/kitchen-setup')} hitSlop={8} style={{ alignSelf: 'flex-end' }}>
+        <T size={13} weight="bold" color={colors.muted}>{tr('Change my kitchen answers')}</T>
+      </Pressable>
       <View style={styles.dinner}>
         <View style={styles.star} pointerEvents="none">
           <StarPattern size={170} color={colors.gold} strokeWidth={0.8} />

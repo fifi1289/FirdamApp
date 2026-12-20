@@ -2,6 +2,7 @@
 
 import { effectiveExpiry } from '@/supabase/functions/_shared/kitchen-items';
 import Link from 'next/link';
+import { useSetupGate } from '@/features/kitchen-setup/use-setup-gate';
 import { useEffect, useMemo, useState } from 'react';
 import { Archive, BookOpen, ShoppingCart, Sparkles } from 'lucide-react';
 
@@ -42,6 +43,7 @@ export function KitchenHome() {
   const [toBuy, setToBuy] = useState(0);
   const [expiring, setExpiring] = useState(0);
   const [pantryCount, setPantryCount] = useState(0);
+  useSetupGate();
 
   useEffect(() => {
     const db = supabase as unknown as { from: (t: string) => any };
@@ -125,6 +127,11 @@ export function KitchenHome() {
       <PageHeader title={tr('Kitchen')} description={tr('Meals, lunchboxes, recipes, shopping and pantry in one place.')} />
       <div className="mx-auto max-w-3xl space-y-4">
         <MealsTabs active="kitchen" />
+        <div className="flex justify-end">
+          <Link href="/dashboard/kitchen/setup" className="text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">
+            {tr('Change my kitchen answers')}
+          </Link>
+        </div>
         <Link href="/dashboard/meals" className="block rounded-3xl bg-[#3B2A24] p-5 text-[#FFFDF9] transition-opacity hover:opacity-95">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold tracking-wide text-[#E3CDB4]">{tr('TODAY’S MEALS')}</span>

@@ -260,7 +260,7 @@ export function buildPlanFromRecipes(all: RecipeRow[], input: MealPlanGeneratorI
   const recipes = liked.length ? liked : allowed;
   if (recipes.length === 0) {
     throw new Error(
-      'No recipes in the library match these allergies and diets yet. Try removing a diet, or add your own recipes.'
+      'No recipes in the library match these allergies and diets yet. Try removing a diet.'
     );
   }
   const cuisinePrefs = preferences.cuisinePreferences ?? {};

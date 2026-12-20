@@ -75,23 +75,28 @@ export interface MenuCandidate {
   lowSugar: boolean;
 }
 
-const SOUP = /\b(soup|harira|chorba|shorba|lentil soup|bissara|veloute)\b/i;
-const STARTER = /\b(bourek|briouat|briouats|sambousek|samosa|samsa|fatayer|pastilla|brik|bric|spring rolls?|kibbeh|falafel|pakora|mezze|stuffed vine|dolma|warak|croquettes?)\b/i;
-const SIDE = /\b(salad|salade|zaalouk|taktouka|hummus|houmous|mutabal|baba ganoush|tabbouleh|fattoush|khobz|bread|naan|batbout|rice|pilaf|couscous|raita|pickles?|slaw|vegetables|potatoes|fries)\b/i;
+const SOUP = /\b(soup|harira|chorba|shorba|lentil soup|bissara|veloute|chowder)\b/i;
+const STARTER = /\b(bourek|briouats?|sambousek|samosas?|samsa|fatayer|pastilla|brik|bric|spring rolls?|kibbeh|falafel|ta'?ameya|pakoras?|mezze|vine leaves|grape leaves|dolma|warak|yalanji|croquettes?|fritters?|skewers)\b/i;
+const SIDE = /\b(salad|salade|zaalouk|taktouka|hummus|houmous|mutabal|moutabal|mtabbal|baba ganoush|tabbouleh|fattoush|khobz|bread|flatbread|naan|batbout|bing|pilaf|rice|raita|pickles?|slaw|roasted vegetables|mixed vegetables|potatoes|fries)\b/i;
+/** Words that make a dish a meal on its own, not a side. */
+const MEAL_WORDS = /\b(chicken|lamb|beef|veal|meat|duck|turkey|confit|kefta|stuffed|noodles?|mince|qeema|keema|kofta|kebabs?|fish|salmon|tuna|shrimps?|prawns?|tagine|tajine|curry|stew|bowl|biryani|khichuri|couscous|chowder|(?:cheese)?burger|wrap|sandwich|omelet+e?|pasta)\b/i;
+const DRINK = /\b(juice|tea|chai|coffee|kahwe?|qahwa|cocoa|hot chocolate|sahlab|salep|smoothie|milkshake|lemonade|latte|karak|ayran|lassi|sharbat|sherbet|qamar ?al ?din|jallab|tamarind drink|sobia|hibiscus|karkade)\b/i;
+const BAKED = /\b(scones?|cakes?|biscuits?|cookies?|sandwich(es)?|buns?)\b/i;
+const SWEET = /\b(sweet|honey|syrup|sugar|chocolate|caramel|cake|cookies?|halwa|halva|pudding|jam|candy|dates?)\b/i;
 const SPICY = /\b(harissa|chil+i|chile|cayenne|jalape[nñ]o|spicy|hot sauce|sriracha|piri)\b/i;
 
 /** Which course a recipe can be served as. */
 export function courseOf(c: MenuCandidate): Course | null {
   const t = (c.mealType ?? '').toLowerCase();
   const name = c.name;
-  if (t.includes('drink')) return 'drinks';
-  if (t.includes('dessert')) return 'dessert';
+  if (t.includes('drink') || (DRINK.test(name) && !BAKED.test(name) && (t.includes('snack') || t.includes('breakfast')))) return 'drinks';
+  if (t.includes('dessert') || (t.includes('snack') && SWEET.test(name))) return 'dessert';
   if (t.includes('homemade')) return null;
-  if (SOUP.test(name) || STARTER.test(name)) return 'starter';
-  if (SIDE.test(name) && !/\b(with|and)\b.*\b(chicken|lamb|beef|fish|meat)\b/i.test(name)) return 'side';
+  if (SOUP.test(name)) return /\b(with (pounded|fufu|rice|eba|ugali)|dinner|noodles?|meatballs?)\b/i.test(name) ? 'main' : 'starter';
+  if (STARTER.test(name) && !/\b(plate|platter|dinner)\b/i.test(name)) return 'starter';
+  if (SIDE.test(name) && !MEAL_WORDS.test(name) && !t.includes('breakfast')) return 'side';
   if (t.includes('snack')) return c.tags.some((x) => /kid/i.test(x)) ? 'kids' : 'starter';
-  if (t.includes('lunch') || t.includes('dinner')) return 'main';
-  if (t.includes('breakfast')) return 'main';
+  if (t.includes('lunch') || t.includes('dinner') || t.includes('breakfast')) return 'main';
   return null;
 }
 

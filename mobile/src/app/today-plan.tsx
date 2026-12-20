@@ -1,13 +1,17 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, T } from '@/components/ui';
 import { getLang, isRTL, tr } from '@/lib/i18n';
-import { formatDateISO, mealImage } from '@/lib/kitchen';
-import { useKitchen } from '@/lib/kitchen-store';
+import { showAlert } from '@/components/firdam-alert';
+import { formatDateISO, loadRecipes, mealImage, saveWeekPlan } from '@/lib/kitchen';
+import { getKitchenRemindersOn, scheduleKitchenReminders, setKitchenRemindersOn } from '@/lib/kitchen-reminders';
+import { patchKitchen, useKitchen } from '@/lib/kitchen-store';
+import { tiredTonight } from '@/shared/plan-core';
 import { timesFor, usePrayerSettings } from '@/lib/prayer';
+import { todayItemTitle } from '@/lib/today';
 import { supabase } from '@/lib/supabase';
 import { dayMeals, planDay, type DayItem, type StoredStage } from '@/shared/day-plan';
 import { insideRamadan } from '@/shared/makeup-core';
@@ -22,9 +26,7 @@ function minutesLabel(n: number): string {
   return tr('{0} h {1}', [Math.floor(n / 60), n % 60 ? pad(n % 60) : '']).trim();
 }
 
-function itemTitle(i: DayItem): string {
-  return i.kind === 'ahead' || (i.kind === 'tomorrow' && i.keeps?.hours) ? i.title : tr(i.title);
-}
+const itemTitle = todayItemTitle;
 
 /** Today in the kitchen: every job at its time, around work, rest and prayers. Same as firdam.com/dashboard/kitchen/today. */
 export default function TodayPlanScreen() {
@@ -96,6 +98,45 @@ export default function TodayPlanScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, facts, stages, prayers, ramadan, lang, idKey, k.week, k.nextWeek]);
 
+  // Reminders at each job's time, rescheduled whenever the plan changes.
+  const [remind, setRemind] = useState(true);
+  useEffect(() => {
+    getKitchenRemindersOn().then(setRemind);
+  }, []);
+  useEffect(() => {
+    if (plan) scheduleKitchenReminders(now, plan.items, itemTitle).catch(() => {});
+  }, [plan, now, remind]);
+
+  // "I'm tired tonight": tonight's dinner (or iftar) becomes a quick one, the planned one moves to tomorrow.
+  const tonight = k.week?.plan.days.find((d) => d.date === today)?.meals.find((m) => m.type === 'dinner');
+  const [swapping, setSwapping] = useState(false);
+  const tired = () => {
+    if (!tonight || !k.week || !k.prefs) return;
+    showAlert(tr('Tired tonight?'), tr('We’ll swap {0} for something ready in 20 minutes, and move {0} to tomorrow.', [tr(tonight.name)]), [
+      { text: tr('Keep my plan'), style: 'cancel' },
+      {
+        text: tr('Swap it'),
+        onPress: async () => {
+          setSwapping(true);
+          try {
+            const res = tiredTonight(k.week!.plan, today, 'dinner', await loadRecipes(), k.prefs!, k.household?.portions ?? 2);
+            if (!res) {
+              showAlert(tr('No quick recipe fits your family’s choices right now.'));
+              return;
+            }
+            const id = await saveWeekPlan(res.plan, k.prefs!, k.week!.id);
+            patchKitchen({ week: { id, plan: res.plan } });
+            showAlert(tr('Tonight: {0}', [tr(res.quick.name)]), res.moved ? tr('{0} moved to tomorrow. Your shopping list follows the new plan.', [tr(res.moved.name)]) : undefined);
+          } catch {
+            showAlert(tr('Couldn’t save. Check your connection and try again.'));
+          } finally {
+            setSwapping(false);
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.top}>
@@ -112,6 +153,24 @@ export default function TodayPlanScreen() {
             <Stat label={tr('Morning')} value={minutesLabel(plan.morningMinutes)} />
             <Stat label={tr('Evening')} value={minutesLabel(plan.eveningMinutes)} />
             <Stat label={tr('Rest kept free')} value={plan.rest ? `${formatTime(plan.rest.from, lang)}–${formatTime(plan.rest.to, lang)}` : '—'} wide />
+          </View>
+          {tonight && !tonight.needsAI ? (
+            <Button label={tr('I’m tired tonight')} variant="secondary" onPress={tired} busy={swapping} />
+          ) : null}
+          <View style={styles.remind}>
+            <View style={{ flex: 1 }}>
+              <T weight="bold">{tr('Remind me at each step')}</T>
+              <T size={12} color={colors.muted}>{tr('A notification when it’s time to start each job.')}</T>
+            </View>
+            <Switch
+              value={remind}
+              onValueChange={(v) => {
+                setRemind(v);
+                setKitchenRemindersOn(v);
+              }}
+              trackColor={{ true: colors.sage, false: colors.line }}
+              accessibilityLabel={tr('Remind me at each step')}
+            />
           </View>
           {!todayMeals.length && !tomorrowMeals.length ? (
             <View style={styles.empty}>
@@ -194,5 +253,6 @@ const styles = StyleSheet.create({
   home: { flex: 1, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.gold, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14 },
   task: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.lg, padding: 10 },
   photo: { width: 52, height: 52, borderRadius: 12 },
+  remind: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, padding: 12 },
   empty: { gap: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 20 },
 });

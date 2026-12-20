@@ -3,12 +3,15 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Clock, Loader2, Moon } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { dayMeals, planDay, type DayItem, type DayPlan, type StoredStage } from '@/features/kitchen-setup/day-plan';
 import { formatTime, fromRows, type KitchenProfile } from '@/features/kitchen-setup/setup-core';
 import { useSetupGate } from '@/features/kitchen-setup/use-setup-gate';
 import { insideRamadan } from '@/features/fasting/makeup-core';
-import { formatDateISO, getStartOfWeek } from '@/features/meals/plan-core';
+import { formatDateISO, getStartOfWeek, tiredTonight, type GeneratedMealPlan } from '@/features/meals/plan-core';
+import { loadLibraryRecipes } from '@/features/meals/meal-plan-generator';
+import { householdFrom } from '@/lib/pantry/portions';
 import { useSavedLocation } from '@/lib/geo/location';
 import { getLang, tr } from '@/lib/i18n';
 import { fetchPrayerDay, usePrayerSettings } from '@/lib/prayer/prayer';
@@ -46,6 +49,12 @@ export function TodayPlan() {
   const [facts, setFacts] = useState<Record<string, { make_ahead: boolean | null; fridge_days: number | null }>>({});
   const [stages, setStages] = useState<Record<string, StoredStage[]>>({});
   const [prayers, setPrayers] = useState<Record<string, string> | null>(null);
+  const [week, setWeek] = useState<{ id: string; plan: GeneratedMealPlan } | null>(null);
+  const [prefsRow, setPrefsRow] = useState<any>(null);
+  const [kitchenRow, setKitchenRow] = useState<any>(null);
+  const [version, setVersion] = useState(0);
+  const [swapping, setSwapping] = useState(false);
+  const [confirmTired, setConfirmTired] = useState(false);
 
   const now = useMemo(() => new Date(), []);
   const today = formatDateISO(now);
@@ -60,9 +69,14 @@ export function TodayPlan() {
     Promise.all([
       supabase.from('kitchen_profiles').select('*').maybeSingle(),
       supabase.from('meal_preferences').select('*').maybeSingle(),
-      supabase.from('meal_plans').select('plan_data, created_at').order('created_at', { ascending: false }).limit(20),
+      supabase.from('meal_plans').select('id, plan_data, created_at').order('created_at', { ascending: false }).limit(20),
     ]).then(async ([k, m, plans]: { data: any }[]) => {
       setProfile(fromRows(k.data, m.data));
+      setPrefsRow(m.data);
+      setKitchenRow(k.data);
+      const thisWeek = formatDateISO(getStartOfWeek(now));
+      const mine = (plans.data ?? []).find((p: any) => p.plan_data?.weekStartDate === thisWeek);
+      setWeek(mine ? { id: mine.id, plan: mine.plan_data } : null);
       const find = (date: string) => {
         const week = formatDateISO(getStartOfWeek(new Date(`${date}T12:00:00`)));
         const plan = (plans.data ?? []).find((p: any) => p.plan_data?.weekStartDate === week)?.plan_data;
@@ -80,7 +94,7 @@ export function TodayPlan() {
       setFacts(Object.fromEntries((f.data ?? []).map((r: any) => [r.id, r])));
       setStages(Object.fromEntries((s.data ?? []).map((r: any) => [r.recipe_id, r.stages])));
     });
-  }, [supabase, today, tomorrowDate]);
+  }, [supabase, today, tomorrowDate, now, version]);
 
   useEffect(() => {
     if (!location || !settingsReady) return;
@@ -113,6 +127,44 @@ export function TodayPlan() {
   }
 
   const noMeals = !meals?.today.length && !meals?.tomorrow.length;
+  const tonight = week?.plan.days.find((d) => d.date === today)?.meals.find((m) => m.type === 'dinner');
+
+  const swapTonight = async () => {
+    if (!week || !prefsRow || !tonight) return;
+    setSwapping(true);
+    try {
+      const { data: family } = await supabase.from('family_members').select('birth_date, relationship, portion');
+      const portions = (family ?? []).length ? householdFrom(family ?? []).portions : 2;
+      const prefs = {
+        planningDuration: prefsRow.planning_duration ?? 7,
+        mealTypes: prefsRow.meal_types ?? [],
+        usePantryFirst: prefsRow.use_pantry_first ?? false,
+        dietaryPreferences: prefsRow.dietary_preferences ?? [],
+        allergies: prefsRow.allergies ?? [],
+        cuisinePreferences: prefsRow.cuisine_preferences ?? {},
+        dislikes: kitchenRow?.dislikes ?? [],
+      };
+      const res = tiredTonight(week.plan, today, 'dinner', await loadLibraryRecipes(), prefs, portions);
+      if (!res) {
+        toast.error(tr('No quick recipe fits your family’s choices right now.'));
+        return;
+      }
+      const { error } = await supabase
+        .from('meal_plans')
+        .update({ plan_data: res.plan, updated_at: new Date().toISOString() })
+        .eq('id', week.id);
+      if (error) throw error;
+      toast.success(tr('Tonight: {0}', [tr(res.quick.name)]), {
+        description: res.moved ? tr('{0} moved to tomorrow. Your shopping list follows the new plan.', [tr(res.moved.name)]) : undefined,
+      });
+      setConfirmTired(false);
+      setVersion((v) => v + 1);
+    } catch {
+      toast.error(tr('Couldn’t save. Check your connection and try again.'));
+    } finally {
+      setSwapping(false);
+    }
+  };
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
@@ -121,6 +173,26 @@ export function TodayPlan() {
         <Stat label={tr('Evening')} value={minutesLabel(plan.eveningMinutes)} />
         <Stat label={tr('Rest kept free')} value={plan.rest ? `${formatTime(plan.rest.from, lang)}–${formatTime(plan.rest.to, lang)}` : '—'} />
       </div>
+
+      {tonight && !tonight.needsAI ? (
+        confirmTired ? (
+          <div className="space-y-3 rounded-3xl border bg-card p-4">
+            <p className="font-semibold">{tr('We’ll swap {0} for something ready in 20 minutes, and move {0} to tomorrow.', [tr(tonight.name)])}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={swapTonight} disabled={swapping} className="h-11 flex-1 rounded-2xl bg-primary font-bold text-primary-foreground disabled:opacity-60">
+                {swapping ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : tr('Swap it')}
+              </button>
+              <button type="button" onClick={() => setConfirmTired(false)} className="h-11 flex-1 rounded-2xl border font-bold">
+                {tr('Keep my plan')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirmTired(true)} className="h-12 w-full rounded-2xl border bg-card font-bold transition-colors hover:bg-muted">
+            {tr('I’m tired tonight')}
+          </button>
+        )
+      ) : null}
 
       {noMeals ? (
         <div className="rounded-3xl border bg-card p-6 text-center">
@@ -149,6 +221,7 @@ export function TodayPlan() {
           {tr('Change my kitchen answers')}
         </Link>
       </p>
+      <p className="text-center text-xs text-muted-foreground">{tr('The Firdam app reminds you when it’s time to start each job.')}</p>
     </div>
   );
 }

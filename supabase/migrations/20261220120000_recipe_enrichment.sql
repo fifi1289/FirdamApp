@@ -38,5 +38,13 @@ as $$
     and (abs(hashtext(r.id::text)) % greatest(p_parts, 1)) = p_part
   order by r.id limit least(p_limit, 50);
 $$;
-revoke all on function public.recipes_to_enrich(integer, integer, integer) from public, anon, authenticated;
-grant execute on function public.recipes_to_enrich(integer, integer, integer) to service_role;
+revoke all on function public.recipes_to_enrich(integer, integer, integer) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.recipes_to_enrich(integer, integer, integer) from anon, authenticated;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.recipes_to_enrich(integer, integer, integer) to service_role;
+  end if;
+end $$;

@@ -72,15 +72,46 @@ function buildImagePrompt(r: { name: string; cuisine?: string | null; details?: 
   ].filter(Boolean).join(" ");
 }
 function imageSlug(s: string) { return s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60); }
+/** Image models to try, newest first: OpenAI retires model names, so the first one it accepts is used. */
+const IMAGE_MODELS = ["gpt-image-2.6-flare", "gpt-image-2.5-flare", "gpt-image-2.6-sunburst", "gpt-image-2.5-sunburst", "gpt-image-1.5", "gpt-image-1"];
+let workingImageModel: string | null = null;
 async function generateFoodImage(apiKey: string, prompt: string): Promise<ArrayBuffer> {
-  const res = await fetch("https://api.openai.com/v1/images/generations", {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: env("IMAGE_MODEL") ?? "gpt-image-1.5", prompt, size: "1536x1024", quality: env("IMAGE_QUALITY") ?? "low", n: 1, output_format: "webp", output_compression: 60 }),
-  });
-  if (!res.ok) { const e = new Error(`OpenAI images ${res.status}: ${(await res.text()).slice(0, 200)}`) as Error & { status?: number }; e.status = res.status; throw e; }
-  const b64 = ((await res.json()) as { data?: { b64_json?: string }[] }).data?.[0]?.b64_json;
-  if (!b64) throw new Error("No image.");
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer as ArrayBuffer;
+  const chosen = env("IMAGE_MODEL");
+  const models = chosen ? [chosen] : workingImageModel ? [workingImageModel] : IMAGE_MODELS;
+  let lastError = "";
+  for (const model of models) {
+    // Full settings first; if a setting isn't accepted, the plainest request.
+    for (const body of [
+      { model, prompt, size: "1536x1024", quality: env("IMAGE_QUALITY") ?? "low", n: 1, output_format: "webp", output_compression: 60 },
+      { model, prompt, size: "1536x1024", n: 1 },
+    ]) {
+      const res = await fetch("https://api.openai.com/v1/images/generations", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` }, body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        const data = ((await res.json()) as { data?: { b64_json?: string; url?: string }[] }).data?.[0];
+        let bytes: ArrayBuffer | null = null;
+        if (data?.b64_json) bytes = Uint8Array.from(atob(data.b64_json), (c) => c.charCodeAt(0)).buffer as ArrayBuffer;
+        else if (data?.url) bytes = await (await fetch(data.url)).arrayBuffer();
+        if (!bytes) throw new Error("No image.");
+        if (workingImageModel !== model) console.log(`Recipe photos use ${model}`);
+        workingImageModel = model;
+        return bytes;
+      }
+      const text = (await res.text()).slice(0, 300);
+      lastError = `${model} ${res.status}: ${text}`;
+      // Out of credit, unverified or rate limited: trying other models won't help.
+      if (res.status === 401 || res.status === 403 || res.status === 429) {
+        const e = new Error(`OpenAI images ${lastError}`) as Error & { status?: number };
+        e.status = res.status;
+        throw e;
+      }
+      if (/does not exist|model_not_found|not supported|invalid model/i.test(text) && /model/i.test(text)) break; // next model
+    }
+  }
+  const e = new Error(`OpenAI images ${lastError}`) as Error & { status?: number };
+  e.status = 400;
+  throw e;
 }
 function toBase64(bytes: ArrayBuffer): string { const arr = new Uint8Array(bytes); let s = ""; for (let i = 0; i < arr.length; i += 0x8000) s += String.fromCharCode(...arr.subarray(i, i + 0x8000)); return btoa(s); }
 async function photoMatchesDish(apiKey: string, bytes: ArrayBuffer, dishName: string): Promise<{ ok: boolean; reason: string }> {
@@ -123,7 +154,7 @@ async function photographRecipes(ids: string[], budgetMs: number): Promise<void>
     } catch (err) {
       const e = err as Error & { status?: number };
       console.error(`Recipe photo for ${r.name}: ${e.message}`);
-      if (e.status === 429 || e.status === 401) break;
+      if (e.status === 429 || e.status === 401 || e.status === 403 || e.status === 400) break;
     }
   }
 }

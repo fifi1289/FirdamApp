@@ -103,14 +103,7 @@ export function PlanView() {
         const res = swapPlanMeal(wk.plan, selected, m.type, await loadRecipes(), k.prefs, portions);
         if (!res) {
           const cuisine = (k.prefs.cuisinePreferences?.[m.type] ?? []).join(' or ');
-          showAlert(
-            cuisine ? tr('No other {0} {1} in the library', [cuisine, m.type]) : tr('No other library recipe fits'),
-            tr('The AI chef can create a new one that suits your family, and it joins the recipe library.'),
-            [
-              { text: 'Create with the AI chef', onPress: () => swapFrom(m, 'ai') },
-              { text: 'Not now', style: 'cancel' },
-            ],
-          );
+          showAlert(cuisine ? tr('No other {0} {1} fits yet', [cuisine, tr(m.type)]) : tr('No other dish fits yet'), tr('Try another cuisine for this meal in “Change meals, diets, cuisines”.'));
           return;
         }
         next = res.plan;
@@ -133,19 +126,18 @@ export function PlanView() {
       setSwapping(null);
     }
   };
-  const swap = (m: MockMeal) =>
-    showAlert(tr('Swap this {0}', [m.type]), tr('Library swaps are unlimited. AI chef swaps: 10 a month on the free plan, 40 with Firdam Family.'), [
-      { text: 'From the recipe library', onPress: () => swapFrom(m, 'library') },
-      { text: 'Ask the AI chef', onPress: () => swapFrom(m, 'ai') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+  const swap = (m: MockMeal) => swapFrom(m, 'library');
 
   const generate = async (useAI: boolean) => {
     if (!k.prefs) return;
     const run = async () => {
       setBusy(useAI ? 'ai' : 'library');
       const weekStart = formatDateISO(weekStartDate);
-      const prefs = { ...k.prefs!, planningDuration: 7 };
+      // Free plan: one cuisine per meal (the first chosen).
+      const cuisines = k.paid
+        ? k.prefs!.cuisinePreferences
+        : Object.fromEntries(Object.entries(k.prefs!.cuisinePreferences ?? {}).map(([t, list]) => [t, list.slice(0, 1)]));
+      const prefs = { ...k.prefs!, cuisinePreferences: cuisines, planningDuration: 7 };
       try {
         let next;
         if (useAI) {
@@ -253,22 +245,22 @@ export function PlanView() {
                       {typeLabel(m.type)}
                     </T>
                     <T size={14.5} weight="bold" numberOfLines={2}>
-                      {tr('New {0} idea', [tr(m.needsAI)])}
+                      {tr('Choose a dish')}
                     </T>
                     <T size={12.5} color={colors.muted} numberOfLines={1}>
-                      {tr('Not in the library yet')}
+                      {tr(m.needsAI)}
                     </T>
                   </View>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={tr('Create a {0} recipe with the AI chef', [tr(m.needsAI)])}
+                    accessibilityLabel={tr('Choose a dish')}
                     hitSlop={8}
                     disabled={busyHere}
-                    onPress={() => swapFrom(m, 'ai')}
+                    onPress={() => swapFrom(m, 'library')}
                     style={styles.create}
                   >
                     <T size={12.5} weight="bold" color={colors.linen}>
-                      {busyHere ? '…' : tr('Create')}
+                      {busyHere ? '…' : tr('Choose')}
                     </T>
                   </Pressable>
                 </View>
@@ -336,13 +328,19 @@ export function PlanView() {
           {tr('Up to 45 min of cooking on weekdays, 1 hour at the weekend.')}
         </T>
         <View style={{ gap: 8, marginTop: 14 }}>
-          <Button label={plan ? tr('Plan again') : tr('Plan my week')} onPress={() => generate(false)} busy={busy === 'library'} disabled={!!busy} />
+          {offset === 1 && !k.paid ? (
+            <T size={14} weight="semibold" color={colors.walnut}>
+              {tr('Planning next week is part of Firdam Family. The free plan plans this week.')}
+            </T>
+          ) : (
+            <Button label={plan ? tr('Plan again') : tr('Plan my week')} onPress={() => generate(false)} busy={busy === 'library'} disabled={!!busy} />
+          )}
           <Pressable accessibilityRole="button" onPress={() => router.push('/meal-preferences')} style={styles.filters}>
             <T size={14} weight="bold">
               {tr('Cuisine for each meal')}
             </T>
             {(k.prefs?.mealTypes ?? []).map((m) => {
-              const chosen = k.prefs?.cuisinePreferences?.[m] ?? [];
+              const chosen = (k.prefs?.cuisinePreferences?.[m] ?? []).slice(0, k.paid ? undefined : 1);
               return (
                 <View key={m} style={{ flexDirection: 'row', gap: 8 }}>
                   <T size={13.5} weight="bold" style={{ width: 92 }}>

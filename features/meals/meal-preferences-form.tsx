@@ -31,9 +31,12 @@ interface MealPreferencesFormProps {
   availableAllergens: string[];
   onCancel: () => void;
   onGenerate: (preferences: MealPreferencesState, weekStartDate: string) => void;
+  /** Firdam Family: several cuisines per meal and any week. Free: one cuisine per meal, this week. */
+  paid?: boolean;
 }
 
 export function MealPreferencesForm({
+  paid = false,
   initial,
   availableCuisines,
   availableDietary,
@@ -54,8 +57,10 @@ export function MealPreferencesForm({
   const [allergies, setAllergies] = useState<string[]>(initial.allergies);
   const [otherSelected, setOtherSelected] = useState(false);
   const [customAllergy, setCustomAllergy] = useState('');
-  const [cuisinePreferences, setCuisinePreferences] = useState<CuisinePreferences>(
-    initial.cuisinePreferences ?? {}
+  const [cuisinePreferences, setCuisinePreferences] = useState<CuisinePreferences>(() =>
+    paid
+      ? initial.cuisinePreferences ?? {}
+      : Object.fromEntries(Object.entries(initial.cuisinePreferences ?? {}).map(([t, list]) => [t, list.slice(0, 1)]))
   );
 
   const thisWeekStart = useMemo(() => getStartOfWeek(new Date()), []);
@@ -73,6 +78,16 @@ export function MealPreferencesForm({
     if (weekOption === 'next') return nextWeekStart;
     return customDate ?? thisWeekStart;
   }, [weekOption, thisWeekStart, nextWeekStart, customDate]);
+
+  const [weekNote, setWeekNote] = useState(false);
+  /** Free plan: this week only. */
+  const pickWeek = (w: 'next' | 'custom') => {
+    if (!paid) {
+      setWeekNote(true);
+      return;
+    }
+    setWeekOption(w);
+  };
 
   const handleCustomSelect = (date: Date | undefined) => {
     if (!date) return;
@@ -99,7 +114,9 @@ export function MealPreferencesForm({
       const current = prev[mealKey] ?? [];
       const updated = current.includes(cuisine)
         ? current.filter((c) => c !== cuisine)
-        : [...current, cuisine];
+        : paid
+          ? [...current, cuisine]
+          : [cuisine];
       return { ...prev, [mealKey]: updated };
     });
   };
@@ -187,7 +204,7 @@ const customAllergies = allergies.filter(
                   <button
                     key={opt.key}
                     type="button"
-                    onClick={() => setWeekOption(opt.key)}
+                    onClick={() => (opt.key === 'this' ? setWeekOption('this') : pickWeek(opt.key))}
                     className={cn(
                       'flex flex-col items-start gap-0.5 rounded-xl border p-4 text-left transition-colors',
                       weekOption === opt.key
@@ -221,7 +238,7 @@ const customAllergies = allergies.filter(
                   <button
                     type="button"
                     onClick={() => {
-                      setWeekOption('custom');
+                      pickWeek('custom');
                       setCalendarOpen((v) => !v);
                     }}
                     className="flex w-full flex-col items-start gap-0.5 text-left"
@@ -257,6 +274,9 @@ const customAllergies = allergies.filter(
                   )}
                 </div>
               </div>
+              {weekNote && !paid && (
+                <p className="mt-2 text-sm font-semibold text-[#855C49]">{tr('Planning next week is part of Firdam Family. The free plan plans this week.')}</p>
+              )}
             </section>
 
             <section className="p-6">
@@ -407,7 +427,7 @@ const customAllergies = allergies.filter(
               </div>
               <div className="space-y-4">
                 {MEAL_TYPES.map((meal) => {
-                  const selected = cuisinePreferences[meal.key] ?? [];
+                  const selected = (cuisinePreferences[meal.key] ?? []).slice(0, paid ? undefined : 1);
                   return (
                     <div key={meal.key}>
                       <div className="mb-2 flex items-center justify-between">

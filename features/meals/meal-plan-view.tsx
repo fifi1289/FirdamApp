@@ -224,9 +224,8 @@ export function MealPlanView({
       if (source === 'library') {
         const res = swapPlanMeal(currentPlan, date, meal.type, await loadLibraryRecipes(), preferences, meal.servings);
         if (!res) {
-          toast.message(tr('No other {0} in the library fits your family', [getMealTypeLabel(meal.type).toLowerCase()]), {
-            description: tr('The AI chef can create a new one, and it joins the recipe library.'),
-            action: { label: tr('Create with the AI chef'), onClick: () => handleReplaceMeal(meal, date, 'ai') },
+          toast.message(tr('No other dish fits yet'), {
+            description: tr('Try another cuisine for this meal in “Change meals, diets, cuisines”.'),
           });
           return;
         }
@@ -550,9 +549,6 @@ export function MealPlanView({
                         <DropdownMenuContent align="start" onClick={(e) => e.stopPropagation()}>
                           <DropdownMenuItem onSelect={() => handleReplaceMeal(meal, day.date, 'library')}>
                             <BookOpen className="mr-2 h-4 w-4" /> {tr('From the recipe library')}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => handleReplaceMeal(meal, day.date, 'ai')}>
-                            <Sparkles className="mr-2 h-4 w-4" /> {tr('New dish from the AI chef')}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

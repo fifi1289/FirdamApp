@@ -4606,4 +4606,10 @@ export const AR: Record<string, string> = {
   'Work from home': 'العمل من المنزل',
   'Kitchen · Meal plan': 'المطبخ · خطة الوجبات',
   'Change my kitchen answers ›': 'تعديل إجاباتي عن المطبخ ›',
+  "Free plan: one cuisine per meal each week. Firdam Family: as many as you like.": "الخطة المجانية: مطبخ واحد لكل وجبة كل أسبوع. فِردام العائلة: بقدر ما تشائين.",
+  "No other {0} {1} fits yet": "لا يوجد طبق {0} آخر لوجبة {1} حاليًا",
+  "No other dish fits yet": "لا يوجد طبق آخر مناسب حاليًا",
+  "Try another cuisine for this meal in “Change meals, diets, cuisines”.": "جرّبي مطبخًا آخر لهذه الوجبة في «تغيير الوجبات والأنظمة والمطابخ».",
+  "Choose a dish": "اختاري طبقًا",
+  "Planning next week is part of Firdam Family. The free plan plans this week.": "تخطيط الأسبوع القادم من مزايا فِردام العائلة. الخطة المجانية تخطط لهذا الأسبوع.",
 };

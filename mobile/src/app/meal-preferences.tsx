@@ -19,6 +19,7 @@ function toggleIn(list: string[], value: string): string[] {
 export default function MealPreferences() {
   const k = useKitchen();
   const [prefs, setPrefs] = useState<MealPreferencesState | null>(k.prefs);
+  const paid = k.paid;
   const [choices, setChoices] = useState<{ allergies: string[]; diets: string[] }>({ allergies: [], diets: [] });
   const [saving, setSaving] = useState(false);
 
@@ -109,8 +110,13 @@ export default function MealPreferences() {
           <T size={13.5} color={colors.muted}>
             {tr('Choose where each meal comes from. Only these cuisines are planned; leave a meal empty for any cuisine.')}
           </T>
+          {!paid ? (
+            <T size={13} weight="semibold" color={colors.walnut}>
+              {tr('Free plan: one cuisine per meal each week. Firdam Family: as many as you like.')}
+            </T>
+          ) : null}
           {prefs.mealTypes.map((type) => {
-            const chosen = prefs.cuisinePreferences?.[type] ?? [];
+            const chosen = (prefs.cuisinePreferences?.[type] ?? []).slice(0, paid ? undefined : 1);
             return (
               <View key={type} style={{ gap: 6 }}>
                 <T size={13} weight="bold" color={colors.walnut}>
@@ -122,7 +128,7 @@ export default function MealPreferences() {
                       key={c}
                       label={c}
                       selected={chosen.includes(c)}
-                      onPress={() => setPrefs({ ...prefs, cuisinePreferences: { ...(prefs.cuisinePreferences ?? {}), [type]: toggleIn(chosen, c) } })}
+                      onPress={() => setPrefs({ ...prefs, cuisinePreferences: { ...(prefs.cuisinePreferences ?? {}), [type]: paid ? toggleIn(chosen, c) : chosen[0] === c ? [] : [c] } })}
                     />
                   ))}
                 </ScrollView>

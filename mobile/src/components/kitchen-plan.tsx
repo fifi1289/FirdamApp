@@ -2,9 +2,8 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { StarPattern } from '@/components/art';
-import { Badge, Chip, Photo, Segmented } from '@/components/kitchen-ui';
-import { LunchboxView } from '@/components/lunchbox-view';
+import { Icon } from '@/components/art';
+import { Photo } from '@/components/kitchen-ui';
 import { LittlePlatesHint } from '@/components/little-plates-section';
 import { Button, Card, T } from '@/components/ui';
 import {
@@ -19,7 +18,6 @@ import {
   getStartOfWeek,
   loadRecipes,
   mealImage,
-  mealNeeds,
   saveWeekPlan,
   useFreshMealPhotos,
   shoppingForPlan,
@@ -28,10 +26,8 @@ import {
 import { patchKitchen, refreshShopping, useKitchen } from '@/lib/kitchen-store';
 import { askForAlerts } from '@/lib/adhan-alerts';
 import { scheduleWeeklyPlanReminder } from '@/lib/weekly-plan-alert';
-import { checkNeeds } from '@/shared/pantry-engine';
 import { getMealImage } from '@/shared/meal-images';
 import { swapPlanMeal } from '@/shared/plan-core';
-import { formatPortions } from '@/shared/pantry-portions';
 import { colors } from '@/theme';
 import { showAlert } from '@/components/firdam-alert';
 import { locale, tr } from '@/lib/i18n';
@@ -81,13 +77,9 @@ export function PlanView() {
   };
   const [busy, setBusy] = useState<'ai' | 'library' | 'shop' | null>(null);
   const [swapping, setSwapping] = useState<string | null>(null);
-  // Family meals, or the children's school lunchboxes for the same week.
-  const [mode, setMode] = useState<'meals' | 'lunchbox'>('meals');
 
   const plan = wk?.plan ?? null;
   const day = plan?.days.find((d) => d.date === selected) ?? null;
-  const limit = k.paid ? AI_PLANS_PER_MONTH.paid : AI_PLANS_PER_MONTH.free;
-  const aiLeft = Math.max(0, limit - k.aiUsed);
   const portions = k.household?.portions ?? 2;
 
   // Replace one meal: from the recipe library (unlimited) or by the AI chef
@@ -150,7 +142,7 @@ export function PlanView() {
               used ? tr('No AI plans left this month') : tr('The AI chef is busy'),
               used ? tr('Here is a plan from the recipe library instead — those are always unlimited.') : tr('Here is a plan from the recipe library instead.')
             );
-            if (used) patchKitchen({ aiUsed: limit });
+            if (used) patchKitchen({ aiUsed: k.paid ? AI_PLANS_PER_MONTH.paid : AI_PLANS_PER_MONTH.free });
             next = await buildLibraryPlan(prefs, portions, k.pantry, weekStart);
           }
         } else {
@@ -195,22 +187,23 @@ export function PlanView() {
 
   return (
     <View style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label={tr('This week')} selected={offset === 0} onPress={() => switchWeek(0)} />
-        <Chip label={k.nextWeek ? tr('Next week · ready') : tr('Next week')} selected={offset === 1} onPress={() => switchWeek(1)} />
+      <View style={styles.weekRow}>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: offset === 0 }} onPress={() => switchWeek(0)} hitSlop={8}>
+          <T weight={offset === 0 ? 'extrabold' : 'semibold'} size={16} color={offset === 0 ? colors.espresso : colors.muted}>
+            {tr('This week')}
+          </T>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: offset === 1 }} onPress={() => switchWeek(1)} hitSlop={8}>
+          <T weight={offset === 1 ? 'extrabold' : 'semibold'} size={16} color={offset === 1 ? colors.espresso : colors.muted}>
+            {tr('Next week')}
+          </T>
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Meals, diets, cuisines')} hitSlop={10} onPress={() => router.push('/meal-preferences')} style={styles.iconBtn}>
+          <Icon name="adjust" size={20} color={colors.espresso} />
+        </Pressable>
       </View>
-      <Segmented<'meals' | 'lunchbox'>
-        options={[
-          { key: 'meals', label: tr('Family meals') },
-          { key: 'lunchbox', label: tr('School lunchboxes') },
-        ]}
-        value={mode}
-        onChange={setMode}
-      />
-      {mode === 'lunchbox' ? (
-        <LunchboxView week={offset ? 'next' : 'this'} />
-      ) : (
-      <>
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {days.map((d) => {
           const iso = formatDateISO(d);
@@ -230,79 +223,45 @@ export function PlanView() {
         })}
       </ScrollView>
 
-      {day?.meals.length ? (
-        <View style={{ gap: 10 }}>
+      {offset === 1 && !k.paid ? (
+        <Card>
+          <T size={14.5} color={colors.walnut} weight="semibold">
+            {tr('Planning next week is part of Firdam Family. The free plan plans this week.')}
+          </T>
+        </Card>
+      ) : day?.meals.length ? (
+        <View style={{ gap: 8 }}>
           {[...day.meals].sort((a, b) => MEAL_ORDER.indexOf(a.type) - MEAL_ORDER.indexOf(b.type)).map((m) => {
+            const busyHere = swapping === `${selected}-${m.type}`;
             if (m.needsAI) {
-              const busyHere = swapping === `${selected}-${m.type}`;
               return (
-                <View key={`${m.type}-${m.id}`} style={[styles.meal, styles.needsAI]}>
-                  <View style={styles.emptyPhoto}>
-                    <T size={22}>✨</T>
-                  </View>
+                <Pressable key={`${m.type}-${m.id}`} accessibilityRole="button" onPress={() => swapFrom(m, 'library')} style={styles.meal}>
+                  <View style={styles.emptyPhoto} />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <T size={11.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-                      {typeLabel(m.type)}
-                    </T>
-                    <T size={14.5} weight="bold" numberOfLines={2}>
-                      {tr('Choose a dish')}
-                    </T>
-                    <T size={12.5} color={colors.muted} numberOfLines={1}>
-                      {tr(m.needsAI)}
-                    </T>
+                    <T size={12.5} color={colors.muted}>{typeLabel(m.type)}</T>
+                    <T size={15} weight="bold">{busyHere ? '…' : tr('Choose a dish')}</T>
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={tr('Choose a dish')}
-                    hitSlop={8}
-                    disabled={busyHere}
-                    onPress={() => swapFrom(m, 'library')}
-                    style={styles.create}
-                  >
-                    <T size={12.5} weight="bold" color={colors.linen}>
-                      {busyHere ? '…' : tr('Choose')}
-                    </T>
-                  </Pressable>
-                </View>
+                </Pressable>
               );
             }
-            const check = checkNeeds(mealNeeds(m), k.pantry);
-            const total = check.lines.filter((l) => l.status !== 'optional').length;
-            const missing = check.missingCount + check.shortCount;
             return (
               <Pressable key={`${m.type}-${m.id}`} accessibilityRole="button" onPress={() => openMeal(m, selected)} style={styles.meal}>
-                <Photo uri={mealImage(m)} size={64} />
+                <Photo uri={mealImage(m)} size={52} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <T size={11.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-                    {typeLabel(m.type)}
+                  <T size={12.5} color={colors.muted}>
+                    {tr('{0} · {1} min', [typeLabel(m.type), m.prepTime + m.cookTime])}
                   </T>
                   <T size={15} weight="bold" numberOfLines={1}>
                     {tr(m.name)}
                   </T>
-                  {k.pantry.length ? (
-                    <T size={12.5} weight="semibold" color={missing ? '#8A5A16' : colors.sage}>
-                      {missing ? tr('{0} of {1} at home · {2} to buy', [total - missing, total, missing]) : tr('All {0} ingredients at home', [total])}
-                    </T>
-                  ) : (
-                    <T size={12.5} color={colors.muted}>{tr('{0} min · for {1}', [m.prepTime + m.cookTime, formatPortions(m.servings)])}</T>
-                  )}
                   <LittlePlatesHint ingredients={m.ingredients.map((i) => i.name)} onPress={() => openMeal(m, selected, true)} />
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={tr('Swap {0}', [m.type])}
-                  hitSlop={10}
-                  onPress={() => swap(m)}
-                  style={styles.swap}
-                >
-                  <T size={12.5} weight="bold" color={colors.walnut}>
-                    {swapping === `${selected}-${m.type}` ? '…' : tr('Swap')}
-                  </T>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('Swap {0}', [typeLabel(m.type)])} hitSlop={10} onPress={() => swap(m)} style={styles.iconBtn}>
+                  {busyHere ? <T size={14} color={colors.muted}>…</T> : <Icon name="swap" size={20} color={colors.walnut} />}
                 </Pressable>
               </Pressable>
             );
           })}
-          <Button label={tr('Add this week’s missing food to Shopping')} variant="secondary" onPress={shopForWeek} busy={busy === 'shop'} />
         </View>
       ) : (
         <Card>
@@ -312,53 +271,17 @@ export function PlanView() {
         </Card>
       )}
 
-      <View style={styles.planCard}>
-        <View style={styles.planStar} pointerEvents="none">
-          <StarPattern size={150} strokeWidth={1} />
-        </View>
-        <T weight="extrabold" size={17}>
-          {plan ? (offset ? tr('Plan next week again') : tr('Plan this week again')) : offset ? tr('Plan next week') : tr('Plan my week')}
-        </T>
-        <T size={13.5} color="#5F5048" style={{ marginTop: 4, lineHeight: 20 }}>
-          {tr('For {0} portions', [formatPortions(portions)])}
-          {k.prefs?.allergies.length ? tr(' · no {0}', [k.prefs.allergies.map((a) => tr(a).toLowerCase()).join(tr(', '))]) : ''}
-          {k.prefs?.usePantryFirst ? tr(' · uses your pantry first') : ''}
-        </T>
-        <T size={13} color="#5F5048" style={{ marginTop: 2 }}>
-          {tr('Up to 45 min of cooking on weekdays, 1 hour at the weekend.')}
-        </T>
-        <View style={{ gap: 8, marginTop: 14 }}>
-          {offset === 1 && !k.paid ? (
-            <T size={14} weight="semibold" color={colors.walnut}>
-              {tr('Planning next week is part of Firdam Family. The free plan plans this week.')}
-            </T>
-          ) : (
+      {offset === 1 && !k.paid ? null : (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
             <Button label={plan ? tr('Plan again') : tr('Plan my week')} onPress={() => generate(false)} busy={busy === 'library'} disabled={!!busy} />
-          )}
-          <Pressable accessibilityRole="button" onPress={() => router.push('/meal-preferences')} style={styles.filters}>
-            <T size={14} weight="bold">
-              {tr('Cuisine for each meal')}
-            </T>
-            {(k.prefs?.mealTypes ?? []).map((m) => {
-              const chosen = (k.prefs?.cuisinePreferences?.[m] ?? []).slice(0, k.paid ? undefined : 1);
-              return (
-                <View key={m} style={{ flexDirection: 'row', gap: 8 }}>
-                  <T size={13.5} weight="bold" style={{ width: 92 }}>
-                    {tr(m[0].toUpperCase() + m.slice(1))}
-                  </T>
-                  <T size={13.5} color={chosen.length ? colors.espresso : colors.muted} style={{ flex: 1 }}>
-                    {chosen.length ? chosen.map((c) => tr(c)).join(tr(', ')) : tr('Any cuisine')}
-                  </T>
-                </View>
-              );
-            })}
-            <T size={13} weight="bold" color={colors.walnut}>
-              {tr('Change meals, diets, cuisines ›')}
-            </T>
-          </Pressable>
+          </View>
+          {plan ? (
+            <View style={{ flex: 1 }}>
+              <Button label={tr('Shopping list')} variant="secondary" onPress={shopForWeek} busy={busy === 'shop'} />
+            </View>
+          ) : null}
         </View>
-      </View>
-      </>
       )}
     </View>
   );
@@ -368,11 +291,13 @@ const styles = StyleSheet.create({
   day: { width: 48, paddingVertical: 8, borderRadius: 14, alignItems: 'center', gap: 2 },
   dayOn: { backgroundColor: colors.walnut },
   needsAI: { borderStyle: 'dashed', borderColor: colors.sand, backgroundColor: colors.tint },
-  emptyPhoto: { width: 64, height: 64, borderRadius: 14, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  emptyPhoto: { width: 52, height: 52, borderRadius: 14, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   create: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: colors.walnut },
   swap: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.line },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
-  meal: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 10 },
+  meal: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 8 },
+  weekRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   filters: { gap: 8, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 12 },
   planCard: { backgroundColor: colors.tint, borderRadius: 24, padding: 18, overflow: 'hidden' },
   planStar: { position: 'absolute', right: -40, bottom: -50, opacity: 0.6 },

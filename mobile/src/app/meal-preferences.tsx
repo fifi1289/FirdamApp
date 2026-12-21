@@ -150,6 +150,9 @@ export default function MealPreferences() {
         </Card>
 
         <Button label={tr('Save')} onPress={save} busy={saving} />
+        <Pressable accessibilityRole="link" onPress={() => router.push('/kitchen-setup')} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 8 }}>
+          <T size={13.5} weight="bold" color={colors.walnut}>{tr('Change my kitchen answers ›')}</T>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

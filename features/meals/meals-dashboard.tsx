@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trash2,
   Utensils,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 import { MealsTabs } from '@/features/meals/meals-tabs';
@@ -358,6 +359,17 @@ export function MealsDashboard() {
     setView('home');
   };
 
+  // Meal plan opens on this week's plan when there is one, like the phone app.
+  const [autoOpened, setAutoOpened] = useState(false);
+  useEffect(() => {
+    if (loading || autoOpened || view !== 'home') return;
+    setAutoOpened(true);
+    const week = formatDateISO(getStartOfWeek());
+    const current = savedPlans.find((p) => (p.plan_data as { weekStartDate?: string })?.weekStartDate === week);
+    if (current) void openSavedPlan(current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, autoOpened, view, savedPlans]);
+
   const openSavedPlan = async (record: MealPlanRecord) => {
     const filled = await repairPlanIngredients(record.id, normalizePlan(record.plan_data as Record<string, unknown>));
     const plan = filled?.days?.length ? await repairPlanSlots(record.id, filled, preferences, householdSize).catch(() => filled) : filled;
@@ -435,15 +447,15 @@ export function MealsDashboard() {
   if (view === 'plan' && generatedPlan) {
     return (
       <AppShell>
-        <PageHeader
-          title={tr('Meal plan')}
-          description={tr('Plan and organize your family\'s meals.')}
-        >
-          <Button variant="ghost" size="sm" onClick={handleBackHome}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {tr('Back')}
+        <PageHeader title={tr('Meal plan')}>
+          <Button variant="outline" size="sm" onClick={() => setView('preferences')} aria-label={tr('Meals, diets, cuisines')}>
+            <SlidersHorizontal className="h-4 w-4" />
+          </Button>
+          <Button size="sm" onClick={() => setView('preferences')}>
+            {tr('Plan again')}
           </Button>
         </PageHeader>
+        <KitchenTools part="top" />
         <MealPlanView
           plan={generatedPlan}
           preferences={preferences}
@@ -452,36 +464,22 @@ export function MealsDashboard() {
           onRegenerate={handleRegenerate}
           onBack={handleBackHome}
         />
+        <KitchenTools part="bottom" />
       </AppShell>
     );
   }
 
   return (
     <AppShell>
-      <PageHeader
-        title={tr('Meal plan')}
-        description={tr('Plan your family\'s halal meals — generate a week in one tap, or pick recipes yourself.')}
-      >
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/dashboard/recipes">
-            <BookOpen className="mr-2 h-4 w-4" />
-            {tr('Pick from recipes')}
-          </Link>
-        </Button>
-        <Button
-          size="sm"
-          onClick={() => setView('preferences')}
-          disabled={loading}
-        >
-          <Sparkles className="mr-2 h-4 w-4" />
-          {tr('Generate New Meal Plan')}
+      <PageHeader title={tr('Meal plan')}>
+        <Button size="sm" onClick={() => setView('preferences')} disabled={loading}>
+          {tr('Plan my week')}
         </Button>
       </PageHeader>
 
       <KitchenTools part="top" />
       <div className="space-y-4">
-        <MealsTabs active="meals" />
-        {(() => {
+        {false && (() => {
           const latest = savedPlans[0];
           if (!latest) return null;
           const latestPlan = normalizePlan(
@@ -506,7 +504,7 @@ export function MealsDashboard() {
           <div className="mb-3 flex items-center gap-2">
             <Utensils className="h-4 w-4 text-muted-foreground" />
             <h2 className="text-sm font-semibold text-foreground">
-              {tr('Meal Plans')}
+              {tr('Your weeks')}
             </h2>
           </div>
           {loading ? (

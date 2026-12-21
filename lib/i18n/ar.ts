@@ -4553,4 +4553,11 @@ export const AR: Record<string, string> = {
   "free from {0}.": "خالٍ من {0}.",
   "{0} adults, {1} children": "{0} بالغين، {1} أطفال",
   "Finish and serve": "أكمل وقدّم",
+  "a pinch": "رشة",
+  "bunches": "حزم",
+  "handfuls": "حفنات",
+  "Change cuisine": "غيّر المطبخ",
+  "Same as the menu": "مثل القائمة",
+  "No {0} dish for this course in Firdam yet. Pick another cuisine for it.": "لا يوجد بعد طبق {0} لهذا الصنف في فِردام. اختر مطبخًا آخر له.",
+  "No dish fits this course yet.": "لا يوجد طبق يناسب هذا الصنف بعد.",
 };

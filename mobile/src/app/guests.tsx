@@ -17,6 +17,7 @@ import {
   COURSE_LABEL,
   EMPTY_GUESTS,
   brunchPreset,
+  cuisinesForCourse,
   GUEST_NEEDS,
   OCCASIONS,
   defaultCourses,
@@ -69,6 +70,7 @@ export default function GuestsScreen() {
   const [menu, setMenu] = useState<MenuDish[] | null>(null);
   const [stages, setStages] = useState<Record<string, StoredStage[]>>({});
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState<Course | null>(null);
 
   const load = () =>
     supabase
@@ -192,6 +194,17 @@ export default function GuestsScreen() {
     setBusy(false);
     showAlert(added ? tr('Saved. Added {0} item{1} to Shopping', [added, added === 1 ? '' : 's']) : tr('Saved'));
     load();
+  };
+
+  const setCuisineFor = (course: Course, cuisine: string | null) => {
+    set((cur) => {
+      const courseCuisines = { ...(cur.courseCuisines ?? {}) };
+      if (cuisine) courseCuisines[course] = cuisine;
+      else delete courseCuisines[course];
+      return { courseCuisines };
+    });
+    setRounds((r) => ({ ...r, [course]: 0 }));
+    setChanging(null);
   };
 
   const start = () => {
@@ -392,23 +405,66 @@ export default function GuestsScreen() {
             </View>
           ) : (
             <>
-              {menu.map((m, n) => {
-                const r = recipeOf(m.key);
-                return (
-                  <Pressable key={`${m.key}-${n}`} accessibilityRole="button" onPress={() => r && router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} style={styles.card}>
-                    <Photo uri={r ? recipeImage(r) : null} size={72} radius={14} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <T size={12} weight="extrabold" color={colors.sage}>{tr(COURSE_LABEL[m.course])}</T>
-                      <T weight="bold" numberOfLines={2}>{tr(m.name)}</T>
-                      {m.note ? <T size={12} color={colors.muted}>{tr(m.note)}</T> : null}
-                    </View>
-                    {!openId ? (
-                      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setRounds({ ...rounds, [m.course]: (rounds[m.course] ?? 0) + 1 })}>
-                        <T size={13} weight="bold" color={colors.walnut}>{tr('Another idea')}</T>
+              {e.courses.map((course) => {
+                const dishes = menu.filter((m) => m.course === course);
+                const own = e.courseCuisines?.[course];
+                const asked = own ? [own] : e.cuisines;
+                const picker =
+                  !openId && changing === course ? (
+                    <View style={[styles.wrap, { paddingTop: 6 }]}>
+                      <Pressable accessibilityRole="button" accessibilityState={{ selected: !own }} onPress={() => setCuisineFor(course, null)} style={[styles.mini, !own && styles.on]}>
+                        <T size={13} weight="bold" color={!own ? colors.white : colors.espresso}>{e.cuisines.length ? tr('Same as the menu') : tr('Any cuisine')}</T>
                       </Pressable>
-                    ) : null}
+                      {cuisinesForCourse(candidates, course).map((c) => (
+                        <Pressable key={c} accessibilityRole="button" accessibilityState={{ selected: own === c }} onPress={() => setCuisineFor(course, c)} style={[styles.mini, own === c && styles.on]}>
+                          <T size={13} weight="bold" color={own === c ? colors.white : colors.espresso}>{tr(c)}</T>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null;
+                const changeButton = !openId ? (
+                  <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setChanging(changing === course ? null : course)}>
+                    <T size={13} weight="bold" color={colors.muted}>{tr('Change cuisine')}</T>
                   </Pressable>
-                );
+                ) : null;
+                if (!dishes.length)
+                  return (
+                    <View key={course} style={[styles.note, { gap: 4 }]}>
+                      <T size={12} weight="extrabold" color={colors.sage}>{tr(COURSE_LABEL[course])}</T>
+                      <T size={14} color={colors.muted}>
+                        {asked.length
+                          ? tr('No {0} dish for this course in Firdam yet. Pick another cuisine for it.', [asked.map((c) => tr(c)).join(', ')])
+                          : tr('No dish fits this course yet.')}
+                      </T>
+                      {changeButton}
+                      {picker}
+                    </View>
+                  );
+                return dishes.map((m, n) => {
+                  const r = recipeOf(m.key);
+                  const cuisine = m.cuisine ?? r?.cuisine?.name ?? null;
+                  return (
+                    <View key={`${m.key}-${n}`} style={[styles.card, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                      <Pressable accessibilityRole="button" onPress={() => r && router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                        <Photo uri={r ? recipeImage(r) : null} size={72} radius={14} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <T size={12} weight="extrabold" color={colors.sage}>{tr(COURSE_LABEL[m.course])}{cuisine ? ` · ${tr(cuisine)}` : ''}</T>
+                          <T weight="bold" numberOfLines={2}>{tr(m.name)}</T>
+                          {m.note ? <T size={12} color={colors.muted}>{tr(m.note)}</T> : null}
+                        </View>
+                      </Pressable>
+                      {!openId && n === 0 ? (
+                        <View style={{ flexDirection: 'row', gap: 18, paddingTop: 8 }}>
+                          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setRounds({ ...rounds, [m.course]: (rounds[m.course] ?? 0) + 1 })}>
+                            <T size={13} weight="bold" color={colors.walnut}>{tr('Another idea')}</T>
+                          </Pressable>
+                          {changeButton}
+                        </View>
+                      ) : null}
+                      {n === 0 ? picker : null}
+                    </View>
+                  );
+                });
               })}
               {allergies.length > 0 || e.children > 0 ? (
                 <View style={[styles.note, { backgroundColor: colors.sageTint }]}>
@@ -531,6 +587,7 @@ const styles = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   roundSm: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  mini: { height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
   chip: { height: 42, paddingHorizontal: 15, borderRadius: 21, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
   on: { backgroundColor: colors.espresso, borderColor: colors.espresso },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, padding: 14 },

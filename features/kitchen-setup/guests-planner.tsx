@@ -14,6 +14,7 @@ import {
   COURSE_LABEL,
   EMPTY_GUESTS,
   brunchPreset,
+  cuisinesForCourse,
   GUEST_NEEDS,
   OCCASIONS,
   defaultCourses,
@@ -95,6 +96,7 @@ export function GuestsPlanner() {
   const [menu, setMenu] = useState<MenuDish[] | null>(null);
   const [stages, setStages] = useState<Record<string, StoredStage[]>>({});
   const [saving, setSaving] = useState(false);
+  const [changing, setChanging] = useState<Course | null>(null);
 
   const load = () =>
     supabase
@@ -263,6 +265,17 @@ export function GuestsPlanner() {
     setSaving(false);
     toast.success(added ? tr('Saved. Added {0} item{1} to Shopping', [added, added === 1 ? '' : 's']) : tr('Saved'));
     load();
+  };
+
+  const setCuisineFor = (course: Course, cuisine: string | null) => {
+    set((cur) => {
+      const courseCuisines = { ...(cur.courseCuisines ?? {}) };
+      if (cuisine) courseCuisines[course] = cuisine;
+      else delete courseCuisines[course];
+      return { courseCuisines };
+    });
+    setRounds((r) => ({ ...r, [course]: 0 }));
+    setChanging(null);
   };
 
   const addToShopping = async () => {
@@ -483,30 +496,85 @@ export function GuestsPlanner() {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {menu.map((m, n) => {
-              const r = byKey.get(m.key);
-              return (
-                <div key={`${m.key}-${n}`} className="flex flex-col gap-1">
-                  <Link href={`/dashboard/recipes/${m.key}`}>
-                    <MealImage src={r?.image ?? ''} alt={trn(m.name)} category={r?.mealType ?? 'dinner'} className="h-24 w-full rounded-2xl object-cover" />
-                  </Link>
-                  <span className="text-xs font-extrabold text-brand-sage">{tr(COURSE_LABEL[m.course])}</span>
-                  <Link href={`/dashboard/recipes/${m.key}`} className="text-sm font-bold leading-tight hover:text-primary">
-                    {trn(m.name)}
-                  </Link>
-                  {m.note && <span className="text-xs text-muted-foreground">{tr(m.note)}</span>}
-                  {!openId && (
+          <div className="space-y-3">
+            {e.courses.map((course) => {
+              const dishes = menu.filter((m) => m.course === course);
+              const own = e.courseCuisines?.[course];
+              const asked = own ? [own] : e.cuisines;
+              const picker =
+                !openId && changing === course ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
                     <button
                       type="button"
-                      onClick={() => setRounds({ ...rounds, [m.course]: (rounds[m.course] ?? 0) + 1 })}
-                      className="inline-flex w-fit items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                      onClick={() => setCuisineFor(course, null)}
+                      className={cn('rounded-full border px-3 py-1 text-xs font-semibold', !own && 'border-foreground bg-foreground text-background')}
                     >
-                      <RefreshCw className="h-3 w-3" /> {tr('Another idea')}
+                      {e.cuisines.length ? tr('Same as the menu') : tr('Any cuisine')}
                     </button>
-                  )}
-                </div>
+                    {cuisinesForCourse(candidates, course).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setCuisineFor(course, c)}
+                        className={cn('rounded-full border px-3 py-1 text-xs font-semibold', own === c && 'border-foreground bg-foreground text-background')}
+                      >
+                        {tr(c)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null;
+              const changeButton = !openId && (
+                <button type="button" onClick={() => setChanging(changing === course ? null : course)} className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:underline">
+                  {tr('Change cuisine')}
+                </button>
               );
+              if (!dishes.length)
+                return (
+                  <div key={course} className="rounded-2xl border border-dashed p-3 text-sm">
+                    <span className="font-extrabold text-brand-sage">{tr(COURSE_LABEL[course])}</span>
+                    <p className="text-muted-foreground">
+                      {asked.length
+                        ? tr('No {0} dish for this course in Firdam yet. Pick another cuisine for it.', [asked.map((c) => tr(c)).join(', ')])
+                        : tr('No dish fits this course yet.')}
+                    </p>
+                    {changeButton}
+                    {picker}
+                  </div>
+                );
+              return dishes.map((m, n) => {
+                const r = byKey.get(m.key);
+                const cuisine = m.cuisine ?? r?.cuisine ?? null;
+                return (
+                  <div key={`${m.key}-${n}`} className="flex gap-3 rounded-2xl border bg-card p-3">
+                    <Link href={`/dashboard/recipes/${m.key}`} className="shrink-0">
+                      <MealImage src={r?.image ?? ''} alt={trn(m.name)} category={r?.mealType ?? 'dinner'} className="h-20 w-20 rounded-xl object-cover" />
+                    </Link>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-xs font-extrabold text-brand-sage">
+                        {tr(COURSE_LABEL[m.course])}
+                        {cuisine ? ` · ${tr(cuisine)}` : ''}
+                      </span>
+                      <Link href={`/dashboard/recipes/${m.key}`} className="text-sm font-bold leading-tight hover:text-primary">
+                        {trn(m.name)}
+                      </Link>
+                      {m.note && <span className="text-xs text-muted-foreground">{tr(m.note)}</span>}
+                      {!openId && n === 0 && (
+                        <span className="flex flex-wrap gap-x-3">
+                          <button
+                            type="button"
+                            onClick={() => setRounds({ ...rounds, [m.course]: (rounds[m.course] ?? 0) + 1 })}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                          >
+                            <RefreshCw className="h-3 w-3" /> {tr('Another idea')}
+                          </button>
+                          {changeButton}
+                        </span>
+                      )}
+                      {n === 0 && picker}
+                    </div>
+                  </div>
+                );
+              });
             })}
           </div>
           {(allergies.length > 0 || e.children > 0) && (

@@ -4471,4 +4471,11 @@ export const FR: Record<string, string> = {
   "free from {0}.": "sans {0}.",
   "{0} adults, {1} children": "{0} adultes, {1} enfants",
   "Finish and serve": "Terminer et servir",
+  "a pinch": "une pincée",
+  "bunches": "bottes",
+  "handfuls": "poignées",
+  "Change cuisine": "Changer de cuisine",
+  "Same as the menu": "Comme le menu",
+  "No {0} dish for this course in Firdam yet. Pick another cuisine for it.": "Pas encore de plat {0} pour ce service dans Firdam. Choisissez une autre cuisine.",
+  "No dish fits this course yet.": "Aucun plat ne convient encore à ce service.",
 };

@@ -56,6 +56,8 @@ export type GuestEvent = {
   courses: Course[];
   /** Empty = surprise me (the family's usual cuisines first). */
   cuisines: string[];
+  /** A cuisine for one course only ("an Italian salad"), over `cuisines`. */
+  courseCuisines?: Partial<Record<Course, string>>;
 };
 
 export const EMPTY_GUESTS: GuestEvent = { date: '', time: '18:00', occasions: ['dinner'], adults: 6, children: 0, allergies: [], needs: [], courses: ['starter', 'main', 'side', 'dessert'], cuisines: [] };
@@ -130,7 +132,7 @@ function jitter(key: string, round: number): number {
   return ((h >>> 0) % 1000) / 1000;
 }
 
-export type MenuDish = { course: Course; key: string; name: string; note?: string };
+export type MenuDish = { course: Course; key: string; name: string; cuisine?: string | null; note?: string };
 
 /**
  * One dish per course (a second, vegetarian main when a vegetarian guest is coming and the
@@ -141,8 +143,14 @@ export function pickMenu(all: MenuCandidate[], e: GuestEvent, usualCuisines: str
   const seen = new Set<string>();
   const menu: MenuDish[] = [];
   // At a brunch the "side" is a second breakfast dish: breads, pancakes, msemen.
+  // The cuisines a course may come from: its own pick, else the visit's, else any.
+  const wanted = (course: Course): string[] => (e.courseCuisines?.[course] ? [e.courseCuisines[course]!] : e.cuisines);
+  const fromWanted = (c: MenuCandidate, course: Course) => {
+    const w = wanted(course);
+    return !w.length || (c.cuisine != null && w.includes(c.cuisine));
+  };
   const pickBrunchSide = (round: number) => {
-    const pool = all.filter((c) => (c.mealType ?? '').toLowerCase().includes('breakfast') && !seen.has(base(c.name)) && (!e.cuisines.length || (c.cuisine != null && e.cuisines.includes(c.cuisine))));
+    const pool = all.filter((c) => (c.mealType ?? '').toLowerCase().includes('breakfast') && !seen.has(base(c.name)) && fromWanted(c, 'side'));
     if (!pool.length) return null;
     const sorted = [...pool].sort((a, b) => (liked.includes(a.cuisine ?? '') ? -3 : 0) + jitter(a.key, round + 7) * 3 - ((liked.includes(b.cuisine ?? '') ? -3 : 0) + jitter(b.key, round + 7) * 3));
     const c = sorted[round % sorted.length];
@@ -153,7 +161,7 @@ export function pickMenu(all: MenuCandidate[], e: GuestEvent, usualCuisines: str
     const pool = all
       .filter((c) => courseOf(c) === course && filter(c) && fitsOccasion(c, course, e.occasions))
       .filter((c) => !e.needs.includes('mild') || !SPICY.test([c.name, ...c.ingredients].join(' ')))
-      .filter((c) => !e.cuisines.length || course === 'drinks' || course === 'dessert' || course === 'kids' || (c.cuisine != null && e.cuisines.includes(c.cuisine)))
+      .filter((c) => fromWanted(c, course))
       .filter((c) => !seen.has(base(c.name)));
     if (!pool.length) return null;
     const score = (c: MenuCandidate) =>
@@ -177,13 +185,18 @@ export function pickMenu(all: MenuCandidate[], e: GuestEvent, usualCuisines: str
     if (!c) continue;
     const note =
       course === 'dessert' && e.needs.includes('diabetic') ? (c.lowSugar ? 'Lower in sugar' : 'Keep some fruit for the diabetic guest') : undefined;
-    menu.push({ course, key: c.key, name: c.name, note });
+    menu.push({ course, key: c.key, name: c.name, cuisine: c.cuisine, note });
     if (course === 'main' && e.needs.includes('vegetarian') && !c.vegetarian) {
       const v = pick('main', (x) => x.vegetarian, rounds.main ?? 0);
-      if (v) menu.push({ course, key: v.key, name: v.name, note: 'For the vegetarian guest' });
+      if (v) menu.push({ course, key: v.key, name: v.name, cuisine: v.cuisine, note: 'For the vegetarian guest' });
     }
   }
   return menu;
+}
+
+/** Cuisines that have at least one dish for this course, for "change the cuisine of this dish". */
+export function cuisinesForCourse(all: MenuCandidate[], course: Course): string[] {
+  return Array.from(new Set(all.filter((c) => c.cuisine && courseOf(c) === course).map((c) => c.cuisine!))).sort();
 }
 
 export type GuestStep = {

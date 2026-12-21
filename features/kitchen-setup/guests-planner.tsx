@@ -476,6 +476,15 @@ export function GuestsPlanner() {
         </p>
       ) : (
         <>
+          {(() => {
+            const t = menu.find((d) => d.menuTitle);
+            return t ? (
+              <p className="font-display text-lg font-semibold text-foreground">
+                {tr(t.menuTitle!, [tr(t.menuCuisine ?? '')])}
+                <span className="block font-sans text-sm font-normal text-muted-foreground">{tr('Dishes that are served together.')}</span>
+              </p>
+            ) : null;
+          })()}
           <div className="space-y-3">
             {e.courses.map((course) => {
               const dishes = menu.filter((m) => m.course === course);

@@ -392,6 +392,15 @@ export default function GuestsScreen() {
             </View>
           ) : (
             <>
+              {(() => {
+                const t = menu.find((d) => d.menuTitle);
+                return t ? (
+                  <View style={{ gap: 2 }}>
+                    <T weight="extrabold" size={20}>{tr(t.menuTitle!, [tr(t.menuCuisine ?? '')])}</T>
+                    <T size={13} color={colors.muted}>{tr('Dishes that are served together.')}</T>
+                  </View>
+                ) : null;
+              })()}
               {e.courses.map((course) => {
                 const dishes = menu.filter((m) => m.course === course);
                 const own = e.courseCuisines?.[course];

@@ -4,6 +4,7 @@
  * the screens give it recipes already safe for the family's and guests' allergies.
  */
 import type { StoredStage } from './day-plan';
+import { GUEST_MENUS, type GuestMenu } from './guest-menus';
 
 export const OCCASIONS = [
   { key: 'lunch', label: 'Lunch' },
@@ -80,7 +81,7 @@ const SOUP = /\b(soup|harira|chorba|shorba|lentil soup|bissara|veloute|chowder)\
 const STARTER = /\b(bourek|briouats?|sambousek|samosas?|samsa|fatayer|pastilla|brik|bric|spring rolls?|kibbeh|falafel|ta'?ameya|pakoras?|mezze|vine leaves|grape leaves|dolma|warak|yalanji|croquettes?|fritters?|skewers)\b/i;
 const SIDE = /\b(salad|salade|zaalouk|taktouka|hummus|houmous|mutabal|moutabal|mtabbal|baba ganoush|tabbouleh|fattoush|khobz|bread|flatbread|naan|batbout|bing|pilaf|rice|raita|pickles?|slaw|roasted vegetables|mixed vegetables|potatoes|fries)\b/i;
 /** Words that make a dish a meal on its own, not a side. */
-const MEAL_WORDS = /\b(dinner|special|chicken|lamb|beef|veal|meat|duck|turkey|confit|kefta|stuffed|noodles?|mince|qeema|keema|kofta|kebabs?|fish|salmon|tuna|shrimps?|prawns?|tagine|tajine|curry|stew|bowl|biryani|khichuri|couscous|chowder|(?:cheese)?burger|wrap|sandwich|omelet+e?|pasta)\b/i;
+const MEAL_WORDS = /\b(menemen|shakshuka|chakchouka|omelet+e?|eggs|dinner|special|chicken|lamb|beef|veal|meat|duck|turkey|confit|kefta|stuffed|noodles?|mince|qeema|keema|kofta|kebabs?|fish|salmon|tuna|shrimps?|prawns?|tagine|tajine|curry|stew|bowl|biryani|khichuri|couscous|chowder|(?:cheese)?burger|wrap|sandwich|omelet+e?|pasta)\b/i;
 const DRINK = /\b(almond milk|hot milk|warm milk|spiced milk|juice|tea|chai|coffee|kahwe?|qahwa|cocoa|hot chocolate|sahlab|salep|smoothie|milkshake|lemonade|latte|karak|ayran|lassi|sharbat|sherbet|qamar ?al ?din|jallab|tamarind drink|sobia|hibiscus|karkade)\b/i;
 const BAKED = /\b(scones?|cakes?|biscuits?|cookies?|sandwich(es)?|buns?)\b/i;
 const SWEET = /\b(banana|custard|red bean|sesame paste|sweet|honey|syrup|sugar|chocolate|caramel|cake|cookies?|halwa|halva|pudding|jam|candy|dates?)\b/i;
@@ -118,7 +119,7 @@ function jitter(key: string, round: number): number {
   return ((h >>> 0) % 1000) / 1000;
 }
 
-export type MenuDish = { course: Course; key: string; name: string; cuisine?: string | null; note?: string };
+export type MenuDish = { course: Course; key: string; name: string; cuisine?: string | null; note?: string; /** On the first dish of a menu that goes together: its name, "{0} family dinner", and the cuisine for {0}. */ menuTitle?: string; menuCuisine?: string };
 
 /**
  * One dish per course (a second, vegetarian main when a vegetarian guest is coming and the
@@ -153,10 +154,10 @@ const REGIONS: string[][] = [
 ];
 const sameRegion = (a: string | null, b: string | null) => !!a && !!b && (a === b || REGIONS.some((r) => r.includes(a) && r.includes(b)));
 
-export function pickMenu(all: MenuCandidate[], e: GuestEvent, usualCuisines: string[] = [], rounds: Partial<Record<Course, number>> = {}): MenuDish[] {
+function pickByRules(all: MenuCandidate[], e: GuestEvent, usualCuisines: string[], rounds: Partial<Record<Course, number>>, seed: (MenuDish & { protein: Protein })[] = [], skip: Course[] = []): MenuDish[] {
   const liked = e.cuisines.length ? e.cuisines : usualCuisines;
-  const seen = new Set<string>();
-  const chosen: (MenuDish & { protein: Protein })[] = [];
+  const seen = new Set<string>(seed.map((d) => base(d.name)));
+  const chosen: (MenuDish & { protein: Protein })[] = [...seed];
   // The cuisines a course may come from: its own pick, else the visit's, else any.
   const wanted = (course: Course): string[] => (e.courseCuisines?.[course] ? [e.courseCuisines[course]!] : e.cuisines);
   const fromWanted = (c: MenuCandidate, course: Course) => {
@@ -189,21 +190,99 @@ export function pickMenu(all: MenuCandidate[], e: GuestEvent, usualCuisines: str
     seen.add(base(c.name));
     return c;
   };
-  const order: Course[] = [...e.courses].sort((a, b) => (a === 'main' ? -1 : b === 'main' ? 1 : 0));
+  const order: Course[] = [...e.courses].sort((a, b) => (a === 'main' ? -1 : b === 'main' ? 1 : 0)).filter((c) => !seed.some((d) => d.course === c) && !skip.includes(c));
   for (const course of order) {
     const c = pick(course, () => true, rounds[course] ?? 0);
     if (!c) continue;
     const note =
       course === 'dessert' && e.needs.includes('diabetic') ? (c.lowSugar ? 'Lower in sugar' : 'Keep some fruit for the diabetic guest') : undefined;
     chosen.push({ course, key: c.key, name: c.name, cuisine: c.cuisine, note, protein: proteinOf(c) });
-    if (course === 'main' && e.needs.includes('vegetarian') && !c.vegetarian) {
+    if (course === 'main' && e.needs.includes('vegetarian') && !c.vegetarian && !chosen.some((d) => d.note === 'For the vegetarian guest')) {
       const v = pick('main', (x) => x.vegetarian, rounds.main ?? 0);
       if (v) chosen.push({ course, key: v.key, name: v.name, cuisine: v.cuisine, note: 'For the vegetarian guest', protein: 'none' });
     }
   }
+  // A main chosen by a menu: still a vegetarian main beside it when a vegetarian guest comes.
+  const seededMain = seed.find((d) => d.course === 'main');
+  if (seededMain && e.needs.includes('vegetarian') && !all.find((c) => c.key === seededMain.key)?.vegetarian && !chosen.some((d) => d.note === 'For the vegetarian guest')) {
+    const v = pick('main', (x) => x.vegetarian, rounds.main ?? 0);
+    if (v) chosen.push({ course: 'main', key: v.key, name: v.name, cuisine: v.cuisine, note: 'For the vegetarian guest', protein: 'none' });
+  }
   // Shown in the order of a meal.
   const at = (c: Course) => COURSES.findIndex((x) => x.key === c);
   return chosen.sort((a, b) => at(a.course) - at(b.course)).map(({ protein: _p, ...d }) => d);
+}
+
+/** A menu's word matches at the start of a word: "lassi" is not in "Classic". */
+const matcher = (pattern: string) => new RegExp(pattern.startsWith('^') ? pattern : `(?<![a-zà-ÿğışçöü])${pattern}`, 'i');
+const FULL_PLATE = /\b(qeema|keema|dinner|lunch|kebabs?|kebap|kabob|curry|stew|platter with|plate with|with (naan|rice|fries|pita and|mujadara))\b/i;
+
+/** The dishes of a menu that this visit can have, course by course, in the menu's order. */
+function resolveMenu(menu: GuestMenu, all: MenuCandidate[], e: GuestEvent): Partial<Record<Course, MenuCandidate[]>> {
+  const out: Partial<Record<Course, MenuCandidate[]>> = {};
+  for (const course of e.courses) {
+    const patterns = menu.courses[course];
+    if (!patterns) continue;
+    const own = e.courseCuisines?.[course];
+    const allowed = own ? [own] : e.cuisines.length ? e.cuisines.filter((c) => menu.cuisines.includes(c)) : menu.cuisines;
+    const seen = new Set<string>();
+    const list: MenuCandidate[] = [];
+    for (const p of patterns) {
+      const re = matcher(p);
+      for (const c of all) {
+        if (!re.test(c.name) || !c.cuisine || !allowed.includes(c.cuisine) || seen.has(base(c.name))) continue;
+        // A starter, side or sweet is never a full plate (a "kebab platter with naan" is no side).
+        if (course !== 'main' && FULL_PLATE.test(c.name)) continue;
+        if (e.needs.includes('mild') && SPICY.test([c.name, ...c.ingredients].join(' '))) continue;
+        seen.add(base(c.name));
+        list.push(c);
+      }
+    }
+    if (list.length) out[course] = list;
+  }
+  return out;
+}
+
+/**
+ * The menu for a visit. First a menu that families of that cuisine really serve together
+ * (guest-menus), its dishes picked course by course; "Another idea" on the main dish moves to
+ * the next such menu, on another course to the next dish of the same menu. Courses that the
+ * menu lacks, or a visit with no such menu, are filled by the rules (pickByRules).
+ */
+export function pickMenu(all: MenuCandidate[], e: GuestEvent, usualCuisines: string[] = [], rounds: Partial<Record<Course, number>> = {}): MenuDish[] {
+  const liked = e.cuisines.length ? e.cuisines : usualCuisines;
+  const fits = GUEST_MENUS.filter(
+    (m) => m.occasions.some((o) => e.occasions.includes(o)) && (!e.cuisines.length || m.cuisines.some((c) => e.cuisines.includes(c)) || Object.keys(e.courseCuisines ?? {}).length > 0)
+  )
+    .map((m) => ({ m, dishes: resolveMenu(m, all, e) }))
+    .filter(({ m, dishes }) => (e.courses.includes('main') && m.courses.main ? !!dishes.main : Object.keys(dishes).length >= Math.min(2, e.courses.length)))
+    // The family's own cuisines first, then a steady shuffle.
+    // A menu made for this occasion first (an iftar menu for an iftar), then the family's own cuisines.
+    .sort(
+      (a, b) =>
+        Number(b.m.occasions.length === 1 && e.occasions.includes(b.m.occasions[0])) - Number(a.m.occasions.length === 1 && e.occasions.includes(a.m.occasions[0])) ||
+        Number(b.m.cuisines.some((c) => liked.includes(c))) - Number(a.m.cuisines.some((c) => liked.includes(c)))
+    );
+  if (!fits.length) return pickByRules(all, e, usualCuisines, rounds);
+  const { m, dishes } = fits[(rounds.main ?? 0) % fits.length];
+  const seed: (MenuDish & { protein: Protein })[] = [];
+  const order: Course[] = [...e.courses].sort((a, b) => (a === 'main' ? -1 : b === 'main' ? 1 : 0));
+  for (const course of order) {
+    const options = (dishes[course] ?? []).filter((c) => !seed.some((d) => clashes(d.protein, proteinOf(c)) || base(d.name) === base(c.name)));
+    if (!options.length) continue;
+    const c = options[(course === 'main' ? Math.floor((rounds.main ?? 0) / fits.length) : rounds[course] ?? 0) % options.length];
+    const note = course === 'dessert' && e.needs.includes('diabetic') ? (c.lowSugar ? 'Lower in sugar' : 'Keep some fruit for the diabetic guest') : undefined;
+    seed.push({ course, key: c.key, name: c.name, cuisine: c.cuisine, note, protein: proteinOf(c) });
+  }
+  // A course the menu names but Firdam has no recipe for yet stays empty: better than a dish that doesn't go.
+  const skip = e.courses.filter((c) => m.courses[c] && !seed.some((d) => d.course === c));
+  const menu = pickByRules(all, e, usualCuisines, rounds, seed, skip);
+  const first = menu.find((d) => d.course === 'main') ?? menu[0];
+  if (first) {
+    first.menuTitle = m.title;
+    first.menuCuisine = first.cuisine ?? m.cuisines[0];
+  }
+  return menu;
 }
 
 /** Cuisines that have at least one dish for this course, for "change the cuisine of this dish". */

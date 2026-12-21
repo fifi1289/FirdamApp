@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, RefreshCw, Users } from 'lucide-react';
 import { toast } from 'sonner';
@@ -193,7 +193,9 @@ export function GuestsPlanner() {
     );
   }, [menu, e, stages, byKey, lang, shortfalls.length]);
 
-  const set = (patch: Partial<GuestEvent>) => setE({ ...e, ...patch });
+  // Always from the latest answers, so a tap never brings back an older version.
+  const set = (patch: Partial<GuestEvent> | ((cur: GuestEvent) => Partial<GuestEvent>)) =>
+    setE((cur) => ({ ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) }));
   const toggle = <T extends string>(list: T[], k: T) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
 
   const start = () => {
@@ -212,8 +214,11 @@ export function GuestsPlanner() {
     setStep('when');
   };
   // Opened from "Weekend brunch" on the kitchen page.
+  const brunchDone = useRef(false);
   useEffect(() => {
-    if (step === null && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('brunch') === '1' && household) startBrunch();
+    if (brunchDone.current || !household || typeof window === 'undefined' || new URLSearchParams(window.location.search).get('brunch') !== '1') return;
+    brunchDone.current = true;
+    startBrunch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [household]);
   const open = (s: Saved) => {
@@ -426,12 +431,12 @@ export function GuestsPlanner() {
         <Stepper label={tr('Children')} sub={tr('Children eat about ¾ of a portion')} value={e.children} onChange={(v) => set({ children: v })} />
         <div className="space-y-2">
           <p className="text-sm font-bold text-muted-foreground">{tr('Any allergies among them?')}</p>
-          <Chips choices={ALLERGY_CHOICES} picked={e.allergies} onToggle={(k) => set({ allergies: toggle(e.allergies, k) })} />
+          <Chips choices={ALLERGY_CHOICES} picked={e.allergies} onToggle={(k) => set((cur) => ({ allergies: toggle(cur.allergies, k) }))} />
           {family.allergies.length > 0 && <p className="text-xs text-muted-foreground">{tr('Your family’s allergies are always kept out too.')}</p>}
         </div>
         <div className="space-y-2">
           <p className="text-sm font-bold text-muted-foreground">{tr('Anything else?')}</p>
-          <Chips choices={GUEST_NEEDS.map((n) => ({ key: n.key, label: n.label }))} picked={e.needs} onToggle={(k) => set({ needs: toggle(e.needs, k as GuestEvent['needs'][number]) })} />
+          <Chips choices={GUEST_NEEDS.map((n) => ({ key: n.key, label: n.label }))} picked={e.needs} onToggle={(k) => set((cur) => ({ needs: toggle(cur.needs, k as GuestEvent['needs'][number]) }))} />
         </div>
         <Button className="h-12 w-full" disabled={e.adults + e.children === 0} onClick={() => setStep('menu')}>
           {tr('Next')}
@@ -447,10 +452,10 @@ export function GuestsPlanner() {
     return (
       <div className="mx-auto max-w-xl space-y-6">
         {header(tr('What do you want to serve?'), tr('Pick the courses. We’ll suggest one dish each.'))}
-        <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(k) => set({ courses: toggle(e.courses, k as Course) })} />
+        <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(k) => set((cur) => ({ courses: toggle(cur.courses, k as Course) }))} />
         <div className="space-y-2">
           <p className="text-sm font-bold text-muted-foreground">{tr('Cuisine (optional)')}</p>
-          <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(k) => set({ cuisines: toggle(e.cuisines, k) })} />
+          <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(k) => set((cur) => ({ cuisines: toggle(cur.cuisines, k) }))} />
           <p className="text-xs text-muted-foreground">{tr('Pick none and we’ll start from the cuisines you love.')}</p>
         </div>
         <Button className="h-12 w-full" disabled={!e.courses.length} onClick={() => (setRounds({}), setStep('plan'))}>

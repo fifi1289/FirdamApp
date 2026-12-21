@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -154,7 +154,9 @@ export default function GuestsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menu, e, stages, byId, lang, shortfalls.length]);
 
-  const set = (patch: Partial<GuestEvent>) => setE({ ...e, ...patch });
+  // Always from the latest answers, so a tap never brings back an older version.
+  const set = (patch: Partial<GuestEvent> | ((cur: GuestEvent) => Partial<GuestEvent>)) =>
+    setE((cur) => ({ ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) }));
   const toggle = <V extends string>(list: V[], key: V) => (list.includes(key) ? list.filter((x) => x !== key) : [...list, key]);
 
   const toShopping = async () => {
@@ -208,8 +210,11 @@ export default function GuestsScreen() {
     setStep('when');
   };
   // Opened from "Weekend brunch" on the kitchen screen.
+  const brunchDone = useRef(false);
   useEffect(() => {
-    if (params.brunch === '1') startBrunch();
+    if (params.brunch !== '1' || brunchDone.current) return;
+    brunchDone.current = true;
+    startBrunch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.brunch]);
   const open = (s: Saved) => {
@@ -362,18 +367,18 @@ export default function GuestsScreen() {
             <Stepper label={tr('Adults')} sub={tr('Including you')} value={e.adults} onChange={(v) => set({ adults: v })} />
             <Stepper label={tr('Children')} sub={tr('Children eat about ¾ of a portion')} value={e.children} onChange={(v) => set({ children: v })} />
             <Label>{tr('Any allergies among them?')}</Label>
-            <Chips choices={ALLERGY_CHOICES} picked={e.allergies} onToggle={(key) => set({ allergies: toggle(e.allergies, key) })} />
+            <Chips choices={ALLERGY_CHOICES} picked={e.allergies} onToggle={(key) => set((cur) => ({ allergies: toggle(cur.allergies, key) }))} />
             {familyAllergies.length ? <T size={13} color={colors.muted}>{tr('Your family’s allergies are always kept out too.')}</T> : null}
             <Label>{tr('Anything else?')}</Label>
-            <Chips choices={GUEST_NEEDS.map((n) => ({ key: n.key, label: n.label }))} picked={e.needs} onToggle={(key) => set({ needs: toggle(e.needs, key as GuestNeed) })} />
+            <Chips choices={GUEST_NEEDS.map((n) => ({ key: n.key, label: n.label }))} picked={e.needs} onToggle={(key) => set((cur) => ({ needs: toggle(cur.needs, key as GuestNeed) }))} />
           </>
         )}
 
         {step === 'menu' && (
           <>
-            <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(key) => set({ courses: toggle(e.courses, key as Course) })} />
+            <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(key) => set((cur) => ({ courses: toggle(cur.courses, key as Course) }))} />
             <Label>{tr('Cuisine (optional)')}</Label>
-            {!recipes ? <ActivityIndicator color={colors.walnut} /> : <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(key) => set({ cuisines: toggle(e.cuisines, key) })} />}
+            {!recipes ? <ActivityIndicator color={colors.walnut} /> : <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(key) => set((cur) => ({ cuisines: toggle(cur.cuisines, key) }))} />}
             <T size={13} color={colors.muted}>{tr('Pick none and we’ll start from the cuisines you love.')}</T>
           </>
         )}

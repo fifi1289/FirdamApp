@@ -413,6 +413,7 @@ export function MealsDashboard() {
         ) : (
         <>
         <MealPreferencesForm
+          paid={isPaid}
           initial={preferences}
           availableCuisines={cuisines}
           availableDietary={dietaryOptions}

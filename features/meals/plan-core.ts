@@ -339,29 +339,36 @@ export function buildPlanFromRecipes(all: RecipeRow[], input: MealPlanGeneratorI
       // Only recipes of this meal type, or a nearby one (snack ↔ breakfast,
       // lunch ↔ dinner): a dinner soup is never planned as a snack.
       const near = (src: Record<string, RecipeRow[]>) => (NEAR_MEALS[type] ?? []).flatMap((t) => src[t] ?? []);
-      let typePool = byType[type] ?? near(byType);
-      if (typePool.length === 0) typePool = byTypeFirm[type] ?? near(byTypeFirm);
-      if (typePool.length === 0) return emptySlot(type, '');
-      let pool = typePool;
-      // Chosen cuisines are respected: only those cuisines for this meal, also
-      // from a nearby meal type (snack ↔ breakfast, lunch ↔ dinner). When the
-      // library has none left, the meal says so and offers the AI chef.
+      // Every meal gets a real dish, chosen from at least 3 candidates. Candidates are
+      // gathered in order until there are 3: the chosen cuisines with every diet, then
+      // the chosen cuisines with only the firm diets (soft wishes like high-protein give
+      // way), then a nearby meal type of the same cuisines. Allergies are never relaxed.
       const wanted = (cuisinePrefs[type] ?? []).map((c) => c.toLowerCase());
       const strictCuisine = wanted.length > 0;
-      if (strictCuisine) {
-        const ofCuisine = (rs: RecipeRow[]) => rs.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase()));
-        const same = ofCuisine(typePool).filter((r) => !usedIds.has(r.id));
-        const nearby = ofCuisine(near(byType)).filter((r) => !usedIds.has(r.id));
-        pool = same.length ? same : nearby;
+      const ofCuisine = (rs: RecipeRow[]) => (strictCuisine ? rs.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : rs);
+      const found = new Map<string, RecipeRow>();
+      const gather = (rs: RecipeRow[]) => {
+        ofCuisine(rs).forEach((r) => { if (!found.has(r.id)) found.set(r.id, r); });
+      };
+      const unusedCount = () => Array.from(found.values()).filter((r) => !usedIds.has(r.id)).length;
+      for (const step of [
+        () => gather(byType[type] ?? []),
+        () => gather(byTypeFirm[type] ?? []),
+        () => gather(near(byType)),
+        () => gather(near(byTypeFirm)),
+      ]) {
+        if (unusedCount() >= 3) break;
+        step();
       }
-      // No unused recipe left in the chosen cuisines: repeat one of them rather than
-      // bring in a cuisine the family didn't choose. None at all: the slot says so.
-      if (strictCuisine && pool.length === 0) {
-        const ofCuisine = (rs: RecipeRow[]) => rs.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase()));
-        const again = ofCuisine(typePool);
-        pool = again.length ? again : ofCuisine(near(byType));
-        if (pool.length === 0) return emptySlot(type, (cuisinePrefs[type] ?? []).join(' or '));
-      }
+      let pool = Array.from(found.values());
+      const fresh = pool.filter((r) => !usedIds.has(r.id));
+      // Fresh dishes first; once the week has used them all, the chosen cuisines repeat.
+      if (fresh.length) pool = fresh;
+      // The chosen cuisines have no such meal at all: any cuisine, rather than an empty plate.
+      if (pool.length === 0) pool = (byTypeFirm[type] ?? near(byTypeFirm)).filter((r) => !usedIds.has(r.id));
+      if (pool.length === 0) pool = byTypeFirm[type] ?? near(byTypeFirm);
+      if (pool.length === 0) return emptySlot(type, '');
+      const typePool = pool;
       // Nobody cooks for hours: at most 45 minutes on weekdays, an hour at the weekend.
       // If nothing that quick is left, the quickest ones of the chosen cuisines.
       const limit = maxMinutesOn(date);
@@ -491,7 +498,7 @@ export function normalizePlan(data: Record<string, unknown>): GeneratedMealPlan 
 
 // Preferences that can be relaxed for a swap when nothing else fits. Allergies,
 // halal and choices like vegetarian or vegan are never relaxed.
-const SOFT_DIETS = ['high-protein', 'low-carb', 'kid-friendly'];
+const SOFT_DIETS = ['high-protein', 'low-carb', 'low-sugar', 'low-fat', 'kid-friendly', 'healthy'];
 const NEAR_TYPES: Record<string, string[]> = {
   brunch: ['breakfast'],
   dinner: ['lunch'],

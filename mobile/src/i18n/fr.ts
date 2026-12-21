@@ -2822,4 +2822,10 @@ export const FR: Record<string, string> = {
   'Work from home': 'Télétravail',
   'Kitchen · Meal plan': 'Cuisine · Plan de repas',
   'Change my kitchen answers ›': 'Modifier mes réponses cuisine ›',
+  "Free plan: one cuisine per meal each week. Firdam Family: as many as you like.": "Formule gratuite : une cuisine par repas chaque semaine. Firdam Family : autant que vous voulez.",
+  "No other {0} {1} fits yet": "Aucun autre plat {0} pour le {1} pour l’instant",
+  "No other dish fits yet": "Aucun autre plat ne convient pour l’instant",
+  "Try another cuisine for this meal in “Change meals, diets, cuisines”.": "Essayez une autre cuisine pour ce repas dans « Modifier repas, régimes, cuisines ».",
+  "Choose a dish": "Choisir un plat",
+  "Planning next week is part of Firdam Family. The free plan plans this week.": "Planifier la semaine prochaine fait partie de Firdam Family. La formule gratuite planifie cette semaine.",
 };

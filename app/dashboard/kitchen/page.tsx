@@ -1,13 +1,6 @@
-import { KitchenTabs } from '@/features/kitchen/kitchen-tabs';
-import { KitchenHome } from '@/features/kitchen/kitchen-home';
+import { redirect } from 'next/navigation';
 
-export const metadata = { title: 'Kitchen' };
-
+/** Kitchen opens on its first tab, the meal plan (which holds Today, guests and the rest). */
 export default function KitchenPage() {
-  return (
-    <>
-      <KitchenTabs />
-      <KitchenHome />
-    </>
-  );
+  redirect('/dashboard/meals');
 }

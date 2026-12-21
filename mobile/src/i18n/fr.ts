@@ -2821,4 +2821,5 @@ export const FR: Record<string, string> = {
   'Quran class': 'Cours de Coran',
   'Work from home': 'Télétravail',
   'Kitchen · Meal plan': 'Cuisine · Plan de repas',
+  'Change my kitchen answers ›': 'Modifier mes réponses cuisine ›',
 };

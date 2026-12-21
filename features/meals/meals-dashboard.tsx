@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { MealsTabs } from '@/features/meals/meals-tabs';
+import { KitchenTools } from '@/features/kitchen/kitchen-home';
 import { AppShell } from '@/components/layout/app-shell';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
@@ -389,7 +390,7 @@ export function MealsDashboard() {
     return (
       <AppShell>
         <PageHeader
-          title={tr('Meal Planner')}
+          title={tr('Meal plan')}
           description={tr('Plan and organize your family\'s meals.')}
         >
           <Button variant="ghost" size="sm" onClick={() => setView('home')} disabled={generating}>
@@ -434,7 +435,7 @@ export function MealsDashboard() {
     return (
       <AppShell>
         <PageHeader
-          title={tr('Meal Planner')}
+          title={tr('Meal plan')}
           description={tr('Plan and organize your family\'s meals.')}
         >
           <Button variant="ghost" size="sm" onClick={handleBackHome}>
@@ -457,7 +458,7 @@ export function MealsDashboard() {
   return (
     <AppShell>
       <PageHeader
-        title={tr('Meal Planner')}
+        title={tr('Meal plan')}
         description={tr('Plan your family\'s halal meals — generate a week in one tap, or pick recipes yourself.')}
       >
         <Button variant="outline" size="sm" asChild>
@@ -476,6 +477,7 @@ export function MealsDashboard() {
         </Button>
       </PageHeader>
 
+      <KitchenTools part="top" />
       <div className="space-y-4">
         <MealsTabs active="meals" />
         {(() => {
@@ -631,6 +633,7 @@ export function MealsDashboard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <KitchenTools part="bottom" />
     </AppShell>
   );
 }

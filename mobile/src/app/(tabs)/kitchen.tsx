@@ -25,7 +25,6 @@ type Section = 'home' | 'plan' | 'recipes' | 'shopping' | 'pantry';
 
 /** Everything about food in one place: the tabs stay at the top of Kitchen. */
 const TABS: { key: Section; label: string }[] = [
-  { key: 'home', label: 'Today' },
   { key: 'plan', label: 'Meal plan' },
   { key: 'recipes', label: 'Recipes' },
   { key: 'shopping', label: 'Shopping' },
@@ -37,7 +36,7 @@ export default function Kitchen() {
   const k = useKitchen();
   // /kitchen opens Kitchen's front page; /kitchen?section=shopping opens one part directly.
   const params = useLocalSearchParams<{ section?: string; use?: string; allow?: string; except?: string }>();
-  const [section, setSection] = useState<Section>(params.section && SECTIONS.includes(params.section) ? (params.section as Section) : 'home');
+  const [section, setSection] = useState<Section>(params.section && SECTIONS.includes(params.section) ? (params.section as Section) : 'plan');
   useEffect(() => {
     if (params.section && SECTIONS.includes(params.section)) setSection(params.section as Section);
   }, [params.section]);
@@ -99,10 +98,12 @@ export default function Kitchen() {
             <T color={colors.brickText}>{k.error}</T>
             <Button label={tr('Try again')} variant="secondary" onPress={k.refresh} />
           </View>
-        ) : section === 'home' ? (
-          <KitchenHome onOpen={setSection} />
-        ) : section === 'plan' ? (
-          <PlanView />
+        ) : section === 'plan' || section === 'home' ? (
+          <>
+            <KitchenHome part="top" />
+            <PlanView />
+            <KitchenHome part="bottom" />
+          </>
         ) : section === 'recipes' ? (
           <RecipesView use={params.use} allow={params.allow} except={params.except} />
         ) : section === 'shopping' ? (

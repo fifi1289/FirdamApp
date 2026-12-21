@@ -8,18 +8,24 @@ import { cn } from '@/lib/utils';
 
 /** Everything about food in one place: these tabs sit at the top of every Kitchen page. */
 const TABS = [
-  { href: '/dashboard/kitchen', label: 'Today' },
   { href: '/dashboard/meals', label: 'Meal plan' },
   { href: '/dashboard/recipes', label: 'Recipes' },
   { href: '/dashboard/shopping', label: 'Shopping' },
   { href: '/dashboard/pantry', label: 'Pantry' },
 ];
 
+/** Pages that belong to the Meal plan tab. */
+const PLAN_PATHS = ['/dashboard/meals', '/dashboard/kitchen', '/dashboard/lunchbox'];
+
+export function isKitchenPath(pathname: string) {
+  return [...PLAN_PATHS, '/dashboard/recipes', '/dashboard/shopping', '/dashboard/pantry'].some((p) => pathname.startsWith(p));
+}
+
 export function KitchenTabs() {
   const pathname = usePathname();
-  const active = (href: string) => (href === '/dashboard/kitchen' ? pathname === href : pathname.startsWith(href));
+  const active = (href: string) => (href === '/dashboard/meals' ? PLAN_PATHS.some((p) => pathname.startsWith(p)) : pathname.startsWith(href));
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
+    <div className="mb-5">
       <nav aria-label={tr('Kitchen')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {TABS.map((t) => (
           <Link

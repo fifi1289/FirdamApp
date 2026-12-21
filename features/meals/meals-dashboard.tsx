@@ -411,42 +411,6 @@ export function MealsDashboard() {
           </Card>
         ) : (
         <>
-        <Card className="mb-5 overflow-hidden">
-          <CardContent className="bg-girih flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Sparkles className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-                  {tr('AI chef')}
-                  {!isPaid && <PremiumBadge />}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {tr('Creates brand-new halal recipes tailored to your family, cuisines and pantry.')}{' '}
-                  {tr('{0} of {1} AI plans left this month — regenerating uses one. Changing a single meal is free.', [aiRemaining, aiLimit])}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label htmlFor="use-ai" className="text-sm text-muted-foreground">
-                {useAI ? tr('On') : tr('Off — use recipe library')}
-              </Label>
-              <Switch
-                id="use-ai"
-                checked={useAI}
-                onCheckedChange={(v) => {
-                  if (v && aiRemaining <= 0) {
-                    if (!isPaid) setUpgradeOpen(true);
-                    else toast.message(tr('You\'ve used this month\'s {0} AI chef plans', [aiLimit]), { description: tr('They reset on the 1st.') });
-                    return;
-                  }
-                  setUseAI(v);
-                }}
-              />
-            </div>
-          </CardContent>
-        </Card>
         <MealPreferencesForm
           initial={preferences}
           availableCuisines={cuisines}

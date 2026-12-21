@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { KitchenHome } from '@/components/kitchen-home';
@@ -23,15 +23,21 @@ import { tr } from '@/lib/i18n';
 
 type Section = 'home' | 'plan' | 'recipes' | 'shopping' | 'pantry';
 
-const TITLES: Record<Section, string> = { home: 'Kitchen', plan: 'Meal plan', recipes: 'Recipes', shopping: 'Shopping', pantry: 'Pantry' };
+/** Everything about food in one place: the tabs stay at the top of Kitchen. */
+const TABS: { key: Section; label: string }[] = [
+  { key: 'home', label: 'Today' },
+  { key: 'plan', label: 'Meal plan' },
+  { key: 'recipes', label: 'Recipes' },
+  { key: 'shopping', label: 'Shopping' },
+  { key: 'pantry', label: 'Pantry' },
+];
 const SECTIONS = ['plan', 'recipes', 'shopping', 'pantry'];
 
 export default function Kitchen() {
   const k = useKitchen();
   // /kitchen opens Kitchen's front page; /kitchen?section=shopping opens one part directly.
   const params = useLocalSearchParams<{ section?: string; use?: string; allow?: string; except?: string }>();
-  const direct = !!params.section && SECTIONS.includes(params.section);
-  const [section, setSection] = useState<Section>(direct ? (params.section as Section) : 'home');
+  const [section, setSection] = useState<Section>(params.section && SECTIONS.includes(params.section) ? (params.section as Section) : 'home');
   useEffect(() => {
     if (params.section && SECTIONS.includes(params.section)) setSection(params.section as Section);
   }, [params.section]);
@@ -65,13 +71,27 @@ export default function Kitchen() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.walnut} />}
       >
-        <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'flex-start' }}>
+        <View style={{ alignSelf: 'flex-start' }}>
           <HomeButton />
-          {section !== 'home' && !direct ? <Chip label={tr('‹ Kitchen')} onPress={() => setSection('home')} /> : null}
         </View>
         <T weight="extrabold" size={30} style={{ letterSpacing: -0.6 }} accessibilityRole="header">
-          {tr(TITLES[section])}
+          {tr('Kitchen')}
         </T>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
+          {TABS.map((t) => (
+            <Pressable
+              key={t.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: section === t.key }}
+              onPress={() => setSection(t.key)}
+              style={[styles.tab, section === t.key && styles.tabOn]}
+            >
+              <T weight="bold" size={14.5} color={section === t.key ? colors.white : colors.espresso}>
+                {tr(t.label)}
+              </T>
+            </Pressable>
+          ))}
+        </ScrollView>
         {k.loading ? (
           <ActivityIndicator color={colors.walnut} style={{ marginTop: 32 }} />
         ) : k.error ? (
@@ -225,4 +245,7 @@ const styles = StyleSheet.create({
   input: { height: 48, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.linen, paddingHorizontal: 14, fontSize: 15, color: colors.espresso },
   screen: { flex: 1, backgroundColor: colors.linen },
   content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 16 },
+  tabs: { gap: 8, paddingRight: 8 },
+  tab: { height: 42, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  tabOn: { backgroundColor: colors.espresso, borderColor: colors.espresso },
 });

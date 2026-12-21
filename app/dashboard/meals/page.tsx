@@ -1,7 +1,13 @@
+import { KitchenTabs } from '@/features/kitchen/kitchen-tabs';
 import { MealsDashboard } from '@/features/meals/meals-dashboard';
 
-export const metadata = { title: 'Meal Planner' };
+export const metadata = { title: 'Kitchen · Meal plan' };
 
 export default function MealsPage() {
-  return <MealsDashboard />;
+  return (
+    <>
+      <KitchenTabs />
+      <MealsDashboard />
+    </>
+  );
 }

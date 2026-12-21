@@ -84,6 +84,7 @@ export const GOAL_CHOICES: Choice[] = [
 /** 7 · Meals to plan. Suhoor and iftar are planned during Ramadan only. */
 export const MEAL_CHOICES: Choice[] = [
   { key: 'breakfast', label: 'Breakfast' },
+  { key: 'brunch', label: 'Brunch' },
   { key: 'lunch', label: 'Lunch' },
   { key: 'dinner', label: 'Dinner' },
   { key: 'snack', label: 'Snack' },
@@ -95,7 +96,33 @@ export const RAMADAN_MEAL_CHOICES: Choice[] = [
 ];
 
 /** 8 · When you're busy. Days are 0 = Sunday … 6 = Saturday. Times are "HH:MM". */
-export type Busy = { days: number[]; leave: string; back: string };
+export type Busy = {
+  days: number[];
+  leave: string;
+  back: string;
+  /** When the cook gets up and goes to bed: nothing is planned outside these hours. */
+  wake?: string;
+  sleep?: string;
+  /** Other fixed things in the day (school run, sport, Quran class): no kitchen job during them. */
+  activities?: Activity[];
+};
+export type Activity = { label: string; days: number[]; from: string; to: string };
+export const ACTIVITY_CHOICES = ['School drop-off', 'School pick-up', 'Sport', 'Quran class', 'Work from home', 'Appointment'];
+export const DEFAULT_WAKE = '06:30';
+export const DEFAULT_SLEEP = '22:30';
+/** A new activity, Monday to Friday, with sensible hours for the common ones. */
+export function newActivity(label: string): Activity {
+  const hours: Record<string, [string, string]> = {
+    'School drop-off': ['07:45', '08:30'],
+    'School pick-up': ['15:00', '15:45'],
+    Sport: ['18:00', '19:00'],
+    'Quran class': ['17:00', '18:00'],
+    'Work from home': ['09:00', '17:00'],
+    Appointment: ['10:00', '11:00'],
+  };
+  const [from, to] = hours[label] ?? ['17:00', '18:00'];
+  return { label, days: [1, 2, 3, 4, 5], from, to };
+}
 export const COOK_AHEAD_CHOICES: Choice[] = [
   { key: 'yes', label: 'Yes' },
   { key: 'sometimes', label: 'Sometimes' },
@@ -144,7 +171,7 @@ export const EMPTY_PROFILE: KitchenProfile = {
   goalsNote: '',
   meals: ['breakfast', 'lunch', 'dinner'],
   ramadanMeals: ['suhoor', 'iftar'],
-  busy: { days: [1, 2, 3, 4, 5], leave: '08:00', back: '17:00' },
+  busy: { days: [1, 2, 3, 4, 5], leave: '08:00', back: '17:00', wake: DEFAULT_WAKE, sleep: DEFAULT_SLEEP, activities: [] },
   cookAhead: 'sometimes',
   cookSlots: { morning: false, morningMinutes: 15, whenHome: true, afterRest: false, restMinutes: 60, evening: false, dayOff: true },
 };

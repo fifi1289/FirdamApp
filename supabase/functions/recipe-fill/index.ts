@@ -475,7 +475,7 @@ async function fillCuisines(limit: number): Promise<{ made: string[]; rejected: 
 // ── dishes Firdaous approved (recipe_wishlist) ──
 interface Wish { id: number; dish: string; cuisine: string; meal: string; tags: string[]; tries: number }
 const LIGHT_MEALS = ["Drink", "Homemade basics"];
-const WISH_WORD: Record<string, string> = { Dessert: "dessert", Drink: "drink", "Homemade basics": "homemade kitchen basic (made at home instead of bought)", Snack: "snack", Breakfast: "breakfast or brunch dish", Lunch: "lunch dish", Dinner: "dinner dish" };
+const WISH_WORD: Record<string, string> = { Starter: "starter served before the main dish", Salad: "salad", Dessert: "dessert", Drink: "drink", "Homemade basics": "homemade kitchen basic (made at home instead of bought)", Snack: "snack", Breakfast: "breakfast or brunch dish", Lunch: "lunch dish", Dinner: "dinner dish" };
 
 async function writeWish(wish: Wish, problem: string | null): Promise<Written> {
   const apiKey = env("OPENAI_API_KEY");
@@ -564,6 +564,7 @@ async function checkWish(apiKey: string, w: Written, wish: Wish): Promise<string
 function healthyByNumbers(w: Written, meal: string): boolean {
   if (meal === "Drink") return w.calories <= 120;
   if (meal === "Dessert" || meal === "Snack") return w.calories <= 200;
+  if (meal === "Starter" || meal === "Salad") return w.calories <= 250;
   if (meal === "Homemade basics") return false;
   return w.calories <= 500 && w.protein >= 15;
 }

@@ -9,6 +9,11 @@ import { patchKitchen } from '@/lib/kitchen-store';
 import { loadPreferences } from '@/lib/kitchen';
 import { supabase } from '@/lib/supabase';
 import {
+  ACTIVITY_CHOICES,
+  DEFAULT_SLEEP,
+  DEFAULT_WAKE,
+  newActivity,
+  type Activity,
   ALLERGY_CHOICES,
   COOK_AHEAD_CHOICES,
   CUISINE_CHOICES,
@@ -57,6 +62,7 @@ export default function KitchenSetup() {
   const [prefs, setPrefs] = useState<Record<string, unknown> | null>(null);
   const [i, setI] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [otherActivity, setOtherActivity] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
@@ -217,6 +223,61 @@ export default function KitchenSetup() {
                 <TimeStepper label={tr('You get home at')} value={p.busy.back} lang={lang} onChange={(v) => set({ busy: { ...p.busy, back: v } })} />
               </View>
             )}
+            <Label>{tr('Your day')}</Label>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TimeStepper label={tr('You wake up at')} value={p.busy.wake || DEFAULT_WAKE} lang={lang} onChange={(v) => set({ busy: { ...p.busy, wake: v } })} />
+              <TimeStepper label={tr('You go to sleep at')} value={p.busy.sleep || DEFAULT_SLEEP} lang={lang} onChange={(v) => set({ busy: { ...p.busy, sleep: v } })} />
+            </View>
+            <Label>{tr('Other things in your day')}</Label>
+            <T size={13} color={colors.muted}>{tr('Nothing is planned in the kitchen during them.')}</T>
+            {(p.busy.activities ?? []).map((a, n) => {
+              const put = (next: Partial<Activity>) => set({ busy: { ...p.busy, activities: (p.busy.activities ?? []).map((x, j) => (j === n ? { ...x, ...next } : x)) } });
+              return (
+                <View key={n} style={styles.activity}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <T weight="bold">{tr(a.label)}</T>
+                    <Pressable accessibilityRole="button" onPress={() => set({ busy: { ...p.busy, activities: (p.busy.activities ?? []).filter((_, j) => j !== n) } })}>
+                      <T size={13} weight="semibold" color={colors.brickText}>{tr('Remove')}</T>
+                    </Pressable>
+                  </View>
+                  <View style={styles.week}>
+                    {WEEKDAYS.map((d) => {
+                      const on = a.days.includes(d);
+                      return (
+                        <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => put({ days: on ? a.days.filter((x) => x !== d) : [...a.days, d] })} style={[styles.day, { height: 40 }, on && styles.on]}>
+                          <T weight="bold" size={12} color={on ? colors.white : colors.espresso}>{tr(WEEKDAY_SHORT[d])}</T>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TimeStepper label={tr('From')} value={a.from} lang={lang} onChange={(v) => put({ from: v })} />
+                    <TimeStepper label={tr('To')} value={a.to} lang={lang} onChange={(v) => put({ to: v })} />
+                  </View>
+                </View>
+              );
+            })}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {ACTIVITY_CHOICES.filter((c) => !(p.busy.activities ?? []).some((a) => a.label === c)).map((c) => (
+                <Pressable key={c} accessibilityRole="button" onPress={() => set({ busy: { ...p.busy, activities: [...(p.busy.activities ?? []), newActivity(c)] } })} style={styles.addChip}>
+                  <T size={13.5} weight="semibold">+ {tr(c)}</T>
+                </Pressable>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput value={otherActivity} onChangeText={setOtherActivity} placeholder={tr('Something else')} placeholderTextColor={colors.muted} style={styles.otherInput} />
+              <Pressable
+                accessibilityRole="button"
+                disabled={!otherActivity.trim()}
+                onPress={() => {
+                  set({ busy: { ...p.busy, activities: [...(p.busy.activities ?? []), newActivity(otherActivity.trim().slice(0, 40))] } });
+                  setOtherActivity('');
+                }}
+                style={[styles.addChip, { justifyContent: 'center', opacity: otherActivity.trim() ? 1 : 0.4 }]}
+              >
+                <T weight="bold">{tr('Add')}</T>
+              </Pressable>
+            </View>
             <Label>{tr('Cook ahead on free days?')}</Label>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {COOK_AHEAD_CHOICES.map((c) => (
@@ -415,6 +476,9 @@ const styles = StyleSheet.create({
   tile: { width: '48%', flexGrow: 1, minHeight: 76, borderRadius: radius.xl, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, padding: 14, justifyContent: 'flex-end' },
   tick: { position: 'absolute', top: 10, end: 10, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   on: { backgroundColor: colors.espresso, borderColor: colors.espresso },
+  activity: { gap: 10, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  addChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  otherInput: { flex: 1, height: 44, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 14, color: colors.espresso, fontSize: 15 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { height: 42, paddingHorizontal: 15, borderRadius: 21, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
   input: { minHeight: 64, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, padding: 12, fontSize: 16, color: colors.espresso },

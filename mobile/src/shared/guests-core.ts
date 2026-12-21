@@ -95,6 +95,9 @@ export function courseOf(c: MenuCandidate): Course | null {
   if (t.includes('drink') || (DRINK.test(name) && !BAKED.test(name) && (t.includes('snack') || t.includes('breakfast')))) return 'drinks';
   if (t.includes('dessert') || (t.includes('snack') && SWEET.test(name))) return 'dessert';
   if (t.includes('homemade')) return null;
+  // Written as a starter or a salad (the recipe sheet's Starters and Salads tabs).
+  if (t.includes('starter') || c.tags.some((x) => /^starter$/i.test(x))) return 'starter';
+  if (t.includes('salad') || c.tags.some((x) => /^salad$/i.test(x))) return 'side';
   if (SOUP.test(name) && SWEET.test(name)) return 'dessert';
   if (SOUP.test(name)) return /\b(with (pounded|fufu|rice|eba|ugali|semovita|garri|starch)|dinner|lunch|noodles?|meatballs?|fufu|bowl)\b/i.test(name) ? 'main' : 'starter';
   if (STARTER.test(name) && !/\b(plate|platter|dinner|lunch|wraps?|sandwich|bowl|burgers?)\b|\bwith (rice|mujadara|couscous|fries|bread|pita|hummus and)\b/i.test(name)) return 'starter';

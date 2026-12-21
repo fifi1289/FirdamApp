@@ -332,35 +332,33 @@ export function PlanView() {
           {k.prefs?.allergies.length ? tr(' · no {0}', [k.prefs.allergies.map((a) => tr(a).toLowerCase()).join(tr(', '))]) : ''}
           {k.prefs?.usePantryFirst ? tr(' · uses your pantry first') : ''}
         </T>
+        <T size={13} color="#5F5048" style={{ marginTop: 2 }}>
+          {tr('Up to 45 min of cooking on weekdays, 1 hour at the weekend.')}
+        </T>
         <View style={{ gap: 8, marginTop: 14 }}>
-          {aiLeft > 0 ? <Button label={tr('Plan with the AI chef ({0} left this month)', [aiLeft])} onPress={() => generate(true)} busy={busy === 'ai'} disabled={!!busy} /> : null}
-          <Button label={tr('Quick plan from the recipe library')} variant={aiLeft > 0 ? 'secondary' : 'primary'} onPress={() => generate(false)} busy={busy === 'library'} disabled={!!busy} />
+          <Button label={plan ? tr('Plan again') : tr('Plan my week')} onPress={() => generate(false)} busy={busy === 'library'} disabled={!!busy} />
           <Pressable accessibilityRole="button" onPress={() => router.push('/meal-preferences')} style={styles.filters}>
-            <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-              {tr('PLAN FILTERS')}
+            <T size={14} weight="bold">
+              {tr('Cuisine for each meal')}
             </T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {[
-                ...(k.prefs?.mealTypes ?? []).map((m) => m[0].toUpperCase() + m.slice(1)),
-                ...(k.prefs?.dietaryPreferences ?? []).filter((d) => d.toLowerCase() !== 'halal'),
-                ...Object.values(k.prefs?.cuisinePreferences ?? {}).flat(),
-                ...(k.prefs?.usePantryFirst ? [tr('Pantry first')] : []),
-              ]
-                .filter((v, i, a) => a.indexOf(v) === i)
-                .map((f) => (
-                  <Badge key={f} label={f} tone="walnut" />
-                ))}
-            </View>
+            {(k.prefs?.mealTypes ?? []).map((m) => {
+              const chosen = k.prefs?.cuisinePreferences?.[m] ?? [];
+              return (
+                <View key={m} style={{ flexDirection: 'row', gap: 8 }}>
+                  <T size={13.5} weight="bold" style={{ width: 92 }}>
+                    {tr(m[0].toUpperCase() + m.slice(1))}
+                  </T>
+                  <T size={13.5} color={chosen.length ? colors.espresso : colors.muted} style={{ flex: 1 }}>
+                    {chosen.length ? chosen.map((c) => tr(c)).join(tr(', ')) : tr('Any cuisine')}
+                  </T>
+                </View>
+              );
+            })}
             <T size={13} weight="bold" color={colors.walnut}>
               {tr('Change meals, diets, cuisines ›')}
             </T>
           </Pressable>
         </View>
-        {aiLeft === 0 ? (
-          <View style={{ marginTop: 6 }}>
-            <Badge label={tr('AI chef plans refresh next month · library plans are unlimited')} tone="walnut" />
-          </View>
-        ) : null}
       </View>
       </>
       )}

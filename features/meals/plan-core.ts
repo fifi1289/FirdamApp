@@ -10,6 +10,16 @@ import { dislikedIngredient } from '@/features/kitchen-setup/setup-core';
 import { checkNeeds, Ledger, type PantryLike } from '@/supabase/functions/_shared/pantry-engine';
 import { tr } from '@/lib/i18n';
 
+/** Prep plus cooking time, in minutes (0 when unknown). */
+export function minutesOf(r: { prep_time_minutes?: number | null; cook_time_minutes?: number | null }) {
+  return (r.prep_time_minutes ?? 0) + (r.cook_time_minutes ?? 0);
+}
+/** The longest a planned meal may take: 45 minutes Monday to Friday, an hour on Saturday and Sunday. */
+export function maxMinutesOn(date: Date) {
+  const d = date.getDay();
+  return d === 0 || d === 6 ? 60 : 45;
+}
+
 export type MealDifficulty = 'Easy' | 'Medium' | 'Hard';
 
 export interface MealIngredient {
@@ -185,6 +195,7 @@ function normalizeDifficulty(name: string | null | undefined): MealDifficulty {
 function mealTypeKey(name: string | null): string {
   if (!name) return 'dinner';
   const lower = name.toLowerCase();
+  if (lower.startsWith('brunch')) return 'brunch';
   if (lower.startsWith('break')) return 'breakfast';
   if (lower.startsWith('lunch')) return 'lunch';
   if (lower.startsWith('dinner')) return 'dinner';
@@ -238,7 +249,7 @@ function shuffle<T>(arr: T[]): T[] {
  * Builds a plan from already-loaded library recipes. Pure: shared by the
  * website and the app (mobile/src/shared is a generated copy of this file).
  */
-const NEAR_MEALS: Record<string, string[]> = { snack: ['breakfast'], breakfast: ['snack'], lunch: ['dinner'], dinner: ['lunch'] };
+const NEAR_MEALS: Record<string, string[]> = { brunch: ['breakfast'], snack: ['breakfast'], breakfast: ['snack'], lunch: ['dinner'], dinner: ['lunch'] };
 
 export function buildPlanFromRecipes(all: RecipeRow[], input: MealPlanGeneratorInput): GeneratedMealPlan {
   const { preferences, householdSize = 4, weekStartDate } = input;
@@ -320,7 +331,11 @@ export function buildPlanFromRecipes(all: RecipeRow[], input: MealPlanGeneratorI
       };
     };
 
-    const meals: MockMeal[] = lowerTypes.map((type, idx) => {
+    // Brunch is a weekend meal: on Saturday and Sunday it takes the place of breakfast and lunch.
+    const weekend = date.getDay() === 0 || date.getDay() === 6;
+    const brunchDay = weekend && lowerTypes.includes('brunch');
+    const typesToday = lowerTypes.filter((t) => (t === 'brunch' ? weekend : !(brunchDay && (t === 'breakfast' || t === 'lunch'))));
+    const meals: MockMeal[] = typesToday.map((type, idx) => {
       // Only recipes of this meal type, or a nearby one (snack ↔ breakfast,
       // lunch ↔ dinner): a dinner soup is never planned as a snack.
       const near = (src: Record<string, RecipeRow[]>) => (NEAR_MEALS[type] ?? []).flatMap((t) => src[t] ?? []);
@@ -339,12 +354,23 @@ export function buildPlanFromRecipes(all: RecipeRow[], input: MealPlanGeneratorI
         const nearby = ofCuisine(near(byType)).filter((r) => !usedIds.has(r.id));
         pool = same.length ? same : nearby;
       }
-      // No chosen-cuisine recipe left: other cuisines rather than an empty slot.
-      const fallback = strictCuisine && pool.length === 0;
-      if (fallback) pool = typePool;      let candidate: RecipeRow | undefined;
+      // No unused recipe left in the chosen cuisines: repeat one of them rather than
+      // bring in a cuisine the family didn't choose. None at all: the slot says so.
+      if (strictCuisine && pool.length === 0) {
+        const ofCuisine = (rs: RecipeRow[]) => rs.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase()));
+        const again = ofCuisine(typePool);
+        pool = again.length ? again : ofCuisine(near(byType));
+        if (pool.length === 0) return emptySlot(type, (cuisinePrefs[type] ?? []).join(' or '));
+      }
+      // Nobody cooks for hours: at most 45 minutes on weekdays, an hour at the weekend.
+      // If nothing that quick is left, the quickest ones of the chosen cuisines.
+      const limit = maxMinutesOn(date);
+      const quick = pool.filter((r) => minutesOf(r) > 0 && minutesOf(r) <= limit);
+      pool = quick.length ? quick : [...pool].sort((a, b) => (minutesOf(a) || 999) - (minutesOf(b) || 999)).slice(0, 3);
+      let candidate: RecipeRow | undefined;
 
       let unused = pool.filter((r) => !usedIds.has(r.id));
-      if (unused.length === 0 && (!strictCuisine || fallback)) unused = typePool.filter((r) => !usedIds.has(r.id));
+      if (unused.length === 0 && !strictCuisine) unused = typePool.filter((r) => !usedIds.has(r.id) && minutesOf(r) > 0 && minutesOf(r) <= limit);
       if (unused.length > 0 && pantryFirst) {
         const scored = shuffle(unused).map((r) => {
           const c = checkNeeds(needsOf(r), pantry, { factor: factorOf(r), ledger });
@@ -467,6 +493,7 @@ export function normalizePlan(data: Record<string, unknown>): GeneratedMealPlan 
 // halal and choices like vegetarian or vegan are never relaxed.
 const SOFT_DIETS = ['high-protein', 'low-carb', 'kid-friendly'];
 const NEAR_TYPES: Record<string, string[]> = {
+  brunch: ['breakfast'],
   dinner: ['lunch'],
   lunch: ['dinner'],
   breakfast: ['snack'],
@@ -506,6 +533,8 @@ export function swapPlanMeal(
         !used.has(r.id) &&
         tier.types.includes(mealTypeKey(r.meal_type?.name ?? '')) &&
         r.recipe_ingredients.length > 0 &&
+        minutesOf(r) > 0 &&
+        minutesOf(r) <= maxMinutesOn(parseDateLocal(date)) &&
         recipeSuits(r, allergies, tier.diets)
     );
     const dislikes = preferences.dislikes ?? [];
@@ -565,7 +594,7 @@ export function tiredTonight(
         !(dislikes.length && dislikedIngredient(ingredientNames(r), dislikes))
     );
     const inCuisine = wanted.length ? options.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : [];
-    pick = shuffle(inCuisine)[0] ?? shuffle(options)[0];
+    pick = wanted.length ? shuffle(inCuisine)[0] : shuffle(options)[0];
     if (pick) break;
   }
   if (!pick) return null;

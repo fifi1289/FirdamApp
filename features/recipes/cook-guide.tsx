@@ -46,6 +46,8 @@ const STEPS: Step[] = ['meals', 'have', 'cuisines', 'ideas'];
 export function CookGuide({ recipes }: { recipes: RecipeSummary[] }) {
   const { household } = useHousehold();
   const [step, setStep] = useState<Step>('meals');
+  // Matching every recipe against what you have is slow: only once you've finished choosing, not on each tap.
+  const matching = step === 'cuisines' || step === 'ideas';
   const [meals, setMeals] = useState<GuideMeal[]>([]);
   const [have, setHave] = useState<string[]>([]);
   const [typed, setTyped] = useState('');
@@ -105,7 +107,7 @@ export function CookGuide({ recipes }: { recipes: RecipeSummary[] }) {
         cuisine: r.cuisine,
         minutes: totalMinutes(r),
       };
-      if (answeredHave && n && n.ingredients.length) {
+      if (answeredHave && matching && n && n.ingredients.length) {
         const check = checkNeeds(n.ingredients, stock, { factor: portions / (n.servings || portions) });
         checks.set(r.key, check);
         c.toBuy = check.lines.filter((l) => (l.status === 'missing' || l.status === 'short') && !isBasic(l.need.name) && !assumedStaple(l.need.name)).length;
@@ -115,7 +117,7 @@ export function CookGuide({ recipes }: { recipes: RecipeSummary[] }) {
       candidates.push(c);
     }
     return { candidates, checks };
-  }, [needs, recipes, dislikes, answeredHave, stock, have, pantryOn, pantry, portions, expiring]);
+  }, [needs, recipes, dislikes, answeredHave, matching, stock, have, pantryOn, pantry, portions, expiring]);
 
   const answers: GuideAnswers = { meals, have: answeredHave ? [...have, ...(pantryOn ? ['pantry'] : [])] : [], cuisines, usualCuisines: usual };
   const byId = useMemo(() => new Map(recipes.map((r) => [r.key, r])), [recipes]);

@@ -23,6 +23,8 @@ export default function CookGuideScreen() {
   const k = useKitchen();
   const [recipes, setRecipes] = useState<RecipeRow[] | null>(null);
   const [step, setStep] = useState<Step>('meals');
+  // Matching every recipe against what you have is slow: only once you've finished choosing, not on each tap.
+  const matching = step === 'cuisines' || step === 'ideas';
   const [meals, setMeals] = useState<GuideMeal[]>([]);
   const [have, setHave] = useState<string[]>([]);
   const [typed, setTyped] = useState('');
@@ -67,7 +69,7 @@ export default function CookGuideScreen() {
         cuisine: r.cuisine?.name ?? null,
         minutes: totalMinutes(r),
       };
-      if (answeredHave && names.length) {
+      if (answeredHave && matching && names.length) {
         const check = checkRecipe(r, stock, portions);
         checks.set(r.id, check);
         c.toBuy = check.lines.filter((l) => (l.status === 'missing' || l.status === 'short') && !isBasic(l.need.name) && !assumedStaple(l.need.name)).length;
@@ -77,7 +79,7 @@ export default function CookGuideScreen() {
       candidates.push(c);
     }
     return { candidates, checks, byId };
-  }, [recipes, allergies, diets, dislikes, answeredHave, stock, have, pantryOn, k.pantry, portions]);
+  }, [recipes, allergies, diets, dislikes, answeredHave, matching, stock, have, pantryOn, k.pantry, portions]);
 
   const cuisineChoices: Choice[] = useMemo(() => {
     const count = new Map<string, number>();

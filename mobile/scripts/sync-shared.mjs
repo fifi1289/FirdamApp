@@ -22,6 +22,7 @@ const FILES = {
   'features/kitchen-setup/day-plan.ts': 'day-plan.ts',
   'features/kitchen-setup/cook-guide.ts': 'cook-guide.ts',
   'features/kitchen-setup/guests-core.ts': 'guests-core.ts',
+  'features/kitchen-setup/guest-menus.ts': 'guest-menus.ts',
   'features/groceries/grocery-utils.ts': 'grocery-utils.ts',
   'supabase/functions/_shared/pantry-units.ts': 'pantry-units.ts',
   'supabase/functions/_shared/pantry-engine.ts': 'pantry-engine.ts',

@@ -4,10 +4,11 @@
  * Pure: the screens give it recipes already filtered for the family's allergies.
  */
 
-export const GUIDE_MEALS = ['breakfast', 'lunch', 'dinner', 'snack', 'dessert', 'drink'] as const;
+export const GUIDE_MEALS = ['breakfast', 'brunch', 'lunch', 'dinner', 'snack', 'dessert', 'drink'] as const;
 export type GuideMeal = (typeof GUIDE_MEALS)[number];
 export const GUIDE_MEAL_LABEL: Record<GuideMeal, string> = {
   breakfast: 'Breakfast',
+  brunch: 'Brunch',
   lunch: 'Lunch',
   dinner: 'Dinner',
   snack: 'Snack',
@@ -34,10 +35,21 @@ export function guideMealOf(mealTypeName: string | null | undefined, dessert = f
   return null;
 }
 
+/**
+ * Brunch is a category of recipes, not a meal of its own: dishes tagged Brunch or Weekend,
+ * and breakfast dishes that take 20 minutes or more (shakshuka, msemen), not a quick toast.
+ */
+export function isBrunch(mealTypeName: string | null | undefined, tags: string[], minutes: number): boolean {
+  if (tags.some((t) => /^(brunch|weekend)$/i.test(t.trim()))) return true;
+  return /breakfast/i.test(mealTypeName ?? '') && minutes >= 20;
+}
+
 export interface GuideCandidate {
   key: string;
   name: string;
   meal: GuideMeal | null;
+  /** Also shown for "Brunch" (see isBrunch). */
+  brunch?: boolean;
   cuisine: string | null;
   minutes: number;
   /** From the pantry check, when "what I have" was answered: 0 = has everything. */
@@ -97,7 +109,7 @@ export function pickIdeas(all: GuideCandidate[], a: GuideAnswers, round = 0, per
   const seen = new Set<string>();
   for (const meal of a.meals) {
     const pool = all
-      .filter((c) => c.meal === meal)
+      .filter((c) => (meal === 'brunch' ? c.brunch : c.meal === meal))
       .filter((c) => !a.cuisines.length || (c.cuisine != null && a.cuisines.includes(c.cuisine)))
       .filter((c) => !a.have.length || ((c.uses ?? 0) > 0 && (c.toBuy ?? 99) <= 4))
       .sort((x, y) => rank(x, a, round) - rank(y, a, round));

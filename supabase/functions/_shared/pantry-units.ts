@@ -263,6 +263,24 @@ const UNIT_WORD: Record<string, string> = {
  * "1.25 kg", "800 g", "3 pieces", in the reader's language. With the food's name, the
  * amount is first put in the pantry's unit for that food (lemon juice in ml, rice in g).
  */
+const FRACTION: [number, string][] = [[1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾']];
+/** 2.83 with steps of ½ → "3"; 0.3 with quarters and thirds → "⅓"; never below the smallest step. */
+export function kitchenNumber(q: number, steps: number[]): string {
+  let best = { whole: Math.floor(q), frac: 0, err: Infinity };
+  for (const whole of [Math.floor(q), Math.floor(q) + 1]) {
+    for (const f of steps) {
+      const v = whole + f;
+      if (v <= 0) continue;
+      const err = Math.abs(v - q);
+      if (err < best.err - 1e-9) best = { whole, frac: f, err };
+    }
+  }
+  if (best.whole === 0 && best.frac === 0) best = { whole: 0, frac: steps.find((f) => f > 0) ?? 1, err: 0 };
+  if (best.frac === 0 || best.frac === 1) return String(best.whole + best.frac);
+  const sign = FRACTION.find(([v]) => Math.abs(v - best.frac) < 1e-6)?.[1] ?? String(+best.frac.toFixed(2));
+  return best.whole ? `${best.whole}${sign}` : sign;
+}
+
 export function amountText(quantity: number | null | undefined, unit: string | null | undefined, name?: string): string {
   const t = translateUnit;
   let q = quantity == null ? null : Number(quantity);
@@ -278,6 +296,31 @@ export function amountText(quantity: number | null | undefined, unit: string | n
   if (q == null || !(q > 0)) return t(u === 'to taste' ? 'to taste' : 'some');
   if ((u === 'g' || u === 'gram' || u === 'grams') && q >= 1000) return `${+(q / 1000).toFixed(2)} ${t('kg')}`;
   if ((u === 'ml') && q >= 1000) return `${+(q / 1000).toFixed(2)} ${t('L')}`;
+  // Kitchen measures read the way a cook measures: spoons and cups in halves, quarters and
+  // thirds, never "0.83 tbsp"; a small amount moves to the smaller spoon.
+  if (u === 'cup' || u === 'cups') {
+    if (q < 0.25) { q = q * 16; u = 'tbsp'; }
+    else return `${kitchenNumber(q, [0, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4])} ${t(q > 1.1 ? 'cups' : 'cup')}`;
+  }
+  if (u === 'tbsp' || u === 'tablespoon' || u === 'tablespoons') {
+    if (q < 1) { q = q * 3; u = 'tsp'; }
+    else return `${kitchenNumber(q, [0, 1 / 2])} ${t(UNIT_WORD.tbsp ?? 'tbsp')}`;
+  }
+  if (u === 'tsp' || u === 'teaspoon' || u === 'teaspoons') {
+    if (q < 0.2) return t('a pinch');
+    return `${kitchenNumber(q, [0, 1 / 4, 1 / 2, 3 / 4])} ${t(UNIT_WORD.tsp ?? 'tsp')}`;
+  }
+  if (q < 10 && (!u || COUNT.has(u) || u === 'bunch' || u === 'bunches' || u === 'handful' || u === 'handfuls')) {
+    // Half an onion, half a bunch: nothing smaller than a half.
+    const half = kitchenNumber(Math.max(0.5, q), [0, 1 / 2]);
+    const one = Math.max(0.5, Math.round(q * 2) / 2) <= 1;
+    if (u === 'bunch' || u === 'bunches') return `${half} ${t(one ? 'bunch' : 'bunches')}`;
+    if (u === 'handful' || u === 'handfuls') return `${half} ${t(one ? 'handful' : 'handfuls')}`;
+    if (u === 'clove' || u === 'cloves') return `${half} ${t(one ? 'clove' : 'cloves')}`;
+    if (u === 'slice' || u === 'slices') return `${half} ${t(one ? 'slice' : 'slices')}`;
+    if (u === 'can' || u === 'cans' || u === 'tin') return `${half} ${t(one ? 'can' : 'cans')}`;
+    return `${half} ${t(one ? 'piece' : 'pieces')}`;
+  }
   const n = q >= 100 ? round(q, 5) : q >= 10 ? Math.round(q) : +q.toFixed(q < 1 ? 2 : 1);
   if (!u || COUNT.has(u)) {
     if (u === 'clove' || u === 'cloves') return `${n} ${t(n === 1 ? 'clove' : 'cloves')}`;

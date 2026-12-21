@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { sameFood } from '@/shared/kitchen-items';
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,7 +17,7 @@ import {
   COURSES,
   COURSE_LABEL,
   EMPTY_GUESTS,
-  brunchPreset,
+  cuisinesForCourse,
   GUEST_NEEDS,
   OCCASIONS,
   defaultCourses,
@@ -57,7 +58,6 @@ function fromRow(r: any): Saved {
 /** Guests: when, who, which courses, then a menu and a plan counted back from the arrival. Same as firdam.com/dashboard/kitchen/guests. */
 export default function GuestsScreen() {
   const k = useKitchen();
-  const params = useLocalSearchParams<{ brunch?: string }>();
   const lang = getLang();
   const [step, setStep] = useState<Step>('list');
   const [saved, setSaved] = useState<Saved[] | null>(null);
@@ -69,6 +69,7 @@ export default function GuestsScreen() {
   const [menu, setMenu] = useState<MenuDish[] | null>(null);
   const [stages, setStages] = useState<Record<string, StoredStage[]>>({});
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState<Course | null>(null);
 
   const load = () =>
     supabase
@@ -154,12 +155,18 @@ export default function GuestsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menu, e, stages, byId, lang, shortfalls.length]);
 
-  const set = (patch: Partial<GuestEvent>) => setE({ ...e, ...patch });
+  // Always from the latest answers, so a tap never brings back an older version.
+  const set = (patch: Partial<GuestEvent> | ((cur: GuestEvent) => Partial<GuestEvent>)) =>
+    setE((cur) => ({ ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) }));
   const toggle = <V extends string>(list: V[], key: V) => (list.includes(key) ? list.filter((x) => x !== key) : [...list, key]);
+
+  const toAddCount = shortfalls.filter((x) => !k.items.some((i) => !i.checked && sameFood(i.name, x.name))).length;
 
   const toShopping = async () => {
     if (!k.listId || !shortfalls.length) return 0;
-    const n = await addShoppingItems(k.listId, shortfalls, k.items);
+    const fresh = shortfalls.filter((x) => !k.items.some((i) => !i.checked && sameFood(i.name, x.name)));
+    if (!fresh.length) return 0;
+    const n = await addShoppingItems(k.listId, fresh, k.items);
     await refreshShopping();
     return n;
   };
@@ -192,6 +199,17 @@ export default function GuestsScreen() {
     load();
   };
 
+  const setCuisineFor = (course: Course, cuisine: string | null) => {
+    set((cur) => {
+      const courseCuisines = { ...(cur.courseCuisines ?? {}) };
+      if (cuisine) courseCuisines[course] = cuisine;
+      else delete courseCuisines[course];
+      return { courseCuisines };
+    });
+    setRounds((r) => ({ ...r, [course]: 0 }));
+    setChanging(null);
+  };
+
   const start = () => {
     setE({ ...EMPTY_GUESTS });
     setOpenId(null);
@@ -199,19 +217,6 @@ export default function GuestsScreen() {
     setRounds({});
     setStep('when');
   };
-  const startBrunch = () => {
-    const children = k.household?.children ?? 0;
-    setE(brunchPreset({ adults: Math.max(1, (k.household?.people ?? 2) - children), children }));
-    setOpenId(null);
-    setMenu(null);
-    setRounds({});
-    setStep('when');
-  };
-  // Opened from "Weekend brunch" on the kitchen screen.
-  useEffect(() => {
-    if (params.brunch === '1') startBrunch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.brunch]);
   const open = (s: Saved) => {
     setE(s.event);
     setMenu(s.menu);
@@ -362,18 +367,18 @@ export default function GuestsScreen() {
             <Stepper label={tr('Adults')} sub={tr('Including you')} value={e.adults} onChange={(v) => set({ adults: v })} />
             <Stepper label={tr('Children')} sub={tr('Children eat about ¾ of a portion')} value={e.children} onChange={(v) => set({ children: v })} />
             <Label>{tr('Any allergies among them?')}</Label>
-            <Chips choices={ALLERGY_CHOICES} picked={e.allergies} onToggle={(key) => set({ allergies: toggle(e.allergies, key) })} />
+            <Chips choices={ALLERGY_CHOICES} picked={e.allergies} onToggle={(key) => set((cur) => ({ allergies: toggle(cur.allergies, key) }))} />
             {familyAllergies.length ? <T size={13} color={colors.muted}>{tr('Your family’s allergies are always kept out too.')}</T> : null}
             <Label>{tr('Anything else?')}</Label>
-            <Chips choices={GUEST_NEEDS.map((n) => ({ key: n.key, label: n.label }))} picked={e.needs} onToggle={(key) => set({ needs: toggle(e.needs, key as GuestNeed) })} />
+            <Chips choices={GUEST_NEEDS.map((n) => ({ key: n.key, label: n.label }))} picked={e.needs} onToggle={(key) => set((cur) => ({ needs: toggle(cur.needs, key as GuestNeed) }))} />
           </>
         )}
 
         {step === 'menu' && (
           <>
-            <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(key) => set({ courses: toggle(e.courses, key as Course) })} />
+            <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(key) => set((cur) => ({ courses: toggle(cur.courses, key as Course) }))} />
             <Label>{tr('Cuisine (optional)')}</Label>
-            {!recipes ? <ActivityIndicator color={colors.walnut} /> : <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(key) => set({ cuisines: toggle(e.cuisines, key) })} />}
+            {!recipes ? <ActivityIndicator color={colors.walnut} /> : <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(key) => set((cur) => ({ cuisines: toggle(cur.cuisines, key) }))} />}
             <T size={13} color={colors.muted}>{tr('Pick none and we’ll start from the cuisines you love.')}</T>
           </>
         )}
@@ -387,23 +392,75 @@ export default function GuestsScreen() {
             </View>
           ) : (
             <>
-              {menu.map((m, n) => {
-                const r = recipeOf(m.key);
-                return (
-                  <Pressable key={`${m.key}-${n}`} accessibilityRole="button" onPress={() => r && router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} style={styles.card}>
-                    <Photo uri={r ? recipeImage(r) : null} size={72} radius={14} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <T size={12} weight="extrabold" color={colors.sage}>{tr(COURSE_LABEL[m.course])}</T>
-                      <T weight="bold" numberOfLines={2}>{tr(m.name)}</T>
-                      {m.note ? <T size={12} color={colors.muted}>{tr(m.note)}</T> : null}
-                    </View>
-                    {!openId ? (
-                      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setRounds({ ...rounds, [m.course]: (rounds[m.course] ?? 0) + 1 })}>
-                        <T size={13} weight="bold" color={colors.walnut}>{tr('Another idea')}</T>
+              {(() => {
+                const t = menu.find((d) => d.menuTitle);
+                return t ? (
+                  <View style={{ gap: 2 }}>
+                    <T weight="extrabold" size={20}>{tr(t.menuTitle!, [tr(t.menuCuisine ?? '')])}</T>
+                    <T size={13} color={colors.muted}>{tr('Dishes that are served together.')}</T>
+                  </View>
+                ) : null;
+              })()}
+              {e.courses.map((course) => {
+                const dishes = menu.filter((m) => m.course === course);
+                const own = e.courseCuisines?.[course];
+                const asked = own ? [own] : e.cuisines;
+                const picker =
+                  !openId && changing === course ? (
+                    <View style={[styles.wrap, { paddingTop: 6 }]}>
+                      <Pressable accessibilityRole="button" accessibilityState={{ selected: !own }} onPress={() => setCuisineFor(course, null)} style={[styles.mini, !own && styles.on]}>
+                        <T size={13} weight="bold" color={!own ? colors.white : colors.espresso}>{e.cuisines.length ? tr('Same as the menu') : tr('Any cuisine')}</T>
                       </Pressable>
-                    ) : null}
+                      {cuisinesForCourse(candidates, course).map((c) => (
+                        <Pressable key={c} accessibilityRole="button" accessibilityState={{ selected: own === c }} onPress={() => setCuisineFor(course, c)} style={[styles.mini, own === c && styles.on]}>
+                          <T size={13} weight="bold" color={own === c ? colors.white : colors.espresso}>{tr(c)}</T>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null;
+                const changeButton = !openId ? (
+                  <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setChanging(changing === course ? null : course)}>
+                    <T size={13} weight="bold" color={colors.muted}>{tr('Change cuisine')}</T>
                   </Pressable>
-                );
+                ) : null;
+                if (!dishes.length)
+                  return (
+                    <View key={course} style={[styles.note, { gap: 4 }]}>
+                      <T size={12} weight="extrabold" color={colors.sage}>{tr(COURSE_LABEL[course])}</T>
+                      <T size={14} color={colors.muted}>
+                        {asked.length
+                          ? tr('No {0} dish for this course in Firdam yet. Pick another cuisine for it.', [asked.map((c) => tr(c)).join(', ')])
+                          : tr('No dish fits this course yet.')}
+                      </T>
+                      {changeButton}
+                      {picker}
+                    </View>
+                  );
+                return dishes.map((m, n) => {
+                  const r = recipeOf(m.key);
+                  const cuisine = m.cuisine ?? r?.cuisine?.name ?? null;
+                  return (
+                    <View key={`${m.key}-${n}`} style={[styles.card, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                      <Pressable accessibilityRole="button" onPress={() => r && router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                        <Photo uri={r ? recipeImage(r) : null} size={72} radius={14} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <T size={12} weight="extrabold" color={colors.sage}>{tr(COURSE_LABEL[m.course])}{cuisine ? ` · ${tr(cuisine)}` : ''}</T>
+                          <T weight="bold" numberOfLines={2}>{tr(m.name)}</T>
+                          {m.note ? <T size={12} color={colors.muted}>{tr(m.note)}</T> : null}
+                        </View>
+                      </Pressable>
+                      {!openId && n === 0 ? (
+                        <View style={{ flexDirection: 'row', gap: 18, paddingTop: 8 }}>
+                          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setRounds({ ...rounds, [m.course]: (rounds[m.course] ?? 0) + 1 })}>
+                            <T size={13} weight="bold" color={colors.walnut}>{tr('Another idea')}</T>
+                          </Pressable>
+                          {changeButton}
+                        </View>
+                      ) : null}
+                      {n === 0 ? picker : null}
+                    </View>
+                  );
+                });
               })}
               {allergies.length > 0 || e.children > 0 ? (
                 <View style={[styles.note, { backgroundColor: colors.sageTint }]}>
@@ -446,20 +503,17 @@ export default function GuestsScreen() {
 
       <View style={styles.footer}>
         {step === 'list' && (
-          <View style={{ gap: 8 }}>
-            <Button label={tr('Plan for guests')} onPress={start} />
-            <Button label={tr('Weekend brunch for the family')} variant="secondary" onPress={startBrunch} />
-          </View>
+          <Button label={tr('Plan for guests')} onPress={start} />
         )}
         {step === 'when' && <Button label={tr('Next')} onPress={() => setStep('who')} disabled={!e.date || !e.occasions.length} />}
         {step === 'who' && <Button label={tr('Next')} onPress={() => setStep('menu')} disabled={e.adults + e.children === 0} />}
         {step === 'menu' && <Button label={tr('Make my plan')} onPress={() => (setRounds({}), setStep('plan'))} disabled={!e.courses.length} />}
         {step === 'plan' && menu && menu.length > 0 && !openId && (
-          <Button label={shortfalls.length ? tr('Save and add {0} things to Shopping', [shortfalls.length]) : tr('Save my guest plan')} onPress={save} busy={busy} />
+          <Button label={toAddCount ? tr('Save and add {0} things to Shopping', [toAddCount]) : tr('Save my guest plan')} onPress={save} busy={busy} />
         )}
-        {step === 'plan' && openId && shortfalls.length > 0 && (
+        {step === 'plan' && openId && toAddCount > 0 && (
           <Button
-            label={tr('Add {0} things to Shopping', [shortfalls.length])}
+            label={tr('Add {0} things to Shopping', [toAddCount])}
             variant="secondary"
             busy={busy}
             onPress={async () => {
@@ -526,6 +580,7 @@ const styles = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   roundSm: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  mini: { height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
   chip: { height: 42, paddingHorizontal: 15, borderRadius: 21, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
   on: { backgroundColor: colors.espresso, borderColor: colors.espresso },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, padding: 14 },

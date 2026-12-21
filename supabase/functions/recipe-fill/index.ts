@@ -337,6 +337,7 @@ async function writeCuisineRecipe(slot: CuisineSlot, problem: string | null): Pr
       "- Give the weight in grams of every ingredient for the servings stated.",
       "- The name is the dish's real name written in Latin letters, followed by a short, accurate English description in brackets, e.g. 'Fahsa (Yemeni lamb stew)'. Never only in another alphabet.",
       "- Every quantity is a number ('2', '0.5'); for frying oil give the amount you pour in.",
+      "- Steps are detailed enough for someone who has never made the dish: the pot or pan to use, the heat level (low, medium, high), the oven temperature in °C and °F and the rack, exact times, when each ingredient goes in with its amount, and how to tell it is done (golden, tender, bubbling, thickened).",
     ].join("\n") },
     { role: "user", content: `Write one real, traditional ${slot.cuisine} ${slot.meal} dish that families in that cuisine actually cook at home.` +
       (slot.all.length ? ` The library already has these ${slot.cuisine} dishes: ${slot.all.slice(0, 120).join("; ")}. Write a different dish.` : "") +
@@ -490,6 +491,7 @@ async function writeWish(wish: Wish, problem: string | null): Promise<Written> {
       "- Give the weight in grams of every ingredient for the servings stated (for liquids, grams = millilitres).",
       "- The name is the dish's usual name in Latin letters, with a short, accurate English description in brackets when the name alone isn't clear, e.g. 'Kahk (Egyptian Eid cookies)'.",
       "- Every quantity is a number ('2', '0.5'); for frying oil give the amount you pour in.",
+      "- Steps are detailed enough for someone who has never made the dish: the pot or pan to use, the heat level (low, medium, high), the oven temperature in °C and °F and the rack, exact times, when each ingredient goes in with its amount, and how to tell it is done (golden, tender, bubbling, thickened).",
     ].join("\n") },
     { role: "user", content: `Write the home recipe for "${wish.dish}", a ${where} ${WISH_WORD[wish.meal] ?? "dish"}.` +
       (problem ? ` The last try was rejected because it ${problem}. Fix that.` : "") +
@@ -629,6 +631,92 @@ async function fillWishes(limit: number): Promise<{ made: string[]; rejected: st
   return { made, rejected, ids, remaining: left.length };
 }
 
+
+// ── fuller methods for recipes whose steps are too thin ──
+/** A method is thin when its steps average under 70 characters, or it bakes with no temperature. */
+function thinMethod(steps: string[]): boolean {
+  if (!steps.length) return false;
+  const text = steps.join(" ");
+  const avg = text.length / steps.length;
+  return avg < 70 || (/\b(oven|bake|roast)\b/i.test(text) && !/°|degrees/i.test(text));
+}
+/** Arabic with no Latin letters, apart from °C / °F. */
+const arabicOnly = (t: string) => ARABIC.test(t) && !LATIN.test(t.replace(/°\s*[CF]\b/g, ""));
+
+async function rewriteMethods(limit: number): Promise<{ done: string[]; failed: string[]; left: number }> {
+  const apiKey = env("OPENAI_API_KEY")!;
+  const candidates: { id: string; name: string; servings: number | null }[] = [];
+  let left = 0;
+  for (let from = 0; ; from += 500) {
+    const page = await rest<{ id: string; name: string; servings: number | null; recipe_steps: { step_number: number; instruction: string }[] }[]>(
+      `recipes?select=id,name,servings,recipe_steps(step_number,instruction)&or=(is_active.eq.true,source.eq.ai-wish)&order=id`, { headers: { Range: `${from}-${from + 499}` } });
+    for (const r of page) {
+      const steps = r.recipe_steps.sort((a, b) => a.step_number - b.step_number).map((x) => x.instruction);
+      if (!thinMethod(steps)) continue;
+      left++;
+      if (candidates.length < limit) candidates.push(r);
+    }
+    if (page.length < 500) break;
+  }
+  const done: string[] = [], failed: string[] = [];
+  const stopAt = Date.now() + 110_000;
+  for (const c of candidates) {
+    if (Date.now() > stopAt) break;
+    try {
+      const full = await rest<{ name: string; servings: number | null; prep_time_minutes: number | null; cook_time_minutes: number | null; recipe_ingredients: { quantity: number | null; unit: string | null; ingredient: { name: string } | null }[]; recipe_steps: { step_number: number; instruction: string }[] }[]>(
+        `recipes?select=name,servings,prep_time_minutes,cook_time_minutes,recipe_ingredients(quantity,unit,ingredient:ingredients(name)),recipe_steps(step_number,instruction)&id=eq.${c.id}`);
+      const r = full[0];
+      const ingredients = r.recipe_ingredients.map((i) => `${i.quantity ?? ""} ${i.unit ?? ""} ${i.ingredient?.name ?? ""}`.replace(/\s+/g, " ").trim());
+      const oldSteps = r.recipe_steps.sort((a, b) => a.step_number - b.step_number).map((x) => x.instruction);
+      const res = await fetchOpenAI(apiKey, { model: CHECK_MODEL, temperature: 0.3, response_format: { type: "json_object" }, messages: [
+        { role: "system", content: [
+          "You rewrite the method of a halal family recipe so that someone who has never made the dish can follow it. Hard rules:",
+          "- Same dish, same ingredients and amounts: add nothing but water, salt, pepper or oil, and say when each ingredient goes in with its amount.",
+          "- Every step says the pot or pan, the heat level (low, medium, high), the time, and how to tell it is done (golden, soft, bubbling, thickened, cooked through).",
+          "- For the oven: the temperature in °C and °F (e.g. 180°C / 350°F), the rack, and the time; say to preheat it.",
+          "- Meat and poultry: how to tell they are cooked through. Rest times where they matter.",
+          "- 4 to 12 steps, each one or two sentences. Numbers as digits. No pork, no alcohol.",
+          "Answer JSON {\"steps\": string[]}.",
+        ].join("\n") },
+        { role: "user", content: JSON.stringify({ name: r.name, servings: r.servings, prepMinutes: r.prep_time_minutes, cookMinutes: r.cook_time_minutes, ingredients, currentSteps: oldSteps }) },
+      ] });
+      if (!res.ok) throw new Error((await describeOpenAIFailure(res)).message);
+      const steps = ((JSON.parse((await aiText(res)) || "{}") as { steps?: unknown }).steps ?? []) as unknown[];
+      const clean = steps.map((x) => String(x).trim().slice(0, 700)).filter(Boolean);
+      if (clean.length < 3 || clean.length > 14) throw new Error("wrong number of steps");
+      if (thinMethod(clean)) throw new Error("still too thin");
+      const halal = haramReason([], clean);
+      if (halal) throw new Error(`not halal: ${halal}`);
+      // Translate before replacing anything, so the three languages always match.
+      const tr: Record<string, string[]> = {};
+      for (const lang of ["fr", "ar"] as const) {
+        const t = await fetchOpenAI(apiKey, { model: MODEL, temperature: 0.1, max_tokens: 3000, response_format: { type: "json_object" }, messages: [
+          { role: "system", content: `Translate these recipe steps into ${LANG_NAME[lang]}. Keep every number, temperature and time exactly. ${lang === "ar" ? "Arabic script only: never leave an English word; write temperatures as 180°C." : ""} Same number of steps, same order. Return JSON {"steps": string[]}.` },
+          { role: "user", content: JSON.stringify({ steps: clean }) },
+        ] });
+        if (!t.ok) throw new Error((await describeOpenAIFailure(t)).message);
+        const out = ((JSON.parse((await aiText(t)) || "{}") as { steps?: unknown }).steps ?? []) as unknown[];
+        const list = out.map((x) => String(x).trim());
+        if (list.length !== clean.length || list.some((x) => !x)) throw new Error(`${lang} translation incomplete`);
+        if (lang === "ar" && !list.every(arabicOnly)) throw new Error("Arabic had English in it");
+        tr[lang] = list;
+      }
+      await rest(`recipe_steps?recipe_id=eq.${c.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      await rest("recipe_steps", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(clean.map((instruction, i) => ({ recipe_id: c.id, step_number: i + 1, instruction }))) });
+      for (const lang of ["fr", "ar"] as const) {
+        await rest(`recipe_translations?recipe_id=eq.${c.id}&lang=eq.${lang}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ steps: tr[lang], updated_at: new Date().toISOString() }) });
+      }
+      // The plan's steps came from the old method: split it again.
+      await rest(`recipe_stages?recipe_id=eq.${c.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      done.push(r.name);
+    } catch (e) {
+      failed.push(`${c.name}: ${(e as Error).message}`);
+      if (/run out of credit/.test((e as Error).message)) break;
+    }
+  }
+  return { done, failed, left: left - done.length };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Use POST." }, 405);
@@ -652,6 +740,7 @@ Deno.serve(async (req) => {
       (globalThis as any).EdgeRuntime?.waitUntil?.(photographAndShow(r.ids, 120_000).catch((e) => console.error("photos", e)));
       return json({ made: r.made, rejected: r.rejected, remaining: r.remaining });
     }
+    if (body.action === "method") return json(await rewriteMethods(Math.min(8, Math.max(1, Number(body.limit) || 4))));
     if (body.action === "fix-fr") return json(await fixFrenchNames(Math.min(80, Math.max(1, Number(body.limit) || 40))));
     if (body.action === "photos") {
       // Backlog only: starts further down the waiting list so it doesn't photograph what the wish run is on.

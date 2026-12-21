@@ -13,7 +13,7 @@ import {
   COURSES,
   COURSE_LABEL,
   EMPTY_GUESTS,
-  brunchPreset,
+  cuisinesForCourse,
   GUEST_NEEDS,
   OCCASIONS,
   defaultCourses,
@@ -95,6 +95,7 @@ export function GuestsPlanner() {
   const [menu, setMenu] = useState<MenuDish[] | null>(null);
   const [stages, setStages] = useState<Record<string, StoredStage[]>>({});
   const [saving, setSaving] = useState(false);
+  const [changing, setChanging] = useState<Course | null>(null);
 
   const load = () =>
     supabase
@@ -193,7 +194,9 @@ export function GuestsPlanner() {
     );
   }, [menu, e, stages, byKey, lang, shortfalls.length]);
 
-  const set = (patch: Partial<GuestEvent>) => setE({ ...e, ...patch });
+  // Always from the latest answers, so a tap never brings back an older version.
+  const set = (patch: Partial<GuestEvent> | ((cur: GuestEvent) => Partial<GuestEvent>)) =>
+    setE((cur) => ({ ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) }));
   const toggle = <T extends string>(list: T[], k: T) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
 
   const start = () => {
@@ -203,19 +206,6 @@ export function GuestsPlanner() {
     setRounds({});
     setStep('when');
   };
-  const startBrunch = () => {
-    const children = household?.children ?? 0;
-    setE(brunchPreset({ adults: Math.max(1, (household?.people ?? 2) - children), children }));
-    setOpenId(null);
-    setMenu(null);
-    setRounds({});
-    setStep('when');
-  };
-  // Opened from "Weekend brunch" on the kitchen page.
-  useEffect(() => {
-    if (step === null && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('brunch') === '1' && household) startBrunch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [household]);
   const open = (s: Saved) => {
     setE(s.event);
     setMenu(s.menu);
@@ -260,6 +250,17 @@ export function GuestsPlanner() {
     load();
   };
 
+  const setCuisineFor = (course: Course, cuisine: string | null) => {
+    set((cur) => {
+      const courseCuisines = { ...(cur.courseCuisines ?? {}) };
+      if (cuisine) courseCuisines[course] = cuisine;
+      else delete courseCuisines[course];
+      return { courseCuisines };
+    });
+    setRounds((r) => ({ ...r, [course]: 0 }));
+    setChanging(null);
+  };
+
   const addToShopping = async () => {
     setSaving(true);
     try {
@@ -285,9 +286,6 @@ export function GuestsPlanner() {
       <div className="mx-auto max-w-xl space-y-4">
         <Button className="h-12 w-full" onClick={start}>
           <Users className="mr-2 h-4 w-4" /> {tr('Plan for guests')}
-        </Button>
-        <Button variant="outline" className="h-12 w-full" onClick={startBrunch}>
-          {tr('Weekend brunch for the family')}
         </Button>
         {saved === null ? (
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-label={tr('Loading')} />
@@ -426,12 +424,12 @@ export function GuestsPlanner() {
         <Stepper label={tr('Children')} sub={tr('Children eat about ¾ of a portion')} value={e.children} onChange={(v) => set({ children: v })} />
         <div className="space-y-2">
           <p className="text-sm font-bold text-muted-foreground">{tr('Any allergies among them?')}</p>
-          <Chips choices={ALLERGY_CHOICES} picked={e.allergies} onToggle={(k) => set({ allergies: toggle(e.allergies, k) })} />
+          <Chips choices={ALLERGY_CHOICES} picked={e.allergies} onToggle={(k) => set((cur) => ({ allergies: toggle(cur.allergies, k) }))} />
           {family.allergies.length > 0 && <p className="text-xs text-muted-foreground">{tr('Your family’s allergies are always kept out too.')}</p>}
         </div>
         <div className="space-y-2">
           <p className="text-sm font-bold text-muted-foreground">{tr('Anything else?')}</p>
-          <Chips choices={GUEST_NEEDS.map((n) => ({ key: n.key, label: n.label }))} picked={e.needs} onToggle={(k) => set({ needs: toggle(e.needs, k as GuestEvent['needs'][number]) })} />
+          <Chips choices={GUEST_NEEDS.map((n) => ({ key: n.key, label: n.label }))} picked={e.needs} onToggle={(k) => set((cur) => ({ needs: toggle(cur.needs, k as GuestEvent['needs'][number]) }))} />
         </div>
         <Button className="h-12 w-full" disabled={e.adults + e.children === 0} onClick={() => setStep('menu')}>
           {tr('Next')}
@@ -447,10 +445,10 @@ export function GuestsPlanner() {
     return (
       <div className="mx-auto max-w-xl space-y-6">
         {header(tr('What do you want to serve?'), tr('Pick the courses. We’ll suggest one dish each.'))}
-        <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(k) => set({ courses: toggle(e.courses, k as Course) })} />
+        <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(k) => set((cur) => ({ courses: toggle(cur.courses, k as Course) }))} />
         <div className="space-y-2">
           <p className="text-sm font-bold text-muted-foreground">{tr('Cuisine (optional)')}</p>
-          <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(k) => set({ cuisines: toggle(e.cuisines, k) })} />
+          <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(k) => set((cur) => ({ cuisines: toggle(cur.cuisines, k) }))} />
           <p className="text-xs text-muted-foreground">{tr('Pick none and we’ll start from the cuisines you love.')}</p>
         </div>
         <Button className="h-12 w-full" disabled={!e.courses.length} onClick={() => (setRounds({}), setStep('plan'))}>
@@ -478,30 +476,94 @@ export function GuestsPlanner() {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {menu.map((m, n) => {
-              const r = byKey.get(m.key);
-              return (
-                <div key={`${m.key}-${n}`} className="flex flex-col gap-1">
-                  <Link href={`/dashboard/recipes/${m.key}`}>
-                    <MealImage src={r?.image ?? ''} alt={trn(m.name)} category={r?.mealType ?? 'dinner'} className="h-24 w-full rounded-2xl object-cover" />
-                  </Link>
-                  <span className="text-xs font-extrabold text-brand-sage">{tr(COURSE_LABEL[m.course])}</span>
-                  <Link href={`/dashboard/recipes/${m.key}`} className="text-sm font-bold leading-tight hover:text-primary">
-                    {trn(m.name)}
-                  </Link>
-                  {m.note && <span className="text-xs text-muted-foreground">{tr(m.note)}</span>}
-                  {!openId && (
+          {(() => {
+            const t = menu.find((d) => d.menuTitle);
+            return t ? (
+              <p className="font-display text-lg font-semibold text-foreground">
+                {tr(t.menuTitle!, [tr(t.menuCuisine ?? '')])}
+                <span className="block font-sans text-sm font-normal text-muted-foreground">{tr('Dishes that are served together.')}</span>
+              </p>
+            ) : null;
+          })()}
+          <div className="space-y-3">
+            {e.courses.map((course) => {
+              const dishes = menu.filter((m) => m.course === course);
+              const own = e.courseCuisines?.[course];
+              const asked = own ? [own] : e.cuisines;
+              const picker =
+                !openId && changing === course ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
                     <button
                       type="button"
-                      onClick={() => setRounds({ ...rounds, [m.course]: (rounds[m.course] ?? 0) + 1 })}
-                      className="inline-flex w-fit items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                      onClick={() => setCuisineFor(course, null)}
+                      className={cn('rounded-full border px-3 py-1 text-xs font-semibold', !own && 'border-foreground bg-foreground text-background')}
                     >
-                      <RefreshCw className="h-3 w-3" /> {tr('Another idea')}
+                      {e.cuisines.length ? tr('Same as the menu') : tr('Any cuisine')}
                     </button>
-                  )}
-                </div>
+                    {cuisinesForCourse(candidates, course).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setCuisineFor(course, c)}
+                        className={cn('rounded-full border px-3 py-1 text-xs font-semibold', own === c && 'border-foreground bg-foreground text-background')}
+                      >
+                        {tr(c)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null;
+              const changeButton = !openId && (
+                <button type="button" onClick={() => setChanging(changing === course ? null : course)} className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:underline">
+                  {tr('Change cuisine')}
+                </button>
               );
+              if (!dishes.length)
+                return (
+                  <div key={course} className="rounded-2xl border border-dashed p-3 text-sm">
+                    <span className="font-extrabold text-brand-sage">{tr(COURSE_LABEL[course])}</span>
+                    <p className="text-muted-foreground">
+                      {asked.length
+                        ? tr('No {0} dish for this course in Firdam yet. Pick another cuisine for it.', [asked.map((c) => tr(c)).join(', ')])
+                        : tr('No dish fits this course yet.')}
+                    </p>
+                    {changeButton}
+                    {picker}
+                  </div>
+                );
+              return dishes.map((m, n) => {
+                const r = byKey.get(m.key);
+                const cuisine = m.cuisine ?? r?.cuisine ?? null;
+                return (
+                  <div key={`${m.key}-${n}`} className="flex gap-3 rounded-2xl border bg-card p-3">
+                    <Link href={`/dashboard/recipes/${m.key}`} className="shrink-0">
+                      <MealImage src={r?.image ?? ''} alt={trn(m.name)} category={r?.mealType ?? 'dinner'} className="h-20 w-20 rounded-xl object-cover" />
+                    </Link>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-xs font-extrabold text-brand-sage">
+                        {tr(COURSE_LABEL[m.course])}
+                        {cuisine ? ` · ${tr(cuisine)}` : ''}
+                      </span>
+                      <Link href={`/dashboard/recipes/${m.key}`} className="text-sm font-bold leading-tight hover:text-primary">
+                        {trn(m.name)}
+                      </Link>
+                      {m.note && <span className="text-xs text-muted-foreground">{tr(m.note)}</span>}
+                      {!openId && n === 0 && (
+                        <span className="flex flex-wrap gap-x-3">
+                          <button
+                            type="button"
+                            onClick={() => setRounds({ ...rounds, [m.course]: (rounds[m.course] ?? 0) + 1 })}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                          >
+                            <RefreshCw className="h-3 w-3" /> {tr('Another idea')}
+                          </button>
+                          {changeButton}
+                        </span>
+                      )}
+                      {n === 0 && picker}
+                    </div>
+                  </div>
+                );
+              });
             })}
           </div>
           {(allergies.length > 0 || e.children > 0) && (

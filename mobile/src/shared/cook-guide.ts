@@ -109,11 +109,17 @@ export function pickIdeas(all: GuideCandidate[], a: GuideAnswers, round = 0, per
   const out = {} as Record<GuideMeal, GuideCandidate[]>;
   const seen = new Set<string>();
   for (const meal of a.meals) {
-    const pool = all
-      .filter((c) => (meal === 'brunch' ? c.brunch : c.meal === meal))
-      .filter((c) => !a.cuisines.length || (c.cuisine != null && a.cuisines.includes(c.cuisine)))
-      .filter((c) => !a.have.length || ((c.uses ?? 0) > 0 && (c.toBuy ?? 99) <= 4))
-      .sort((x, y) => rank(x, a, round) - rank(y, a, round));
+    // Never an empty meal when there is something to cook: the rules loosen one at a time,
+    // first how much there is to buy, then the cuisines. A dish always uses something you have.
+    const ofMeal = all.filter((c) => (meal === 'brunch' ? c.brunch : c.meal === meal));
+    const inCuisine = (c: GuideCandidate) => !a.cuisines.length || (c.cuisine != null && a.cuisines.includes(c.cuisine));
+    const uses = (c: GuideCandidate, maxToBuy: number) => !a.have.length || ((c.uses ?? 0) > 0 && (c.toBuy ?? 99) <= maxToBuy);
+    let pool: GuideCandidate[] = [];
+    for (const [cuisineRule, maxToBuy] of [[true, 4], [true, 7], [false, 4], [false, 7], [false, 99]] as const) {
+      pool = ofMeal.filter((c) => (!cuisineRule || inCuisine(c)) && uses(c, maxToBuy));
+      if (pool.length >= perMeal) break;
+    }
+    pool.sort((x, y) => rank(x, a, round) - rank(y, a, round));
     // Skip the ideas shown in earlier rounds while there are enough others.
     const start = Math.min(round * perMeal, Math.max(0, pool.length - perMeal));
     const picked: GuideCandidate[] = [];

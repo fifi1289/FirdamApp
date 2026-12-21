@@ -7,6 +7,7 @@ export const DURATION_OPTIONS = [
 
 export const MEAL_TYPES = [
   { key: 'breakfast', label: 'Breakfast' },
+  { key: 'brunch', label: 'Brunch' },
   { key: 'lunch', label: 'Lunch' },
   { key: 'dinner', label: 'Dinner' },
   { key: 'snack', label: 'Snack' },

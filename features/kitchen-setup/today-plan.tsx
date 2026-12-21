@@ -280,7 +280,12 @@ function Item({ item: i, lang }: { item: DayItem; lang: string }) {
     );
   }
   if (i.kind === 'home') {
-    return <div className="flex-1 rounded-2xl border border-dashed border-[#C49A6C] px-4 py-3 font-semibold text-muted-foreground">{tr(i.title)}</div>;
+    return (
+      <div className="flex-1 rounded-2xl border border-dashed border-[#C49A6C] px-4 py-3 font-semibold text-muted-foreground">
+        {tr(i.title)}
+        {i.until ? ` · ${tr('until {0}', [formatTime(i.until, lang)])}` : ''}
+      </div>
+    );
   }
   const when = i.kind === 'tomorrow' ? tr('For tomorrow') : i.kind === 'ahead' ? tr('Get ahead') : null;
   return (

@@ -5,6 +5,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, Loader2, Minus, Plus } from 'lucide-react';
 
 import {
+  ACTIVITY_CHOICES,
+  DEFAULT_SLEEP,
+  DEFAULT_WAKE,
+  newActivity,
+  type Activity,
   ALLERGY_CHOICES,
   COOK_AHEAD_CHOICES,
   CUISINE_CHOICES,
@@ -61,6 +66,7 @@ export function KitchenSetup() {
   const [prefs, setPrefs] = useState<Record<string, unknown> | null>(null);
   const [i, setI] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [otherActivity, setOtherActivity] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
@@ -234,6 +240,53 @@ export function KitchenSetup() {
                 <TimeStepper label={tr('You get home at')} value={p.busy.back} lang={lang} onChange={(v) => set({ busy: { ...p.busy, back: v } })} />
               </div>
             )}
+            <Label>{tr('Your day')}</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <TimeStepper label={tr('You wake up at')} value={p.busy.wake || DEFAULT_WAKE} lang={lang} onChange={(v) => set({ busy: { ...p.busy, wake: v } })} />
+              <TimeStepper label={tr('You go to sleep at')} value={p.busy.sleep || DEFAULT_SLEEP} lang={lang} onChange={(v) => set({ busy: { ...p.busy, sleep: v } })} />
+            </div>
+            <Label>{tr('Other things in your day')}</Label>
+            <p className="-mt-2 text-sm text-muted-foreground">{tr('Nothing is planned in the kitchen during them.')}</p>
+            {(p.busy.activities ?? []).map((a, n) => {
+              const put = (next: Partial<Activity>) => set({ busy: { ...p.busy, activities: (p.busy.activities ?? []).map((x, j) => (j === n ? { ...x, ...next } : x)) } });
+              return (
+                <div key={n} className="space-y-3 rounded-2xl border bg-card p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{tr(a.label)}</span>
+                    <button type="button" className="text-sm font-semibold text-[#7A3229]" onClick={() => set({ busy: { ...p.busy, activities: (p.busy.activities ?? []).filter((_, j) => j !== n) } })}>
+                      {tr('Remove')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {WEEKDAYS.map((d) => {
+                      const on = a.days.includes(d);
+                      return (
+                        <button key={d} type="button" aria-pressed={on} onClick={() => put({ days: on ? a.days.filter((x) => x !== d) : [...a.days, d] })} className={cn('h-10 rounded-xl border text-xs font-bold', on ? 'border-foreground bg-foreground text-background' : 'bg-card')}>
+                          {tr(WEEKDAY_SHORT[d])}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <TimeStepper label={tr('From')} value={a.from} lang={lang} onChange={(v) => put({ from: v })} />
+                    <TimeStepper label={tr('To')} value={a.to} lang={lang} onChange={(v) => put({ to: v })} />
+                  </div>
+                </div>
+              );
+            })}
+            <div className="flex flex-wrap gap-2">
+              {ACTIVITY_CHOICES.filter((c) => !(p.busy.activities ?? []).some((a) => a.label === c)).map((c) => (
+                <button key={c} type="button" onClick={() => set({ busy: { ...p.busy, activities: [...(p.busy.activities ?? []), newActivity(c)] } })} className="rounded-full border bg-card px-4 py-2 text-sm font-semibold">
+                  + {tr(c)}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input value={otherActivity} onChange={(e) => setOtherActivity(e.target.value)} placeholder={tr('Something else')} className="h-11 flex-1 rounded-2xl border bg-card px-4" />
+              <button type="button" disabled={!otherActivity.trim()} onClick={() => { set({ busy: { ...p.busy, activities: [...(p.busy.activities ?? []), newActivity(otherActivity.trim().slice(0, 40))] } }); setOtherActivity(''); }} className="h-11 rounded-2xl border px-4 font-bold disabled:opacity-40">
+                {tr('Add')}
+              </button>
+            </div>
             <Label>{tr('Cook ahead on free days?')}</Label>
             <div className="grid grid-cols-3 gap-2">
               {COOK_AHEAD_CHOICES.map((c) => (

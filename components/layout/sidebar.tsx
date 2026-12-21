@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  ChefHat,
   ChevronDown,
   Crown,
   LayoutDashboard,
@@ -43,7 +44,12 @@ const toNav = (m: LifeModule): NavItem => ({
   disabled: m.status === 'planned',
 });
 
-const mainNav: NavItem[] = [{ label: 'Home', href: '/dashboard', icon: LayoutDashboard }, ...mainModules.map(toNav)];
+/** Meal plan, recipes, shopping and pantry all live inside Kitchen, as tabs. */
+const KITCHEN_PATHS = ['/dashboard/kitchen', ...mainModules.map((m) => m.href)];
+const mainNav: NavItem[] = [
+  { label: 'Home', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Kitchen', href: '/dashboard/kitchen', icon: ChefHat },
+];
 
 /** Everything else, folded under "More" so the menu stays simple. */
 const moreNav = [
@@ -76,7 +82,8 @@ function NavSection({
       {items.map((item) => {
         const isActive =
           pathname === item.href ||
-          (item.href !== '/dashboard' && pathname.startsWith(item.href));
+          (item.href !== '/dashboard' && pathname.startsWith(item.href)) ||
+          (item.href === '/dashboard/kitchen' && KITCHEN_PATHS.some((k) => pathname.startsWith(k)));
 
         const Icon = item.icon;
         const inner = (

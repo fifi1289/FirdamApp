@@ -251,7 +251,10 @@ function Item({ item: i, lang }: { item: DayItem; lang: string }) {
   if (i.kind === 'home') {
     return (
       <View style={styles.home}>
-        <T weight="semibold" color={colors.muted}>{tr(i.title)}</T>
+        <T weight="semibold" color={colors.muted}>
+          {tr(i.title)}
+          {i.until ? ` · ${tr('until {0}', [formatTime(i.until, lang)])}` : ''}
+        </T>
       </View>
     );
   }

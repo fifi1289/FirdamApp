@@ -107,7 +107,7 @@ export default function MealPreferences() {
             {tr('Cuisines')}
           </T>
           <T size={13.5} color={colors.muted}>
-            {tr('Optional. Chosen cuisines lead on most days; other days bring variety.')}
+            {tr('Choose where each meal comes from. Only these cuisines are planned; leave a meal empty for any cuisine.')}
           </T>
           {prefs.mealTypes.map((type) => {
             const chosen = prefs.cuisinePreferences?.[type] ?? [];

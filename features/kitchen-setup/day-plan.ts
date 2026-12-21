@@ -7,7 +7,7 @@
  * (from recipe_stages, checked before use) say which part can be done ahead and
  * for how long; otherwise the whole recipe is one job at one time.
  */
-import { fromMinutes, toMinutes, type KitchenProfile } from '@/features/kitchen-setup/setup-core';
+import { DEFAULT_SLEEP, DEFAULT_WAKE, fromMinutes, toMinutes, type KitchenProfile } from '@/features/kitchen-setup/setup-core';
 
 /** One part of a recipe. aheadHours 0 = do it just before eating. */
 export type Stage = { label: string; minutes: number; aheadHours: number; restHours?: number };
@@ -43,6 +43,8 @@ export type DayItem = {
   readyAt?: string;
   /** For 'ahead' and 'tomorrow': how long it keeps, in hours or days. */
   keeps?: { hours?: number; days?: number };
+  /** For an activity ('home' kind): when it ends. */
+  until?: string;
 };
 
 export type DayPlan = {
@@ -55,7 +57,7 @@ export type DayPlan = {
 };
 
 const PRAYER_LABEL: Record<keyof DayPrayers, string> = { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' };
-const ORDER = ['suhoor', 'breakfast', 'lunch', 'snack', 'iftar', 'dinner', 'dessert'];
+const ORDER = ['suhoor', 'breakfast', 'brunch', 'lunch', 'snack', 'iftar', 'dinner', 'dessert'];
 
 /** When each meal is eaten, in minutes after midnight. */
 function mealTimes(p: KitchenProfile, workDay: boolean, prayers: DayPrayers, ramadan: boolean) {
@@ -63,10 +65,12 @@ function mealTimes(p: KitchenProfile, workDay: boolean, prayers: DayPrayers, ram
   const leave = toMinutes(p.busy.leave);
   const maghrib = prayers.maghrib ? toMinutes(prayers.maghrib) : 18 * 60 + 30;
   const fajr = prayers.fajr ? toMinutes(prayers.fajr) : 5 * 60;
+  const wake = toMinutes(p.busy.wake || DEFAULT_WAKE);
   return {
     suhoor: fajr - 30,
     iftar: maghrib,
-    breakfast: workDay ? Math.max(6 * 60, leave - 30) : 8 * 60 + 30,
+    breakfast: workDay ? Math.max(wake + 20, leave - 30) : Math.max(wake + 45, 8 * 60 + 30),
+    brunch: Math.max(wake + 90, 11 * 60),
     lunch: 12 * 60 + 30,
     snack: workDay ? back + 15 : 16 * 60,
     dinner: ramadan ? maghrib : workDay ? Math.max(18 * 60 + 30, back + 90) : 18 * 60 + 30,
@@ -76,6 +80,28 @@ function mealTimes(p: KitchenProfile, workDay: boolean, prayers: DayPrayers, ram
 
 function total(m: PlanMeal) {
   return Math.max(5, (m.prepTime || 0) + (m.cookTime || 0));
+}
+
+/** All the cooking a meal needs on the day itself, counting rests between parts. */
+function chainMinutes(m: PlanMeal) {
+  const stages = (m.stages ?? []).filter((s) => s.minutes > 0);
+  if (!stages.length) return total(m);
+  return stages.reduce((n, s) => n + s.minutes + (s.aheadHours > 0 ? Math.round((s.restHours ?? 0) * 60) : 0), 0);
+}
+
+/** The meal keeps in the fridge overnight, so it can be cooked the evening before. */
+function keepsOvernight(m: PlanMeal) {
+  return !!m.makeAhead && (m.fridgeDays ?? 0) >= 1;
+}
+
+/** Times nothing can be planned on this weekday: before waking up and during other activities. */
+function blockedTimes(p: KitchenProfile, weekday: number) {
+  const wake = toMinutes(p.busy.wake || DEFAULT_WAKE);
+  const list: { from: number; to: number }[] = [{ from: 0, to: wake }];
+  for (const a of p.busy.activities ?? []) {
+    if (a.days.includes(weekday) && toMinutes(a.to) > toMinutes(a.from)) list.push({ from: toMinutes(a.from), to: toMinutes(a.to) });
+  }
+  return list;
 }
 
 export function planDay(input: {
@@ -99,6 +125,13 @@ export function planDay(input: {
   let morning = 0;
   let evening = 0;
   let rest: DayPlan['rest'];
+  const wake = toMinutes(p.busy.wake || DEFAULT_WAKE);
+  const sleep = toMinutes(p.busy.sleep || DEFAULT_SLEEP);
+  const blocked = blockedTimes(p, weekday);
+  items.push({ at: fromMinutes(wake), kind: 'home', title: 'Wake up' });
+  for (const a of p.busy.activities ?? []) {
+    if (a.days.includes(weekday)) items.push({ at: a.from, kind: 'home', title: a.label, until: a.to });
+  }
 
   // The first moment cooking can start after coming home.
   let homeFrom = workDay ? back : 9 * 60;
@@ -131,6 +164,11 @@ export function planDay(input: {
     const last = stages.length ? stages.filter((s) => s.aheadHours === 0).reduce((n, s) => n + s.minutes, 0) : total(m);
     const lastMinutes = Math.max(5, last);
 
+    // Too long to cook after waking up: it was cooked last night (the plan for yesterday says so).
+    if (m.type !== 'suhoor' && eatAt - chainMinutes(m) < wake && keepsOvernight(m)) {
+      items.push({ at: fromMinutes(Math.max(wake, eatAt - 10)), kind: 'cook', title: 'Warm up', name: m.name, minutes: 10, mealType: m.type, mealId: m.id, image: m.image });
+      continue;
+    }
     // Meals eaten while out (lunch on a work day) are made the evening before or in the morning.
     const eatenWhileOut = workDay && eatAt > leave && eatAt < back;
     let startAt = eatAt - lastMinutes;
@@ -188,11 +226,26 @@ export function planDay(input: {
 
   // Tonight: get tomorrow ready when tomorrow is a work day and its meals won't fit after work.
   const tomorrowWork = input.tomorrowWeekday != null && p.busy.days.includes(input.tomorrowWeekday);
+  // Tomorrow's meals that can't be cooked between waking up and eating: tonight, when they keep.
+  const doneTonight = new Set<string>();
+  if (input.tomorrowWeekday != null) {
+    const tTimes = mealTimes(p, tomorrowWork, prayers, ramadan);
+    for (const m of input.tomorrowMeals ?? []) {
+      if (m.type === 'suhoor') continue;
+      const eatAt = tTimes[m.type] ?? 18 * 60 + 30;
+      if (eatAt - chainMinutes(m) < wake && keepsOvernight(m)) {
+        const title = m.type === 'breakfast' ? 'Cook tomorrow’s breakfast now' : m.type === 'lunch' ? 'Make tomorrow’s lunch' : 'Cook it tonight for tomorrow';
+        items.push({ at: atEvening(total(m)), kind: 'tomorrow', title, name: m.name, minutes: total(m), mealType: m.type, mealId: m.id, image: m.image, keeps: { days: m.fridgeDays ?? undefined } });
+        evening += total(m);
+        doneTonight.add(m.id);
+      }
+    }
+  }
   if (slots.evening && tomorrowWork) {
     const tTimes = mealTimes(p, true, prayers, ramadan);
     const tHome = back + (slots.afterRest ? slots.restMinutes : 0);
     for (const m of input.tomorrowMeals ?? []) {
-      if (m.type === 'suhoor') continue;
+      if (m.type === 'suhoor' || doneTonight.has(m.id)) continue;
       const eatAt = tTimes[m.type] ?? 18 * 60 + 30;
       const eatenWhileOut = eatAt > leave && eatAt < back;
       const tooLong = eatAt - tHome < total(m) && eatAt > tHome;
@@ -241,7 +294,17 @@ export function planDay(input: {
     .sort((a, b) => toMinutes(a.item.at) - toMinutes(b.item.at) || a.index - b.index);
   let cursor = 0;
   for (const { item, index } of jobs) {
-    const start = Math.max(toMinutes(item.at), cursor);
+    let start = Math.max(toMinutes(item.at), cursor);
+    // Not while asleep or busy with another activity: wait until it ends.
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const b of blocked) {
+        if (start < b.to && start + (item.minutes ?? 0) > b.from) {
+          start = b.to;
+          moved = true;
+        }
+      }
+    }
     item.at = fromMinutes(start);
     cursor = start + (item.minutes ?? 0);
     if (lastSteps.has(index)) {

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Clock, Loader2, Moon } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { dayMeals, planDay, type DayItem, type DayPlan, type StoredStage } from '@/features/kitchen-setup/day-plan';
@@ -59,6 +59,16 @@ export function TodayPlan() {
 
   const now = useMemo(() => new Date(), []);
   const today = formatDateISO(now);
+  // Jobs ticked off today, kept in this browser until tomorrow.
+  const doneKey = `firdam.kitchen-done.${today}`;
+  const [done, setDone] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      setDone(JSON.parse(localStorage.getItem(doneKey) ?? '[]') as string[]);
+    } catch {
+      setDone([]);
+    }
+  }, [doneKey]);
   const tomorrowDate = useMemo(() => {
     const d = new Date(now);
     d.setDate(d.getDate() + 1);
@@ -179,15 +189,20 @@ export function TodayPlan() {
     }
   };
 
-  return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label={tr('Morning')} value={minutesLabel(plan.morningMinutes)} />
-        <Stat label={tr('Evening')} value={minutesLabel(plan.eveningMinutes)} />
-        <Stat label={tr('Rest kept free')} value={plan.rest ? `${formatTime(plan.rest.from, lang)}–${formatTime(plan.rest.to, lang)}` : '—'} />
-      </div>
+  const jobKey = (i: DayItem) => `${i.at}|${i.mealId ?? ''}|${i.title}`;
+  const toggleDone = (key: string) => {
+    const next = done.includes(key) ? done.filter((d) => d !== key) : [...done, key];
+    setDone(next);
+    try {
+      localStorage.setItem(doneKey, JSON.stringify(next));
+    } catch {
+      /* private mode: kept for this visit */
+    }
+  };
 
-      {tonight && !tonight.needsAI ? (
+  return (
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      {confirmTired && tonight && !tonight.needsAI ? (
         confirmTired ? (
           <div className="space-y-3 rounded-3xl border bg-card p-4">
             <p className="font-semibold">{tr('We’ll swap {0} for something ready in 20 minutes, and move {0} to tomorrow.', [tr(tonight.name)])}</p>
@@ -200,11 +215,7 @@ export function TodayPlan() {
               </button>
             </div>
           </div>
-        ) : (
-          <button type="button" onClick={() => setConfirmTired(true)} className="h-12 w-full rounded-2xl border bg-card font-bold transition-colors hover:bg-muted">
-            {tr('I’m tired tonight')}
-          </button>
-        )
+        ) : null
       ) : null}
 
       {guestJobs.length > 0 && (
@@ -237,74 +248,63 @@ export function TodayPlan() {
           </Link>
         </div>
       ) : (
-        <ol className="space-y-2">
-          {plan.items.map((i, n) => (
-            <li key={`${i.at}-${n}`} className="flex items-start gap-3">
-              <span className={cn('w-20 shrink-0 pt-3 text-end text-sm font-bold', i.kind === 'prayer' ? 'text-foreground' : 'text-muted-foreground')}>
-                {formatTime(i.at, lang)}
-              </span>
-              <Item item={i} lang={lang} />
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="space-y-2">
+            {plan.items.filter((i) => i.kind === 'cook' || i.kind === 'ahead').map((i) => (
+              <Job key={jobKey(i)} item={i} lang={lang} done={done.includes(jobKey(i))} onToggle={() => toggleDone(jobKey(i))} />
+            ))}
+          </ol>
+          {plan.items.some((i) => i.kind === 'tomorrow') && (
+            <>
+              <h2 className="pt-2 text-lg font-extrabold">{tr('Tonight, for tomorrow')}</h2>
+              <ol className="space-y-2">
+                {plan.items.filter((i) => i.kind === 'tomorrow').map((i) => (
+                  <Job key={jobKey(i)} item={i} lang={lang} done={done.includes(jobKey(i))} onToggle={() => toggleDone(jobKey(i))} />
+                ))}
+              </ol>
+            </>
+          )}
+        </>
       )}
-      <p className="text-center text-xs text-muted-foreground">
-        {prayers && Object.keys(prayers).length
-          ? tr('Prayer times for your saved location. Cooking times come from your kitchen answers.')
-          : tr('Set your location to see prayer times.')}{' '}
-        <Link href="/dashboard/kitchen/setup" className="underline">
+      <div className="flex flex-col items-center gap-3 pt-2 text-sm font-bold">
+        {tonight && !tonight.needsAI && !confirmTired && (
+          <button type="button" onClick={() => setConfirmTired(true)} className="text-[#855C49] hover:underline">
+            {tr('I’m tired tonight')}
+          </button>
+        )}
+        <Link href="/dashboard/kitchen/setup" className="text-muted-foreground hover:underline">
           {tr('Change my kitchen answers')}
         </Link>
-      </p>
-      <p className="text-center text-xs text-muted-foreground">{tr('The Firdam app reminds you when it’s time to start each job.')}</p>
+      </div>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** One job: when to start, the dish, how long, and a tick when it's done. */
+function Job({ item: i, lang, done, onToggle }: { item: DayItem; lang: string; done: boolean; onToggle: () => void }) {
   return (
-    <div className="rounded-2xl bg-muted px-3 py-2.5">
-      <div className="text-xs font-bold text-muted-foreground">{label}</div>
-      <div className="text-lg font-extrabold">{value}</div>
-    </div>
-  );
-}
-
-function Item({ item: i, lang }: { item: DayItem; lang: string }) {
-  if (i.kind === 'prayer') {
-    return (
-      <div className="flex flex-1 items-center gap-2 rounded-2xl bg-[#3B2A24] px-4 py-3 font-bold text-[#FFFDF9]">
-        <Moon className="h-4 w-4 text-[#C49A6C]" aria-hidden />
-        {tr(i.title)}
-      </div>
-    );
-  }
-  if (i.kind === 'home') {
-    return (
-      <div className="flex-1 rounded-2xl border border-dashed border-[#C49A6C] px-4 py-3 font-semibold text-muted-foreground">
-        {tr(i.title)}
-        {i.until ? ` · ${tr('until {0}', [formatTime(i.until, lang)])}` : ''}
-      </div>
-    );
-  }
-  const when = i.kind === 'tomorrow' ? tr('For tomorrow') : i.kind === 'ahead' ? tr('Get ahead') : null;
-  return (
-    <Link href={i.mealId && /^[0-9a-f-]{36}$/.test(i.mealId) ? `/dashboard/recipes/c-${i.mealId}` : '/dashboard/meals'} className="flex flex-1 items-center gap-3 rounded-2xl border bg-card p-3 transition-colors hover:bg-muted">
-      {i.image ? <img src={i.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : <span className="h-14 w-14 shrink-0 rounded-xl bg-muted" />}
-      <div className="min-w-0 flex-1">
-        {when && <div className="text-xs font-bold text-[#4C7A5D]">{when}</div>}
-        <div className="font-bold leading-tight">{itemTitle(i)}</div>
-        <div className="truncate text-sm text-muted-foreground">{tr(i.name ?? '')}</div>
-        {i.readyAt && <div className="text-xs font-semibold text-[#7A3229]">{tr('Ready around {0}. Next time, cook it the evening before.', [formatTime(i.readyAt, lang)])}</div>}
-        {i.keeps?.hours ? <div className="text-xs text-muted-foreground">{tr('Keeps up to {0} h in the fridge', [i.keeps.hours])}</div> : null}
-        {i.keeps?.days ? <div className="text-xs text-muted-foreground">{tr('Keeps up to {0} days in the fridge', [i.keeps.days])}</div> : null}
-      </div>
-      {i.minutes ? (
-        <span className="flex shrink-0 items-center gap-1 text-sm font-bold text-[#4C7A5D]">
-          <Clock className="h-3.5 w-3.5" aria-hidden />
-          {minutesLabel(i.minutes)}
-        </span>
-      ) : null}
-    </Link>
+    <li className={cn('flex items-center gap-3 rounded-2xl border bg-card p-3', done && 'opacity-55')}>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        aria-label={itemTitle(i)}
+        onClick={onToggle}
+        className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold', done ? 'border-[#4C7A5D] bg-[#4C7A5D] text-white' : 'border-[#D9C8BA]')}
+      >
+        {done ? '✓' : ''}
+      </button>
+      <Link href={i.mealId && /^[0-9a-f-]{36}$/.test(i.mealId) ? `/dashboard/recipes/c-${i.mealId}` : '/dashboard/meals'} className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-bold text-[#4C7A5D]">
+            {i.kind === 'tomorrow' ? tr('Tonight') : tr('Start at {0}', [formatTime(i.at, lang)])}
+            {i.minutes ? ` · ${minutesLabel(i.minutes)}` : ''}
+          </div>
+          <div className={cn('font-bold leading-tight', done && 'line-through')}>{itemTitle(i)}</div>
+          <div className="truncate text-sm text-muted-foreground">{tr(i.name ?? '')}</div>
+        </div>
+        {i.image ? <img src={i.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : null}
+      </Link>
+    </li>
   );
 }

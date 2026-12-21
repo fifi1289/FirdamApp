@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSetupGate } from '@/features/kitchen-setup/use-setup-gate';
 import { useEffect, useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { CalendarClock, Package, ShoppingBasket, Sparkles, Users } from 'lucide-react';
 
 import { tr } from '@/lib/i18n';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -14,12 +14,14 @@ import { useLittleOnes } from '@/features/little-plates/little-plates-web';
 type Slot = { type: string; name: string; image?: string; needsAI?: string; ingredients: string[] };
 
 /**
- * The Meal plan page's own tools, around the week's plan (the same as the phone app):
- * "Today in the kitchen" above it; cooking with what you have, guests and little plates below.
+ * The Meal plan page's own tools (the same as the phone app): four feature tiles above the
+ * week (Today in the kitchen, Cook with what I have, Guests, Lunchboxes coming soon) and
+ * Little Plates below it, for families with a little one.
  */
 export function KitchenTools({ part }: { part: 'top' | 'bottom' }) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [slots, setSlots] = useState<Slot[]>([]);
+  const [lunchSoon, setLunchSoon] = useState(false);
   useSetupGate();
 
   useEffect(() => {
@@ -38,29 +40,41 @@ export function KitchenTools({ part }: { part: 'top' | 'bottom' }) {
       });
   }, [supabase, part]);
 
-  const link = (href: string, title: string, sub: string) => (
-    <Link href={href} className="flex items-center justify-between rounded-3xl border bg-card p-4 font-bold transition-colors hover:bg-muted">
-      <span>
-        {title}
-        <span className="block text-sm font-normal text-muted-foreground">{sub}</span>
-      </span>
-      <span aria-hidden>›</span>
-    </Link>
-  );
-
   if (part === 'top') {
-    return <div className="mb-5">{link('/dashboard/kitchen/today', tr('Today in the kitchen'), tr('What to do and when, around work, rest and prayers.'))}</div>;
+    const tile = (href: string | null, title: string, sub: string, bg: string, ink: string, Icon: typeof Sparkles) => {
+      const body = (
+        <>
+          <Icon className="h-6 w-6" aria-hidden />
+          <span className="mt-2 block text-[15px] font-extrabold">{tr(title)}</span>
+          <span className="block text-[13px] opacity-85">{href ? tr(sub) : tr('Coming soon')}</span>
+        </>
+      );
+      const cls = 'block min-h-[116px] rounded-[20px] p-4 text-left transition-opacity hover:opacity-90';
+      return href ? (
+        <Link key={title} href={href} className={cls} style={{ background: bg, color: ink }}>
+          {body}
+        </Link>
+      ) : (
+        <button key={title} type="button" onClick={() => setLunchSoon(true)} className={cls} style={{ background: bg, color: ink }}>
+          {body}
+        </button>
+      );
+    };
+    return (
+      <div className="mb-6">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {tile('/dashboard/kitchen/today', 'Today in the kitchen', 'What to prepare, and when', '#F1E6DA', '#4A2F24', CalendarClock)}
+          {tile('/dashboard/recipes?tab=cook', 'Cook with what I have', '3 ideas from your kitchen', '#E4EBDD', '#2C4224', ShoppingBasket)}
+          {tile('/dashboard/kitchen/guests', 'Guests', 'A menu and a plan', '#E8E1EE', '#3B2D4A', Users)}
+          {tile(null, 'Lunchboxes', '', '#EDEAE6', '#5E5048', Package)}
+        </div>
+        {lunchSoon && <p className="mt-2 text-sm font-semibold text-[#855C49]">{tr('Lunchboxes for grown-ups and children are on their way.')}</p>}
+      </div>
+    );
   }
   return (
-    <div className="mt-6 space-y-4">
-      {link('/dashboard/recipes?tab=cook', tr('Cook with what I have'), tr('Pick your meals and what you have: get 3 ideas for each.'))}
-      {link('/dashboard/kitchen/guests', tr('Guests'), tr('A menu everyone can eat, and a plan counted back from when they arrive.'))}
+    <div className="mt-6">
       <LittlePlatesCard slots={slots} />
-      <div className="flex justify-center">
-        <Link href="/dashboard/kitchen/setup" className="text-sm font-bold text-[#855C49] underline-offset-4 hover:underline">
-          {tr('Change my kitchen answers ›')}
-        </Link>
-      </div>
     </div>
   );
 }
@@ -70,6 +84,8 @@ function LittlePlatesCard({ slots }: { slots: Slot[] }) {
   const ones = useLittleOnes();
   const eating = ones.filter((o) => o.stage);
   const youngest = eating[0];
+  // Only for families with a little one; the others never see it.
+  if (!ones.length) return null;
   if (!ones.length) {
     return (
       <Link href="/dashboard/family" className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted/50">

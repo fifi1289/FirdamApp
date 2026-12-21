@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/art';
 import { Button, T } from '@/components/ui';
 import { getLang, isRTL, tr } from '@/lib/i18n';
 import { showAlert } from '@/components/firdam-alert';
@@ -150,41 +152,48 @@ export default function TodayPlanScreen() {
     ]);
   };
 
+  // Jobs ticked off today, kept on this phone until tomorrow.
+  const doneKey = `firdam.kitchen-done.${today}`;
+  const [done, setDone] = useState<string[]>([]);
+  useEffect(() => {
+    AsyncStorage.getItem(doneKey).then((v) => setDone(v ? (JSON.parse(v) as string[]) : [])).catch(() => {});
+  }, [doneKey]);
+  const toggleDone = (key: string) => {
+    const next = done.includes(key) ? done.filter((d) => d !== key) : [...done, key];
+    setDone(next);
+    AsyncStorage.setItem(doneKey, JSON.stringify(next)).catch(() => {});
+  };
+  const jobs = (plan?.items ?? []).filter((i) => i.kind === 'cook' || i.kind === 'ahead');
+  const tonightJobs = (plan?.items ?? []).filter((i) => i.kind === 'tomorrow');
+  const jobKey = (i: DayItem) => `${i.at}|${i.mealId ?? ''}|${i.title}`;
+
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.top}>
         <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/kitchen'))} style={styles.round}>
           <T size={20} weight="bold">{isRTL() ? '›' : '‹'}</T>
         </Pressable>
-        <T weight="extrabold" size={24} accessibilityRole="header">{tr('Today in the kitchen')}</T>
+        <T weight="extrabold" size={24} accessibilityRole="header" style={{ flex: 1 }}>
+          {tr('Today in the kitchen')}
+        </T>
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: remind }}
+          accessibilityLabel={tr('Remind me at each step')}
+          onPress={() => {
+            setRemind(!remind);
+            setKitchenRemindersOn(!remind);
+            showAlert(!remind ? tr('Reminders on') : tr('Reminders off'), !remind ? tr('A notification when it’s time to start each job.') : undefined);
+          }}
+          style={[styles.round, remind && { backgroundColor: colors.sage, borderColor: colors.sage }]}
+        >
+          <Icon name="bell" size={20} color={remind ? colors.white : colors.muted} />
+        </Pressable>
       </View>
       {!plan || k.loading ? (
         <ActivityIndicator color={colors.walnut} style={{ marginTop: 40 }} />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Stat label={tr('Morning')} value={minutesLabel(plan.morningMinutes)} />
-            <Stat label={tr('Evening')} value={minutesLabel(plan.eveningMinutes)} />
-            <Stat label={tr('Rest kept free')} value={plan.rest ? `${formatTime(plan.rest.from, lang)}–${formatTime(plan.rest.to, lang)}` : '—'} wide />
-          </View>
-          {tonight && !tonight.needsAI ? (
-            <Button label={tr('I’m tired tonight')} variant="secondary" onPress={tired} busy={swapping} />
-          ) : null}
-          <View style={styles.remind}>
-            <View style={{ flex: 1 }}>
-              <T weight="bold">{tr('Remind me at each step')}</T>
-              <T size={12} color={colors.muted}>{tr('A notification when it’s time to start each job.')}</T>
-            </View>
-            <Switch
-              value={remind}
-              onValueChange={(v) => {
-                setRemind(v);
-                setKitchenRemindersOn(v);
-              }}
-              trackColor={{ true: colors.sage, false: colors.line }}
-              accessibilityLabel={tr('Remind me at each step')}
-            />
-          </View>
           {guestJobs.length > 0 ? (
             <Pressable accessibilityRole="button" onPress={() => router.push('/guests')} style={styles.guests}>
               <T weight="bold" size={16}>{tr('For your guests')}</T>
@@ -210,69 +219,62 @@ export default function TodayPlanScreen() {
               <Button label={tr('Plan my week')} onPress={() => router.push('/kitchen?section=plan')} />
             </View>
           ) : (
-            plan.items.map((i, n) => (
-              <View key={`${i.at}-${n}`} style={styles.row}>
-                <T size={13} weight="bold" color={i.kind === 'prayer' ? colors.espresso : colors.muted} style={styles.time}>
-                  {formatTime(i.at, lang)}
-                </T>
-                <Item item={i} lang={lang} />
-              </View>
-            ))
+            <>
+              {jobs.length ? (
+                jobs.map((i) => <Job key={jobKey(i)} item={i} lang={lang} done={done.includes(jobKey(i))} onToggle={() => toggleDone(jobKey(i))} />)
+              ) : (
+                <T color={colors.muted}>{tr('Nothing left to cook today.')}</T>
+              )}
+              {tonightJobs.length ? (
+                <>
+                  <T weight="extrabold" size={17} style={{ marginTop: 10 }}>
+                    {tr('Tonight, for tomorrow')}
+                  </T>
+                  {tonightJobs.map((i) => (
+                    <Job key={jobKey(i)} item={i} lang={lang} done={done.includes(jobKey(i))} onToggle={() => toggleDone(jobKey(i))} />
+                  ))}
+                </>
+              ) : null}
+            </>
           )}
-          <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
-            {settings?.place ? tr('Prayer times for your saved location. Cooking times come from your kitchen answers.') : tr('Set your location to see prayer times.')}
-          </T>
-          <Pressable accessibilityRole="link" onPress={() => router.push('/kitchen-setup')} style={{ alignSelf: 'center' }}>
-            <T size={13} weight="bold" color={colors.walnut}>{tr('Change my kitchen answers')}</T>
-          </Pressable>
+          <View style={{ alignItems: 'center', gap: 14, marginTop: 12 }}>
+            {tonight && !tonight.needsAI ? (
+              <Pressable accessibilityRole="button" onPress={tired} disabled={swapping} hitSlop={8}>
+                <T size={14} weight="bold" color={colors.walnut}>{swapping ? '…' : tr('I’m tired tonight')}</T>
+              </Pressable>
+            ) : null}
+            <Pressable accessibilityRole="link" onPress={() => router.push('/kitchen-setup')} hitSlop={8}>
+              <T size={13} weight="bold" color={colors.muted}>{tr('Change my kitchen answers')}</T>
+            </Pressable>
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>
   );
 }
 
-function Stat({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
-  return (
-    <View style={[styles.stat, wide && { flex: 1.3 }]}>
-      <T size={11} weight="bold" color={colors.muted}>{label}</T>
-      <T size={17} weight="extrabold" numberOfLines={1}>{value}</T>
-    </View>
-  );
-}
-
-function Item({ item: i, lang }: { item: DayItem; lang: string }) {
-  if (i.kind === 'prayer') {
-    return (
-      <View style={styles.prayer}>
-        <T weight="bold" color={colors.white}>☾  {tr(i.title)}</T>
-      </View>
-    );
-  }
-  if (i.kind === 'home') {
-    return (
-      <View style={styles.home}>
-        <T weight="semibold" color={colors.muted}>
-          {tr(i.title)}
-          {i.until ? ` · ${tr('until {0}', [formatTime(i.until, lang)])}` : ''}
-        </T>
-      </View>
-    );
-  }
-  const when = i.kind === 'tomorrow' ? tr('For tomorrow') : i.kind === 'ahead' ? tr('Get ahead') : null;
+/** One job: when to start, the dish, how long, and a tick when it's done. */
+function Job({ item: i, lang, done, onToggle }: { item: DayItem; lang: string; done: boolean; onToggle: () => void }) {
   const open = () => (i.mealId && /^[0-9a-f-]{36}$/.test(i.mealId) ? router.push({ pathname: '/recipe/[id]', params: { id: i.mealId } }) : router.push('/kitchen?section=plan'));
   return (
-    <Pressable accessibilityRole="button" onPress={open} style={styles.task}>
-      {i.image ? <Image source={{ uri: i.image }} style={styles.photo} /> : <View style={[styles.photo, { backgroundColor: colors.tint }]} />}
-      <View style={{ flex: 1 }}>
-        {when && <T size={11} weight="bold" color={colors.sage}>{when}</T>}
-        <T weight="bold" size={15}>{itemTitle(i)}</T>
-        <T size={13} color={colors.muted} numberOfLines={1}>{tr(i.name ?? '')}</T>
-        {i.readyAt ? <T size={12} weight="semibold" color={colors.brickText}>{tr('Ready around {0}. Next time, cook it the evening before.', [formatTime(i.readyAt, lang)])}</T> : null}
-        {i.keeps?.hours ? <T size={12} color={colors.muted}>{tr('Keeps up to {0} h in the fridge', [i.keeps.hours])}</T> : null}
-        {i.keeps?.days ? <T size={12} color={colors.muted}>{tr('Keeps up to {0} days in the fridge', [i.keeps.days])}</T> : null}
-      </View>
-      {i.minutes ? <T size={13} weight="bold" color={colors.sage}>{minutesLabel(i.minutes)}</T> : null}
-    </Pressable>
+    <View style={[styles.task, done && { opacity: 0.55 }]}>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={itemTitle(i)} onPress={onToggle} hitSlop={8} style={[styles.tick, done && styles.tickOn]}>
+        {done ? <T size={14} weight="bold" color={colors.white}>✓</T> : null}
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={open} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T size={12.5} weight="bold" color={colors.sage}>
+            {i.kind === 'tomorrow' ? tr('Tonight') : tr('Start at {0}', [formatTime(i.at, lang)])}
+            {i.minutes ? ` · ${minutesLabel(i.minutes)}` : ''}
+          </T>
+          <T weight="bold" size={15} style={done ? { textDecorationLine: 'line-through' } : undefined}>
+            {itemTitle(i)}
+          </T>
+          <T size={13} color={colors.muted} numberOfLines={1}>{tr(i.name ?? '')}</T>
+        </View>
+        {i.image ? <Image source={{ uri: i.image }} style={styles.photo} /> : null}
+      </Pressable>
+    </View>
   );
 }
 
@@ -287,7 +289,9 @@ const styles = StyleSheet.create({
   time: { width: 64, textAlign: 'right', paddingTop: 12 },
   prayer: { flex: 1, backgroundColor: colors.espresso, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14 },
   home: { flex: 1, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.gold, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14 },
-  task: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.lg, padding: 10 },
+  task: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.lg, padding: 12 },
+  tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.sand, alignItems: 'center', justifyContent: 'center' },
+  tickOn: { backgroundColor: colors.sage, borderColor: colors.sage },
   photo: { width: 52, height: 52, borderRadius: 12 },
   remind: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, padding: 12 },
   empty: { gap: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 20 },

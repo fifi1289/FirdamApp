@@ -122,6 +122,8 @@ export function planDay(input: {
     return at;
   };
 
+  // The index of each meal's last step in `items`, with when it is eaten, to say "ready at" after sequencing.
+  const eatAtOf = new Map<number, number>();
   const sorted = [...meals].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
   for (const m of sorted) {
     const eatAt = times[m.type] ?? 18 * 60 + 30;
@@ -153,25 +155,29 @@ export function planDay(input: {
     } else if (workDay && eatAt <= leave) {
       startAt = Math.max(leave - 60, eatAt - lastMinutes);
     }
-    const readyAt = startAt + lastMinutes > eatAt + 5 ? fromMinutes(startAt + lastMinutes) : undefined;
 
-    // Parts that can be done ahead go in the morning slot (if they fit and keep until dinner).
+    // Parts that can be done ahead go in the morning slot (if they fit and keep until the meal).
+    // The others are done just before the last step, in recipe order, counted back from it.
+    const sameSession: Stage[] = [];
     for (const s of ahead) {
       const hoursUntil = (startAt - (leave - s.minutes)) / 60;
       if (workDay && slots.morning && s.minutes <= slots.morningMinutes && hoursUntil <= s.aheadHours && startAt > leave) {
         items.push({ at: fromMinutes(leave - s.minutes - 5), kind: 'ahead', title: s.label, name: m.name, minutes: s.minutes, mealType: m.type, mealId: m.id, image: m.image, keeps: { hours: s.aheadHours } });
         morning += s.minutes;
-      } else {
-        items.push({ at: fromMinutes(Math.max(homeFrom, startAt - s.minutes)), kind: 'ahead', title: s.label, name: m.name, minutes: s.minutes, mealType: m.type, mealId: m.id, image: m.image });
-        if (startAt > (workDay ? back : 0)) evening += s.minutes;
-      }
+      } else sameSession.push(s);
     }
+    let chainStart = startAt - sameSession.reduce((n, s) => n + s.minutes + Math.round((s.restHours ?? 0) * 60), 0);
+    for (const s of sameSession) {
+      items.push({ at: fromMinutes(Math.max(workDay && startAt > leave ? homeFrom : 0, chainStart)), kind: 'cook', title: s.label, name: m.name, minutes: s.minutes, mealType: m.type, mealId: m.id, image: m.image });
+      chainStart += s.minutes + Math.round((s.restHours ?? 0) * 60);
+      if (startAt > (workDay ? back : 0)) evening += s.minutes;
+    }
+    eatAtOf.set(items.length, eatAt);
     items.push({
       at: fromMinutes(startAt),
       kind: 'cook',
-      title: ahead.length ? 'Finish' : 'Cook',
+      title: ahead.length ? (sameSession.length ? 'Finish and serve' : 'Finish') : 'Cook',
       name: m.name,
-      readyAt,
       minutes: ahead.length ? lastMinutes : total(m),
       mealType: m.type,
       mealId: m.id,
@@ -225,6 +231,24 @@ export function planDay(input: {
     finish = Math.max(5, finish);
     items.push({ at: atEvening(finish), kind: 'tomorrow', title: 'Make tomorrow’s suhoor', name: suhoor.name, minutes: finish, mealType: 'suhoor', mealId: suhoor.id, image: suhoor.image });
     evening += finish;
+  }
+
+  // One cook does one thing at a time: jobs keep their order (by time, then the order they were
+  // added, which keeps each recipe's steps in order) and each starts when the one before ends.
+  const lastSteps = new Set(eatAtOf.keys());
+  const jobs = items
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => item.kind !== 'home' && item.kind !== 'prayer')
+    .sort((a, b) => toMinutes(a.item.at) - toMinutes(b.item.at) || a.index - b.index);
+  let cursor = 0;
+  for (const { item, index } of jobs) {
+    const start = Math.max(toMinutes(item.at), cursor);
+    item.at = fromMinutes(start);
+    cursor = start + (item.minutes ?? 0);
+    if (lastSteps.has(index)) {
+      const eatAt = eatAtOf.get(index)!;
+      item.readyAt = cursor > eatAt + 5 ? fromMinutes(cursor) : undefined;
+    }
   }
 
   for (const [k, label] of Object.entries(PRAYER_LABEL) as [keyof DayPrayers, string][]) {

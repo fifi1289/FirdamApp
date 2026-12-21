@@ -2766,4 +2766,5 @@ export const FR: Record<string, string> = {
   "Zucchini": "Courgettes",
   "free from {0}.": "sans {0}.",
   "{0} adults, {1} children": "{0} adultes, {1} enfants",
+  "Finish and serve": "Terminer et servir",
 };

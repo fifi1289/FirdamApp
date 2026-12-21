@@ -4552,4 +4552,5 @@ export const AR: Record<string, string> = {
   "Zucchini": "كوسا",
   "free from {0}.": "خالٍ من {0}.",
   "{0} adults, {1} children": "{0} بالغين، {1} أطفال",
+  "Finish and serve": "أكمل وقدّم",
 };

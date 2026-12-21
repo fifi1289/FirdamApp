@@ -9,6 +9,7 @@ import { isRTL, tr } from '@/lib/i18n';
 import { checkRecipe, fitsDiets, ingredientNames, isSafeFor, loadRecipes, recipeImage, totalMinutes, type RecipeRow } from '@/lib/kitchen';
 import { useKitchen } from '@/lib/kitchen-store';
 import { sameFood } from '@/shared/kitchen-items';
+import { SOFT_DIETS } from '@/shared/plan-core';
 import { CUISINE_CHOICES, dislikedIngredient, type Choice } from '@/shared/setup-core';
 import { GUIDE_MEALS, GUIDE_MEAL_LABEL, HAVE_CHOICES, assumedStaple, countUses, guideMealOf, isBrunch, pickIdeas, type GuideCandidate, type GuideMeal } from '@/shared/cook-guide';
 import { formatAmount, isBasic } from '@/shared/pantry-units';
@@ -37,7 +38,8 @@ export default function CookGuideScreen() {
   }, []);
 
   const allergies = k.prefs?.allergies ?? [];
-  const diets = k.prefs?.dietaryPreferences ?? [];
+  // Soft wishes (high-protein, low-sugar…) only sort the ideas; firm diets (vegetarian…) filter them.
+  const diets = (k.prefs?.dietaryPreferences ?? []).filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
   const dislikes = (k.prefs as { dislikes?: string[] } | null)?.dislikes ?? [];
   const usual = useMemo(() => Array.from(new Set(Object.values(k.prefs?.cuisinePreferences ?? {}).flat())), [k.prefs]);
   const portions = k.household?.portions ?? 2;

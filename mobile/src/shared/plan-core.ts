@@ -499,7 +499,7 @@ export function normalizePlan(data: Record<string, unknown>): GeneratedMealPlan 
 
 // Preferences that can be relaxed for a swap when nothing else fits. Allergies,
 // halal and choices like vegetarian or vegan are never relaxed.
-const SOFT_DIETS = ['high-protein', 'low-carb', 'low-sugar', 'low-fat', 'kid-friendly', 'healthy'];
+export const SOFT_DIETS = ['high-protein', 'low-carb', 'low-sugar', 'low-fat', 'kid-friendly', 'healthy'];
 const NEAR_TYPES: Record<string, string[]> = {
   brunch: ['breakfast'],
   dinner: ['lunch'],

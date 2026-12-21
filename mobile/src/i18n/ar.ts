@@ -2880,4 +2880,5 @@ export const AR: Record<string, string> = {
   'Quran class': 'حلقة القرآن',
   'Work from home': 'العمل من المنزل',
   'Kitchen · Meal plan': 'المطبخ · خطة الوجبات',
+  'Change my kitchen answers ›': 'تعديل إجاباتي عن المطبخ ›',
 };

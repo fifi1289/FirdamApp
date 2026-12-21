@@ -6,9 +6,8 @@ import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /** Meal plan sections: family meals and the children's school lunchboxes (same as the app). */
-export function MealsTabs({ active }: { active: 'kitchen' | 'meals' | 'lunchbox' }) {
+export function MealsTabs({ active }: { active: 'meals' | 'lunchbox' }) {
   const tabs = [
-    { key: 'kitchen', href: '/dashboard/kitchen', label: tr('Kitchen') },
     { key: 'meals', href: '/dashboard/meals', label: tr('Family meals') },
     { key: 'lunchbox', href: '/dashboard/lunchbox', label: tr('School lunchboxes') },
   ] as const;

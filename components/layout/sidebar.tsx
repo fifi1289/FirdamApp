@@ -45,7 +45,7 @@ const toNav = (m: LifeModule): NavItem => ({
 });
 
 /** Meal plan, recipes, shopping and pantry all live inside Kitchen, as tabs. */
-const KITCHEN_PATHS = ['/dashboard/kitchen', ...mainModules.map((m) => m.href)];
+const KITCHEN_PATHS = ['/dashboard/kitchen', '/dashboard/lunchbox', ...mainModules.map((m) => m.href)];
 const mainNav: NavItem[] = [
   { label: 'Home', href: '/dashboard', icon: LayoutDashboard },
   { label: 'Kitchen', href: '/dashboard/kitchen', icon: ChefHat },

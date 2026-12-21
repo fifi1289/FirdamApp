@@ -6,6 +6,8 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { ReminderManager } from '@/components/reminders/reminder-manager';
+import { KitchenTabs, isKitchenPath } from '@/features/kitchen/kitchen-tabs';
+import { usePathname } from 'next/navigation';
 import { startRecipeTranslations, useRecipeTranslationsVersion } from '@/features/recipes/recipe-i18n';
 
 interface AppShellProps {
@@ -17,6 +19,7 @@ export function AppShell({ children }: AppShellProps) {
   // French / Arabic recipe and food names: the page redraws once they arrive.
   React.useEffect(() => startRecipeTranslations(), []);
   const recipeWords = useRecipeTranslationsVersion();
+  const pathname = usePathname() ?? '';
 
   return (
     <div className="flex min-h-screen w-full bg-background">
@@ -37,6 +40,7 @@ export function AppShell({ children }: AppShellProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenuClick={() => setMobileOpen(true)} />
         <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
+          {isKitchenPath(pathname) && <KitchenTabs />}
           <React.Fragment key={recipeWords}>{children}</React.Fragment>
         </main>
       </div>

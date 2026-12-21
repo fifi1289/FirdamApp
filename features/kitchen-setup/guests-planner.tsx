@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, RefreshCw, Users } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,7 +13,6 @@ import {
   COURSES,
   COURSE_LABEL,
   EMPTY_GUESTS,
-  brunchPreset,
   cuisinesForCourse,
   GUEST_NEEDS,
   OCCASIONS,
@@ -207,22 +206,6 @@ export function GuestsPlanner() {
     setRounds({});
     setStep('when');
   };
-  const startBrunch = () => {
-    const children = household?.children ?? 0;
-    setE(brunchPreset({ adults: Math.max(1, (household?.people ?? 2) - children), children }));
-    setOpenId(null);
-    setMenu(null);
-    setRounds({});
-    setStep('when');
-  };
-  // Opened from "Weekend brunch" on the kitchen page.
-  const brunchDone = useRef(false);
-  useEffect(() => {
-    if (brunchDone.current || !household || typeof window === 'undefined' || new URLSearchParams(window.location.search).get('brunch') !== '1') return;
-    brunchDone.current = true;
-    startBrunch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [household]);
   const open = (s: Saved) => {
     setE(s.event);
     setMenu(s.menu);
@@ -303,9 +286,6 @@ export function GuestsPlanner() {
       <div className="mx-auto max-w-xl space-y-4">
         <Button className="h-12 w-full" onClick={start}>
           <Users className="mr-2 h-4 w-4" /> {tr('Plan for guests')}
-        </Button>
-        <Button variant="outline" className="h-12 w-full" onClick={startBrunch}>
-          {tr('Weekend brunch for the family')}
         </Button>
         {saved === null ? (
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-label={tr('Loading')} />

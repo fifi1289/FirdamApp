@@ -1,3 +1,4 @@
+import { isBrunch } from '@/shared/cook-guide';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -24,8 +25,8 @@ function matchesQuery(r: RecipeRow, q: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
-const MEALS = ['breakfast', 'lunch', 'dinner', 'snack', 'dessert'] as const;
-const MEAL_LABEL: Record<(typeof MEALS)[number], string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', dessert: 'Dessert' };
+const MEALS = ['breakfast', 'brunch', 'lunch', 'dinner', 'snack', 'dessert'] as const;
+const MEAL_LABEL: Record<(typeof MEALS)[number], string> = { breakfast: 'Breakfast', brunch: 'Brunch', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', dessert: 'Dessert' };
 const DIETS = ['Vegetarian', 'Vegan', 'Pescatarian', 'Gluten-free', 'Dairy-free', 'Low-carb', 'High-protein', 'Low-sugar', 'Low-sodium', 'Low-cholesterol', 'Kid-friendly'];
 
 /** Recipes shown per page; "Show more" adds the next page. */
@@ -85,7 +86,13 @@ export function RecipesView({ use, allow, except }: { use?: string; allow?: stri
       .filter((r) => matchesQuery(r, q))
       .filter((r) => !filters.has('safe') || (isSafeFor(r, allergies) && (relaxed || fitsDiets(r, diets))))
       .filter((r) => !filters.has('quick') || totalMinutes(r) <= 30)
-      .filter((r) => !meal || (r.meal_type?.name ?? '').toLowerCase().includes(meal))
+      .filter((r) =>
+        !meal
+          ? true
+          : meal === 'brunch'
+            ? isBrunch(r.meal_type?.name, (r.recipe_tags ?? []).map((t) => t.tag?.name ?? ''), totalMinutes(r))
+            : (r.meal_type?.name ?? '').toLowerCase().includes(meal),
+      )
       .filter((r) => !cuisine || r.cuisine?.name === cuisine)
       .filter((r) => !diet || fitsDiets(r, [diet]))
       .filter((r) => !food || r.recipe_ingredients.some((x) => !!x.ingredient?.name && sameFood(food, x.ingredient.name)))

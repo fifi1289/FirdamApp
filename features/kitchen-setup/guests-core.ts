@@ -6,13 +6,13 @@
 import type { StoredStage } from './day-plan';
 
 export const OCCASIONS = [
-  { key: 'brunch', label: 'Brunch' },
   { key: 'lunch', label: 'Lunch' },
   { key: 'dinner', label: 'Dinner' },
   { key: 'iftar', label: 'Iftar' },
   { key: 'tea', label: 'Tea & sweets' },
 ] as const;
-export type Occasion = (typeof OCCASIONS)[number]['key'];
+/** 'brunch' only in visits saved before brunch became a recipe category. */
+export type Occasion = (typeof OCCASIONS)[number]['key'] | 'brunch';
 
 export const COURSES = [
   { key: 'starter', label: 'Starter' },
@@ -60,20 +60,6 @@ export type GuestEvent = {
 };
 
 export const EMPTY_GUESTS: GuestEvent = { date: '', time: '18:00', occasions: ['dinner'], adults: 6, children: 0, allergies: [], needs: [], courses: ['starter', 'main', 'side', 'dessert'], cuisines: [] };
-
-/** The next Saturday (or today if it's the weekend and still morning), for "Weekend brunch". */
-export function nextWeekendDay(now = new Date()): string {
-  const d = new Date(now);
-  const day = d.getDay();
-  const morning = d.getHours() < 9;
-  if (!((day === 6 || day === 0) && morning)) d.setDate(d.getDate() + ((6 - day + 7) % 7 || 7));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** Weekend brunch for the family: the Guests flow, filled in. */
-export function brunchPreset(family: { adults: number; children: number }, now = new Date()): GuestEvent {
-  return { ...EMPTY_GUESTS, date: nextWeekendDay(now), time: '10:30', occasions: ['brunch'], adults: Math.max(1, family.adults), children: family.children, courses: ['main', 'side', 'drinks'] };
-}
 
 /** Portions to cook: children 12 and under eat about ¾ of an adult portion. */
 export const guestPortions = (e: Pick<GuestEvent, 'adults' | 'children'>) => e.adults + e.children * 0.75;

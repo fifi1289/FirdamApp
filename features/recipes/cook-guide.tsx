@@ -17,6 +17,7 @@ import {
   assumedStaple,
   countUses,
   guideMealOf,
+  isBrunch,
   pickIdeas,
   type GuideAnswers,
   type GuideCandidate,
@@ -100,6 +101,7 @@ export function CookGuide({ recipes }: { recipes: RecipeSummary[] }) {
         key: r.key,
         name: r.name,
         meal: guideMealOf(r.mealTypeName ?? r.mealType, r.dessert),
+        brunch: isBrunch(r.mealTypeName ?? r.mealType, [], totalMinutes(r)),
         cuisine: r.cuisine,
         minutes: totalMinutes(r),
       };

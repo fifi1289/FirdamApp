@@ -35,15 +35,17 @@ import {
 } from '@/features/recipes/recipe-api';
 import { useRecipeFavorites } from '@/features/recipes/use-favorites';
 import { CookGuide } from '@/features/recipes/cook-guide';
+import { isBrunch } from '@/features/kitchen-setup/cook-guide';
 import { sameAllergy } from '@/lib/recipes/allergens';
 import { tr, trn } from '@/lib/i18n';
 import { sameFood } from '@/supabase/functions/_shared/kitchen-items';
 
 type Tab = 'all' | 'cook' | 'favorites' | 'mine';
 
-const MEAL_FILTERS: { value: MealTypeKey | 'all' | 'dessert'; label: string }[] = [
+const MEAL_FILTERS: { value: MealTypeKey | 'all' | 'dessert' | 'brunch'; label: string }[] = [
   { value: 'all', label: 'Any meal' },
   { value: 'breakfast', label: 'Breakfast' },
+  { value: 'brunch', label: 'Brunch' },
   { value: 'lunch', label: 'Lunch' },
   { value: 'dinner', label: 'Dinner' },
   { value: 'snack', label: 'Snacks' },
@@ -157,7 +159,7 @@ export function RecipesDashboard() {
     if (new URLSearchParams(window.location.search).get('tab') === 'cook') setTab('cook');
   }, []);
   const [query, setQuery] = useState('');
-  const [meal, setMeal] = useState<MealTypeKey | 'all' | 'dessert'>('all');
+  const [meal, setMeal] = useState<MealTypeKey | 'all' | 'dessert' | 'brunch'>('all');
   const [cuisine, setCuisine] = useState('all');
   const [time, setTime] = useState('any');
   const [freeFrom, setFreeFrom] = useState<string[]>([]);
@@ -221,7 +223,9 @@ export function RecipesDashboard() {
     return recipes.filter((r) => {
       if (tab === 'favorites' && !favorites.has(r.key)) return false;
       if (tab === 'mine' && r.source !== 'mine') return false;
-      if (meal === 'dessert' ? !r.dessert : meal !== 'all' && (r.mealType !== meal || (meal === 'snack' && r.dessert))) return false;
+      if (meal === 'brunch') {
+        if (!isBrunch(r.mealTypeName ?? r.mealType, facts?.get(r.key)?.tags ?? [], totalMinutes(r))) return false;
+      } else if (meal === 'dessert' ? !r.dessert : meal !== 'all' && (r.mealType !== meal || (meal === 'snack' && r.dessert))) return false;
       if (cuisine !== 'all' && r.cuisine !== cuisine) return false;
       if (time !== 'any' && totalMinutes(r) > Number(time)) return false;
       if (q) {
@@ -337,7 +341,7 @@ export function RecipesDashboard() {
             aria-label={tr('Search recipes')}
           />
         </div>
-        <Select value={meal} onValueChange={(v) => setMeal(v as MealTypeKey | 'all' | 'dessert')}>
+        <Select value={meal} onValueChange={(v) => setMeal(v as MealTypeKey | 'all' | 'dessert' | 'brunch')}>
           <SelectTrigger className="md:w-[170px]" aria-label={tr('Meal')}>
             <SelectValue />
           </SelectTrigger>

@@ -10,7 +10,7 @@ import { checkRecipe, fitsDiets, ingredientNames, isSafeFor, loadRecipes, recipe
 import { useKitchen } from '@/lib/kitchen-store';
 import { sameFood } from '@/shared/kitchen-items';
 import { CUISINE_CHOICES, dislikedIngredient, type Choice } from '@/shared/setup-core';
-import { GUIDE_MEALS, GUIDE_MEAL_LABEL, HAVE_CHOICES, assumedStaple, countUses, guideMealOf, pickIdeas, type GuideCandidate, type GuideMeal } from '@/shared/cook-guide';
+import { GUIDE_MEALS, GUIDE_MEAL_LABEL, HAVE_CHOICES, assumedStaple, countUses, guideMealOf, isBrunch, pickIdeas, type GuideCandidate, type GuideMeal } from '@/shared/cook-guide';
 import { formatAmount, isBasic } from '@/shared/pantry-units';
 import { colors, radius } from '@/theme';
 
@@ -59,7 +59,14 @@ export default function CookGuideScreen() {
       const names = ingredientNames(r);
       if (dislikes.length && dislikedIngredient(names, dislikes)) continue;
       byId.set(r.id, r);
-      const c: GuideCandidate = { key: r.id, name: r.name, meal: guideMealOf(r.meal_type?.name), cuisine: r.cuisine?.name ?? null, minutes: totalMinutes(r) };
+      const c: GuideCandidate = {
+        key: r.id,
+        name: r.name,
+        meal: guideMealOf(r.meal_type?.name),
+        brunch: isBrunch(r.meal_type?.name, (r.recipe_tags ?? []).map((t) => t.tag?.name ?? ''), totalMinutes(r)),
+        cuisine: r.cuisine?.name ?? null,
+        minutes: totalMinutes(r),
+      };
       if (answeredHave && names.length) {
         const check = checkRecipe(r, stock, portions);
         checks.set(r.id, check);

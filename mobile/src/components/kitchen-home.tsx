@@ -75,13 +75,6 @@ export function KitchenHome({ onOpen }: { onOpen: (s: Section) => void }) {
         </View>
         <T size={20} weight="bold" color={colors.muted}>›</T>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/guests', params: { brunch: '1' } })} style={styles.todayLink}>
-        <View style={{ flex: 1 }}>
-          <T weight="bold" size={16}>{tr('Weekend brunch')}</T>
-          <T size={13} color={colors.muted}>{tr('Brunch for the family on Saturday, planned back from the time you eat.')}</T>
-        </View>
-        <T size={20} weight="bold" color={colors.muted}>›</T>
-      </Pressable>
       <Pressable accessibilityRole="link" onPress={() => router.push('/kitchen-setup')} hitSlop={8} style={{ alignSelf: 'flex-end' }}>
         <T size={13} weight="bold" color={colors.muted}>{tr('Change my kitchen answers')}</T>
       </Pressable>

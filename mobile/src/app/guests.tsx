@@ -1,6 +1,6 @@
 import { sameFood } from '@/shared/kitchen-items';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,7 +17,6 @@ import {
   COURSES,
   COURSE_LABEL,
   EMPTY_GUESTS,
-  brunchPreset,
   cuisinesForCourse,
   GUEST_NEEDS,
   OCCASIONS,
@@ -59,7 +58,6 @@ function fromRow(r: any): Saved {
 /** Guests: when, who, which courses, then a menu and a plan counted back from the arrival. Same as firdam.com/dashboard/kitchen/guests. */
 export default function GuestsScreen() {
   const k = useKitchen();
-  const params = useLocalSearchParams<{ brunch?: string }>();
   const lang = getLang();
   const [step, setStep] = useState<Step>('list');
   const [saved, setSaved] = useState<Saved[] | null>(null);
@@ -219,22 +217,6 @@ export default function GuestsScreen() {
     setRounds({});
     setStep('when');
   };
-  const startBrunch = () => {
-    const children = k.household?.children ?? 0;
-    setE(brunchPreset({ adults: Math.max(1, (k.household?.people ?? 2) - children), children }));
-    setOpenId(null);
-    setMenu(null);
-    setRounds({});
-    setStep('when');
-  };
-  // Opened from "Weekend brunch" on the kitchen screen.
-  const brunchDone = useRef(false);
-  useEffect(() => {
-    if (params.brunch !== '1' || brunchDone.current) return;
-    brunchDone.current = true;
-    startBrunch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.brunch]);
   const open = (s: Saved) => {
     setE(s.event);
     setMenu(s.menu);
@@ -512,10 +494,7 @@ export default function GuestsScreen() {
 
       <View style={styles.footer}>
         {step === 'list' && (
-          <View style={{ gap: 8 }}>
-            <Button label={tr('Plan for guests')} onPress={start} />
-            <Button label={tr('Weekend brunch for the family')} variant="secondary" onPress={startBrunch} />
-          </View>
+          <Button label={tr('Plan for guests')} onPress={start} />
         )}
         {step === 'when' && <Button label={tr('Next')} onPress={() => setStep('who')} disabled={!e.date || !e.occasions.length} />}
         {step === 'who' && <Button label={tr('Next')} onPress={() => setStep('menu')} disabled={e.adults + e.children === 0} />}

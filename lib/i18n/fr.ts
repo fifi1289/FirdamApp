@@ -4478,4 +4478,5 @@ export const FR: Record<string, string> = {
   "Same as the menu": "Comme le menu",
   "No {0} dish for this course in Firdam yet. Pick another cuisine for it.": "Pas encore de plat {0} pour ce service dans Firdam. Choisissez une autre cuisine.",
   "No dish fits this course yet.": "Aucun plat ne convient encore à ce service.",
+  "All on your shopping list ✓": "Tout est sur votre liste de courses ✓",
 };

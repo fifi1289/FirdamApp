@@ -4560,4 +4560,5 @@ export const AR: Record<string, string> = {
   "Same as the menu": "مثل القائمة",
   "No {0} dish for this course in Firdam yet. Pick another cuisine for it.": "لا يوجد بعد طبق {0} لهذا الصنف في فِردام. اختر مطبخًا آخر له.",
   "No dish fits this course yet.": "لا يوجد طبق يناسب هذا الصنف بعد.",
+  "All on your shopping list ✓": "كل شيء في قائمة التسوق ✓",
 };

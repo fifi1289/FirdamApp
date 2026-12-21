@@ -1,3 +1,4 @@
+import { sameFood } from '@/shared/kitchen-items';
 import { router, useLocalSearchParams } from 'expo-router';
 import { sameAllergy } from '@/shared/allergens';
 import { useEffect, useMemo, useState } from 'react';
@@ -74,6 +75,8 @@ export default function RecipeScreen() {
   const portions = k.household?.portions ?? 2;
   const check = useMemo(() => (recipe ? checkRecipe(recipe, k.pantry, portions) : null), [recipe, k.pantry, portions]);
   const toBuy = check?.lines.filter((l) => l.status === 'missing' || l.status === 'short') ?? [];
+  // What isn't on the shopping list yet: the button never adds a food twice.
+  const toAdd = toBuy.filter((l) => !k.items.some((i) => !i.checked && sameFood(i.name, l.need.name)));
   const allergies = k.prefs?.allergies ?? [];
 
   if (recipe === undefined) {
@@ -112,7 +115,7 @@ export default function RecipeScreen() {
     try {
       const added = await addShoppingItems(
         k.listId,
-        toBuy.map((l) => l.shortfall ?? { name: l.need.name, quantity: l.scaled, unit: l.need.unit }),
+        toAdd.map((l) => l.shortfall ?? { name: l.need.name, quantity: l.scaled, unit: l.need.unit }),
         k.items
       );
       await refreshShopping();
@@ -264,7 +267,12 @@ export default function RecipeScreen() {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         {toBuy.length ? (
-          <Button label={added ? tr('Added to Shopping') : k.pantry.length ? tr('Add {0} missing to Shopping', [toBuy.length]) : tr('Add {0} ingredients to Shopping', [toBuy.length])} onPress={addMissing} busy={adding} disabled={added} />
+          <Button
+            label={added ? tr('Added to Shopping') : !toAdd.length ? tr('All on your shopping list ✓') : k.pantry.length ? tr('Add {0} missing to Shopping', [toAdd.length]) : tr('Add {0} ingredients to Shopping', [toAdd.length])}
+            onPress={addMissing}
+            busy={adding}
+            disabled={added || !toAdd.length}
+          />
         ) : (
           <Button label={tr('All set — enjoy cooking')} variant="secondary" onPress={() => router.back()} />
         )}

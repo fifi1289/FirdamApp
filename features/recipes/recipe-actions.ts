@@ -1,4 +1,5 @@
 'use client';
+import { sameFood } from '@/supabase/functions/_shared/kitchen-items';
 
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { DEFAULT_PREFERENCES } from '@/features/meals/meals-config';
@@ -116,7 +117,16 @@ export async function addRecipeToPlan(
   return { created: !existing };
 }
 
-/** Adds a recipe's ingredients (scaled) to the user's first shopping list. */
+
+/** Names already waiting on the list (not ticked off), so nothing is added twice. */
+async function namesOnList(listId: string): Promise<string[]> {
+  const supabase = createSupabaseBrowserClient();
+  const { data } = await supabase.from('grocery_items').select('name').eq('list_id', listId).eq('checked', false);
+  return (data ?? []).map((d: { name: string }) => d.name);
+}
+const alreadyOn = (on: string[], name: string) => on.some((n) => sameFood(n, name));
+
+/** Adds a recipe's ingredients (scaled) to the user's first shopping list, skipping what is already on it. */
 export async function addRecipeToShopping(recipe: RecipeDetail, servings: number): Promise<number> {
   const supabase = createSupabaseBrowserClient();
   const factor = servings / (recipe.servings || servings || 1);
@@ -135,8 +145,9 @@ export async function addRecipeToShopping(recipe: RecipeDetail, servings: number
     if (error) throw error;
     listId = created.id;
   }
+  const on = await namesOnList(listId!);
   const rows = recipe.ingredients
-    .filter((i) => !i.optional)
+    .filter((i) => !i.optional && !alreadyOn(on, i.name))
     .map((i) => ({
       list_id: listId!,
       name: i.name,
@@ -196,7 +207,8 @@ export async function addAmountsToShopping(
     if (error) throw error;
     listId = created.id;
   }
-  const rows = items.map((i) => ({
+  const on = await namesOnList(listId!);
+  const rows = items.filter((i) => !alreadyOn(on, i.name)).map((i) => ({
     list_id: listId!,
     name: i.name,
     quantity: i.quantity,

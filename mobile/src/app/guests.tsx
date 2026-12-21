@@ -1,3 +1,4 @@
+import { sameFood } from '@/shared/kitchen-items';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -161,9 +162,13 @@ export default function GuestsScreen() {
     setE((cur) => ({ ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) }));
   const toggle = <V extends string>(list: V[], key: V) => (list.includes(key) ? list.filter((x) => x !== key) : [...list, key]);
 
+  const toAddCount = shortfalls.filter((x) => !k.items.some((i) => !i.checked && sameFood(i.name, x.name))).length;
+
   const toShopping = async () => {
     if (!k.listId || !shortfalls.length) return 0;
-    const n = await addShoppingItems(k.listId, shortfalls, k.items);
+    const fresh = shortfalls.filter((x) => !k.items.some((i) => !i.checked && sameFood(i.name, x.name)));
+    if (!fresh.length) return 0;
+    const n = await addShoppingItems(k.listId, fresh, k.items);
     await refreshShopping();
     return n;
   };
@@ -516,11 +521,11 @@ export default function GuestsScreen() {
         {step === 'who' && <Button label={tr('Next')} onPress={() => setStep('menu')} disabled={e.adults + e.children === 0} />}
         {step === 'menu' && <Button label={tr('Make my plan')} onPress={() => (setRounds({}), setStep('plan'))} disabled={!e.courses.length} />}
         {step === 'plan' && menu && menu.length > 0 && !openId && (
-          <Button label={shortfalls.length ? tr('Save and add {0} things to Shopping', [shortfalls.length]) : tr('Save my guest plan')} onPress={save} busy={busy} />
+          <Button label={toAddCount ? tr('Save and add {0} things to Shopping', [toAddCount]) : tr('Save my guest plan')} onPress={save} busy={busy} />
         )}
-        {step === 'plan' && openId && shortfalls.length > 0 && (
+        {step === 'plan' && openId && toAddCount > 0 && (
           <Button
-            label={tr('Add {0} things to Shopping', [shortfalls.length])}
+            label={tr('Add {0} things to Shopping', [toAddCount])}
             variant="secondary"
             busy={busy}
             onPress={async () => {

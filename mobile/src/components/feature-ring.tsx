@@ -11,6 +11,7 @@ import { HOME_FEATURES, ringPoint, type HomeFeatureId } from '@/shared/home-feat
 import { colors } from '@/theme';
 
 export const FEATURE_ICONS: Record<HomeFeatureId, IconName> = {
+  ramadan: 'fasting',
   prayer: 'prayer',
   qibla: 'qibla',
   quran: 'quran',

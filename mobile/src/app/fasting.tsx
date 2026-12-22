@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/kitchen-ui';
@@ -11,17 +12,20 @@ import { askForAlerts } from '@/lib/adhan-alerts';
 import { scheduleEventAlerts } from '@/lib/event-alerts';
 import { getFastingPrefs, setFastingPrefs, upcomingFasts, type FastingPrefs } from '@/lib/fasting';
 import { iso, parseISODate, type FastingDay } from '@/shared/calendar-core';
-import { insideRamadan, isoDate, nextRamadan } from '@/shared/makeup-core';
+import { nextRamadan } from '@/shared/makeup-core';
 import { colors } from '@/theme';
 import { locale, tr } from '@/lib/i18n';
 
-/** Sunnah fasts: the recommended fasting days coming up, with a suhoor reminder. Ramadan joins here later. */
+/**
+ * Ramadan: the countdown, days to make up, and (until after Eid) Quran & duas and the zakat
+ * calculator one tap away; the Sunnah fasts sit in the second tab.
+ */
 export default function Fasting() {
   const [prefs, setPrefs] = useState<FastingPrefs | null>(null);
   const [days, setDays] = useState<FastingDay[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // Two tabs keep the page short: Sunnah fasts, and Ramadan (with days to make up).
-  const [tab, setTab] = useState<'sunnah' | 'ramadan'>(insideRamadan(isoDate(new Date())) ? 'ramadan' : 'sunnah');
+  const [tab, setTab] = useState<'sunnah' | 'ramadan'>('ramadan');
   const next = nextRamadan();
 
   const load = useCallback((p: FastingPrefs) => {
@@ -65,15 +69,15 @@ export default function Fasting() {
           <HomeButton />
         </View>
         <T weight="extrabold" size={30} style={{ letterSpacing: -0.6 }} accessibilityRole="header">
-          {tr('Fasting')}
+          {tr('Ramadan')}
         </T>
         <T size={14.5} color={colors.muted} style={{ lineHeight: 21 }}>
-          {tr('Sunnah fasts and Ramadan.')}
+          {tr('Ramadan, the Sunnah fasts, and fasts to make up.')}
         </T>
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip label={tr('Sunnah fasts')} selected={tab === 'sunnah'} onPress={() => setTab('sunnah')} />
           <Chip label={tr('Ramadan')} selected={tab === 'ramadan'} onPress={() => setTab('ramadan')} />
+          <Chip label={tr('Sunnah fasts')} selected={tab === 'sunnah'} onPress={() => setTab('sunnah')} />
         </View>
 
         {tab === 'ramadan' ? (
@@ -92,6 +96,18 @@ export default function Fasting() {
               </Card>
             ) : null}
             <MakeupCard />
+            {[
+              { to: '/quran' as const, title: 'Quran & duas', sub: 'Your Quran goal and daily duas' },
+              { to: '/finance' as const, title: 'Zakat calculator', sub: 'Zakat al-mal and zakat al-fitr' },
+            ].map((l) => (
+              <Pressable key={l.to} accessibilityRole="button" onPress={() => router.push(l.to)} style={styles.linkCard}>
+                <View style={{ flex: 1 }}>
+                  <T weight="bold" size={15.5}>{tr(l.title)}</T>
+                  <T size={13} color={colors.muted}>{tr(l.sub)}</T>
+                </View>
+                <T size={20} weight="bold" color={colors.muted}>›</T>
+              </Pressable>
+            ))}
           </>
         ) : (
           <>
@@ -171,6 +187,7 @@ export default function Fasting() {
 }
 
 const styles = StyleSheet.create({
+  linkCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 14 },
   screen: { flex: 1, backgroundColor: colors.linen },
   content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 14 },
   line: { height: 1, backgroundColor: colors.line },

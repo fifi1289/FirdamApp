@@ -212,20 +212,34 @@ function WomenCard() {
   );
 }
 
-/** Everything else in Firdam, folded behind one button. */
-function MoreButton() {
+const OTHER: { label: string; icon: IconName; to: '/fasting' | '/qibla' | '/family' | '/learning' }[] = [
+  { label: 'Ramadan', icon: 'fasting', to: '/fasting' },
+  { label: 'Qibla', icon: 'qibla', to: '/qibla' },
+  { label: 'Family', icon: 'family', to: '/family' },
+  { label: 'Learning', icon: 'learning', to: '/learning' },
+];
+
+/** The other sections, shown directly: until Ramadan Firdam has few enough to need no "More". */
+function OtherShortcuts() {
   return (
-    <Pressable accessibilityRole="button" onPress={() => router.push('/features')} style={({ pressed }) => [styles.all, pressed && { opacity: 0.85 }]}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <T size={15} weight="bold">
-          {tr('More in Firdam')}
-        </T>
-        <T size={13} color={colors.muted}>
-          {tr('Prayer times, Quran, calendar, finance and more')}
-        </T>
-      </View>
-      <Icon name="chevron" size={18} color={colors.walnut} />
-    </Pressable>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {OTHER.map((m) => (
+        <Pressable
+          key={m.to}
+          accessibilityRole="button"
+          accessibilityLabel={tr(m.label)}
+          onPress={() => router.push(m.to)}
+          style={({ pressed }) => [styles.main, { paddingVertical: 12 }, pressed && { opacity: 0.85 }]}
+        >
+          <View style={[styles.mainIcon, { width: 42, height: 42 }]}>
+            <Icon name={m.icon} size={22} color={colors.walnut} />
+          </View>
+          <T size={12.5} weight="bold" numberOfLines={1}>
+            {tr(m.label)}
+          </T>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -258,7 +272,7 @@ export default function Today() {
       <MainShortcuts />
       <UseSoonCard />
       {WOMEN_NETWORK_OPEN ? <WomenCard /> : null}
-      <MoreButton />
+      <OtherShortcuts />
     </TabScreen>
   );
 }

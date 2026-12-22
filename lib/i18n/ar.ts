@@ -4627,4 +4627,10 @@ export const AR: Record<string, string> = {
   "3 ideas from your kitchen": "3 أفكار مما في مطبخك",
   "A menu and a plan": "قائمة طعام وخطة",
   "Lunchboxes": "صناديق الغداء",
+  "Ramadan, the Sunnah fasts, and fasts to make up.": "رمضان وصيام السنة والأيام التي يجب قضاؤها.",
+  "Quran & duas": "القرآن والأدعية",
+  "Your Quran goal and daily duas": "هدفك في قراءة القرآن وأدعية اليوم",
+  "Sunnah and missed fasts": "صيام السنة والقضاء",
+  "The days to fast, and fasts to make up": "أيام الصيام، والأيام التي يجب قضاؤها",
+  "Zakat al-mal and zakat al-fitr": "زكاة المال وزكاة الفطر",
 };

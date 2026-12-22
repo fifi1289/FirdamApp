@@ -4545,4 +4545,10 @@ export const FR: Record<string, string> = {
   "3 ideas from your kitchen": "3 idées avec ce que vous avez",
   "A menu and a plan": "Un menu et un plan",
   "Lunchboxes": "Boîtes à lunch",
+  "Ramadan, the Sunnah fasts, and fasts to make up.": "Le Ramadan, les jeûnes sunna et les jeûnes à rattraper.",
+  "Quran & duas": "Coran et invocations",
+  "Your Quran goal and daily duas": "Votre objectif de Coran et les invocations du jour",
+  "Sunnah and missed fasts": "Jeûnes sunna et jeûnes à rattraper",
+  "The days to fast, and fasts to make up": "Les jours à jeûner, et les jeûnes à rattraper",
+  "Zakat al-mal and zakat al-fitr": "Zakat al-mal et zakat al-fitr",
 };

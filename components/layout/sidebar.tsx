@@ -51,14 +51,8 @@ const mainNav: NavItem[] = [
   { label: 'Kitchen', href: '/dashboard/kitchen', icon: ChefHat },
 ];
 
-/** Everything else, folded under "More" so the menu stays simple. */
-const moreNav = [
-  { title: 'Assistant', items: [{ label: 'Companion', href: '/dashboard/companion', icon: Sparkles, badge: 'AI' }] as NavItem[] },
-  ...VISIBLE_MODULE_GROUPS.map((group) => ({
-    title: group,
-    items: lifeModules.filter((m) => m.group === group && !MAIN_MODULE_IDS.has(m.id)).map(toNav),
-  })).filter((g) => g.items.length > 0),
-];
+/** The other sections, shown directly: until Ramadan Firdam has few enough to need no "More". */
+const otherNav: NavItem[] = lifeModules.filter((m) => !MAIN_MODULE_IDS.has(m.id)).map(toNav);
 
 const footerNav: NavItem[] = [
   { label: 'Settings', href: '/settings', icon: Settings },
@@ -170,30 +164,6 @@ function PlanCard() {
   );
 }
 
-function MoreNav() {
-  const pathname = usePathname();
-  // Open by itself when the page you are on lives under More.
-  const inside = moreNav.some((g) => g.items.some((i) => pathname.startsWith(i.href)));
-  const [open, setOpen] = React.useState(inside);
-  React.useEffect(() => {
-    if (inside) setOpen(true);
-  }, [inside]);
-  return (
-    <div className="space-y-4">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
-      >
-        <span className="flex-1 text-start">{tr('More')}</span>
-        <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
-      </button>
-      {open && moreNav.map((g) => <NavSection key={g.title} title={tr(g.title)} items={g.items} />)}
-    </div>
-  );
-}
-
 export function Sidebar() {
   return (
     <aside className="flex h-full w-64 flex-col border-r border-border bg-card/40 backdrop-blur-sm">
@@ -203,7 +173,7 @@ export function Sidebar() {
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
         <NavSection title={tr('Overview')} items={mainNav} />
-        <MoreNav />
+        <NavSection title={tr('Firdam')} items={otherNav} />
         <NavSection title={tr('Account')} items={footerNav} />
       </nav>
 

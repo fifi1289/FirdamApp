@@ -127,7 +127,6 @@ export function HomeDashboard() {
   const current = prayer ? computeCurrentPrayer(prayer.timings, now) : null;
   const name = user ? firstNameFor(user) : '';
   const isFriday = now.getDay() === 5;
-  const [moreOpen, setMoreOpen] = useState(false);
 
   return (
     <AppShell>
@@ -238,38 +237,15 @@ export function HomeDashboard() {
         ))}
       </div>
 
-      {/* Everything else, folded away */}
+      {/* The other sections, shown directly: until Ramadan there are few enough to need no "More". */}
       <section className="mt-10">
-        <button
-          type="button"
-          onClick={() => setMoreOpen((o) => !o)}
-          aria-expanded={moreOpen}
-          className="flex w-full items-center justify-between rounded-2xl border border-border bg-card px-5 py-4 text-start transition-colors hover:border-primary/30"
-        >
-          <span>
-            <span className="block font-semibold text-foreground">{tr('More in Firdam')}</span>
-            <span className="block text-sm text-muted-foreground">{tr('Prayer times, Quran, calendar, finance and more')}</span>
-          </span>
-          <ChevronDown className={moreOpen ? 'h-5 w-5 rotate-180 text-primary transition-transform' : 'h-5 w-5 text-primary transition-transform'} />
-        </button>
-        {moreOpen && (
-          <div className="mt-6 space-y-8">
-            {VISIBLE_MODULE_GROUPS.map((group) => {
-              const mods = lifeModules.filter((m) => m.group === group && !MAIN_MODULE_IDS.has(m.id));
-              if (mods.length === 0) return null;
-              return (
-                <section key={group}>
-                  <h2 className="mb-3 text-lg font-semibold tracking-tight text-foreground">{trn(group)}</h2>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {mods.map((m) => (
-                      <ModuleCard key={m.id} module={m} />
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        )}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {lifeModules
+            .filter((m) => !MAIN_MODULE_IDS.has(m.id))
+            .map((m) => (
+              <ModuleCard key={m.id} module={m} />
+            ))}
+        </div>
       </section>
 
       <div className="mt-10 flex justify-center">

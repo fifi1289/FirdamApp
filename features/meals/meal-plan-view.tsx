@@ -431,7 +431,7 @@ export function MealPlanView({
               {trn(day.dayName)}
             </h2>
             <span className="text-xs text-muted-foreground">
-              {new Date(day.date).toLocaleDateString(locale(), {
+              {new Date(`${day.date}T12:00:00`).toLocaleDateString(locale(), {
                 month: 'short',
                 day: 'numeric',
               })}

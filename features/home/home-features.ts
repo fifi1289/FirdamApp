@@ -18,6 +18,7 @@ export type HomeFeatureId =
   | 'shopping'
   | 'pantry'
   | 'finance'
+  | 'zakat'
   | 'calendar'
   | 'family'
   | 'learning'
@@ -31,11 +32,12 @@ export type HomeFeatureGroup = 'Faith' | 'Kitchen' | 'Family' | 'Everyday';
 /** `soon`: shown as "Coming soon", can't be a favourite. */
 export const HOME_FEATURES: { id: HomeFeatureId; label: string; web: string; app: string; group: HomeFeatureGroup; soon?: boolean }[] = [
   { id: 'prayer', label: 'Prayer', web: '/dashboard/prayer-times', app: '/prayer', group: 'Faith' },
-  { id: 'qibla', label: 'Qibla', web: '/dashboard/prayer-times#qibla', app: '/qibla', group: 'Faith' },
-  // Until Ramadan, Firdam shows only what families use (see the plan to Ramadan): Ramadan holds
-  // the Sunnah fasts, Quran & duas and the zakat calculator. Hidden for now: halal places,
-  // calendar, finance, travel, weekend, services, newcomer; their pages still exist.
-  { id: 'ramadan', label: 'Ramadan', web: '/dashboard/ramadan', app: '/fasting', group: 'Faith' },
+  // Prayer holds the prayer times and the Qibla. Until Ramadan, Firdam shows only what families
+  // use (see the plan to Ramadan); Ramadan holds iftar and suhoor, shopping and Quran & duas.
+  // Hidden for now: halal places, calendar, finance, travel, weekend, services, newcomer.
+  { id: 'ramadan', label: 'Ramadan', web: '/dashboard/ramadan', app: '/ramadan', group: 'Faith' },
+  { id: 'fasting', label: 'Fasting', web: '/dashboard/fasting', app: '/fasting', group: 'Faith' },
+  { id: 'zakat', label: 'Zakat', web: '/dashboard/zakat', app: '/finance?tab=zakat&only=1', group: 'Faith' },
   { id: 'kitchen', label: 'Kitchen', web: '/dashboard/kitchen', app: '/kitchen', group: 'Kitchen' },
   { id: 'meals', label: 'Meal plan', web: '/dashboard/meals', app: '/kitchen?section=plan', group: 'Kitchen' },
   { id: 'recipes', label: 'Recipes', web: '/dashboard/recipes', app: '/kitchen?section=recipes', group: 'Kitchen' },
@@ -51,7 +53,7 @@ export const HOME_FEATURE_GROUPS: HomeFeatureGroup[] = ['Faith', 'Kitchen', 'Fam
 export const MAX_FAVOURITES = 7;
 
 /** Until the family chooses their own. */
-export const DEFAULT_FAVOURITES: HomeFeatureId[] = ['ramadan', 'qibla', 'kitchen', 'shopping', 'family', 'learning'];
+export const DEFAULT_FAVOURITES: HomeFeatureId[] = ['ramadan', 'fasting', 'zakat', 'kitchen', 'shopping', 'family', 'learning'];
 
 /** Keeps only known features, without repeats, at most MAX_FAVOURITES. Prayer is always in the middle of the ring, so it is never a favourite. */
 export function cleanFavourites(ids: unknown): HomeFeatureId[] {

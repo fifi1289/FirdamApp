@@ -211,7 +211,7 @@ function tidy(n: number): string {
   return String(+n.toFixed(2));
 }
 
-function toMockMeal(recipe: RecipeRow, type: string, householdSize: number): MockMeal {
+export function toMockMeal(recipe: RecipeRow, type: string, householdSize: number): MockMeal {
   // Amounts are scaled from the recipe's servings to the family's portions.
   const factor = householdSize / (recipe.servings || householdSize);
   const ingredients: MealIngredient[] = recipe.recipe_ingredients

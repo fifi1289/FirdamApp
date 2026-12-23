@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { ExternalLink, Receipt } from 'lucide-react';
 import { SHOPPING_DEPARTMENTS } from '@/features/groceries/shopping-departments';
-import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, amazonStoreName, canBuyOnline, listNames, nearYouHint, needsHalalCheck, shopsAvailable } from '@/features/groceries/shop-links';
+import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, canBuyOnline, listNames, nearYouHint, needsHalalCheck, shopsAvailable } from '@/features/groceries/shop-links';
 import { ShopDepartment } from '@/features/groceries/shop-department';
 import { PartnerShops, usePartnerShops } from '@/features/groceries/partner-shops';
 import { partnerDepartments } from '@/features/groceries/partners';
@@ -71,10 +71,13 @@ function ItemRow({
   item,
   onToggle,
   onDelete,
+  buyUrl,
 }: {
   item: GroceryItem;
   onToggle: (item: GroceryItem) => void;
   onDelete: (item: GroceryItem) => void;
+  /** Amazon search for items that keep on a shelf (never fresh food). */
+  buyUrl?: string;
 }) {
   return (
     <li className="group flex items-center gap-3 px-4 py-2.5">
@@ -105,7 +108,20 @@ function ItemRow({
             {trn(item.note) ?? tr('From your meal plan')}
           </p>
         )}
+        {buyUrl && needsHalalCheck(item.name) && (
+          <p className="truncate text-xs text-muted-foreground">{tr('Halal options shown · check the label for a halal certificate')}</p>
+        )}
       </div>
+      {buyUrl && (
+        <a
+          href={buyUrl}
+          target="_blank"
+          rel="sponsored noopener noreferrer"
+          className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
+        >
+          {tr('Buy online')} <ExternalLink className="h-3 w-3" />
+        </a>
+      )}
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
         {formatQty(item.quantity, item.unit, item.name)}
       </span>
@@ -215,7 +231,6 @@ export function GroceriesDashboard() {
 
   const { currency } = useCurrency();
   const online = shopsAvailable(currency);
-  const store = amazonStoreName(currency);
   const affiliate = amazonIsAffiliate(currency);
   const partners = usePartnerShops();
   const withPartners = partnerDepartments(partners);
@@ -619,26 +634,6 @@ export function GroceriesDashboard() {
               </div>
             )}
 
-            {online && onAmazon.length > 0 && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <ShoppingCart className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-foreground">
-                    {onAmazon.length === 1 ? tr('1 item available on {0}', [store]) : tr('{0} items available on {1}', [onAmazon.length, store])}
-                  </p>
-                  <p className="truncate text-sm text-muted-foreground">{listNames(onAmazon.map((i) => trn(i.name)))}.</p>
-                </div>
-                <Button asChild variant="outline" className="shrink-0">
-                  <a href="#on-amazon">
-                    <ShoppingCart className="mr-2 h-4 w-4" />
-                    {tr('See on Amazon')}
-                  </a>
-                </Button>
-              </div>
-            )}
-
             {itemsLoading ? (
               <Card>
                 <CardContent className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
@@ -684,6 +679,7 @@ export function GroceriesDashboard() {
                             item={item}
                             onToggle={toggleItem}
                             onDelete={deleteItem}
+                            buyUrl={online && !item.checked && canBuyOnline(group.category) ? amazonFoodUrl(item.name, currency) : undefined}
                           />
                         ))}
                       </ul>
@@ -691,40 +687,8 @@ export function GroceriesDashboard() {
                   );
                 })}
 
-                {online && onAmazon.length > 0 && (
-                  <Card id="on-amazon" className="scroll-mt-24 overflow-hidden">
-                    <div className="flex items-center gap-2 border-b border-border/70 bg-muted/40 px-4 py-2">
-                      <ShoppingCart className="h-4 w-4 text-primary" />
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {tr('Available on {0}', [store])} ({onAmazon.length})
-                      </p>
-                    </div>
-                    <ul className="divide-y divide-border/60">
-                      {onAmazon.map((item) => (
-                        <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-foreground">{trn(item.name)}</p>
-                            {needsHalalCheck(item.name) && (
-                              <p className="text-xs text-muted-foreground">{tr('Halal options shown · check the label for a halal certificate')}</p>
-                            )}
-                          </div>
-                          <a
-                            href={amazonFoodUrl(item.name, currency)}
-                            target="_blank"
-                            rel="sponsored noopener noreferrer"
-                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-primary hover:bg-muted"
-                          >
-                            {tr('See on Amazon')} <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                    {affiliate && (
-                      <p className="border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">
-                        {trn(AFFILIATE_NOTE)}
-                      </p>
-                    )}
-                  </Card>
+                {online && affiliate && onAmazon.some((i) => !i.checked) && (
+                  <p className="px-1 text-xs text-muted-foreground">{trn(AFFILIATE_NOTE)}</p>
                 )}
 
                 {remaining.length === 0 && (

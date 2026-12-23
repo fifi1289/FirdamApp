@@ -111,13 +111,6 @@ export function ShoppingView() {
           <Button label={tr('Find a halal butcher')} onPress={() => router.push('/halal?category=butcher' as Href)} style={{ height: 46 }} />
         </View>
       ) : null}
-      {online && onAmazon.length ? (
-        <View style={styles.banner}>
-          <T size={15.5} weight="bold">{onAmazon.length === 1 ? tr('1 item available on {0}', [amazonStoreName(currency)]) : tr('{0} items available on {1}', [onAmazon.length, amazonStoreName(currency)])}</T>
-          <T size={13.5} color={colors.muted} numberOfLines={2}>{tr('{0}. See them below.', [listNames(onAmazon.map((i) => tr(i.name)))])}</T>
-        </View>
-      ) : null}
-
       {open.length === 0 ? (
         <Card>
           <T size={14.5} color={colors.muted}>
@@ -135,9 +128,28 @@ export function ShoppingView() {
               {g.items.map((i, idx) => (
                 <Pressable key={i.id} accessibilityRole="checkbox" accessibilityState={{ checked: i.checked }} onPress={() => toggle(i)} style={[styles.row, idx < g.items.length - 1 && styles.line]}>
                   <Checkbox checked={i.checked} />
-                  <T size={15} weight="semibold" style={{ flex: 1 }}>
-                    {tr(i.name)}
-                  </T>
+                  <View style={{ flex: 1 }}>
+                    <T size={15} weight="semibold">
+                      {tr(i.name)}
+                    </T>
+                    {online && canBuyOnline(g.category) && needsHalalCheck(i.name) ? (
+                      <T size={12} color={colors.muted}>
+                        {tr('Halal options shown · check the label')}
+                      </T>
+                    ) : null}
+                  </View>
+                  {online && canBuyOnline(g.category) ? (
+                    <Pressable
+                      accessibilityRole="link"
+                      accessibilityLabel={tr('See {0} on {1}', [tr(i.name), amazonStoreName(currency)])}
+                      onPress={() => Linking.openURL(amazonFoodUrl(i.name, currency))}
+                      hitSlop={6}
+                    >
+                      <T size={12.5} weight="bold" color={colors.walnut}>
+                        {tr('Buy online ↗')}
+                      </T>
+                    </Pressable>
+                  ) : null}
                   <T size={13} color={colors.muted}>
                     {formatQty(i.quantity, i.unit, i.name)}
                   </T>
@@ -147,44 +159,10 @@ export function ShoppingView() {
           </View>
         ))
       )}
-      {online && onAmazon.length ? (
-        <View style={{ gap: 6 }}>
-          <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-            {tr('Available on {0}', [amazonStoreName(currency)]).toUpperCase()} · {onAmazon.length}
-          </T>
-          <Card style={{ paddingVertical: 2 }}>
-            {onAmazon.map((i, idx) => (
-              <View key={i.id} style={[styles.row, idx < onAmazon.length - 1 && styles.line]}>
-                <View style={{ flex: 1 }}>
-                  <T size={15} weight="semibold" numberOfLines={1}>
-                    {tr(i.name)}
-                  </T>
-                  {needsHalalCheck(i.name) ? (
-                    <T size={12} color={colors.muted}>
-                      {tr('Halal options shown · check the label')}
-                    </T>
-                  ) : null}
-                </View>
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={tr('See {0} on {1}', [tr(i.name), amazonStoreName(currency)])}
-                  onPress={() => Linking.openURL(amazonFoodUrl(i.name, currency))}
-                  hitSlop={6}
-                  style={styles.buy}
-                >
-                  <T size={12.5} weight="bold" color={colors.walnut}>
-                    {tr('See on Amazon ↗')}
-                  </T>
-                </Pressable>
-              </View>
-            ))}
-          </Card>
-          {amazonIsAffiliate(currency) ? (
-            <T size={12} color={colors.muted} style={{ lineHeight: 17 }}>
-              {tr(AFFILIATE_NOTE)}
-            </T>
-          ) : null}
-        </View>
+      {online && onAmazon.length && amazonIsAffiliate(currency) ? (
+        <T size={12} color={colors.muted} style={{ lineHeight: 17 }}>
+          {tr(AFFILIATE_NOTE)}
+        </T>
       ) : null}
 
       {done.length ? (

@@ -91,3 +91,21 @@ export async function addRecipeSteps(recipeId: string, englishSteps: string[]): 
   englishSteps.forEach((en, i) => steps[i] && (map[en] = steps[i]));
   addTranslations(lang, map);
 }
+
+/** The kitchen tools a recipe calls for (English names), with French / Arabic added to the dictionary. */
+export async function loadRecipeTools(recipeId: string): Promise<string[]> {
+  const { data } = await supabase.from('recipe_equipment').select('equipment, display_order').eq('recipe_id', recipeId);
+  const english = ((data ?? []) as { equipment: string; display_order: number | null }[])
+    .slice()
+    .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
+    .map((e) => e.equipment);
+  const lang = getLang();
+  if (lang !== 'en' && english.length) {
+    const { data: t } = await supabase.from('recipe_translations').select('equipment').eq('recipe_id', recipeId).eq('lang', lang).maybeSingle();
+    const names = (t as { equipment: string[] | null } | null)?.equipment ?? [];
+    const map: Record<string, string> = {};
+    english.forEach((en, i) => names[i] && (map[en] = names[i]));
+    addTranslations(lang, map);
+  }
+  return english;
+}

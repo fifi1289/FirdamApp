@@ -274,7 +274,7 @@ export default function RecipeScreen() {
                       </T>
                     </View>
                     <T size={12.5} weight="bold" color={colors.walnut}>
-                      {amazonStoreName(currency)} ↗
+                      {tr('Buy online ↗')}
                     </T>
                   </Pressable>
                 ))}

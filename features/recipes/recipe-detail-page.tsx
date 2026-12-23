@@ -70,10 +70,7 @@ import { CookDialog } from "@/features/pantry/cook-dialog";
 import { useHousehold } from "@/lib/pantry/portions";
 import { locale, tr, trn } from "@/lib/i18n";
 import { useCurrency } from "@/features/budget/budget-config";
-import {
-  AFFILIATE_NOTE,
-  amazonStoreName,
-} from "@/features/groceries/shop-links";
+import { AFFILIATE_NOTE } from "@/features/groceries/shop-links";
 import { recipeTools } from "@/features/recipes/kitchen-tools";
 
 const MEAL_LABELS: Record<MealTypeKey, string> = {
@@ -650,7 +647,7 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                         rel="sponsored noopener noreferrer"
                         className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
                       >
-                        {amazonStoreName(currency)}{" "}
+                        {tr("Buy online")}{" "}
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     </li>

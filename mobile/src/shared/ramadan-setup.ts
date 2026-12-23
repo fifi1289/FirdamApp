@@ -110,6 +110,7 @@ export const SETUP_ICONS = {
   bag: ['M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z', 'M3 6h18', 'M16 10a4 4 0 0 1-8 0'],
   book: ['M12 7v14', 'M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'],
   utensils: ['M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2', 'M7 2v20', 'M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7'],
+  gift: ['M4 8h16a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z', 'M12 8v13', 'M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7', 'M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5'],
   pencil: ['M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z'],
 } as const;
 export type SetupIcon = keyof typeof SETUP_ICONS;
@@ -173,15 +174,15 @@ const START: Record<IftarCourse, string> = {
   main: 'Start the main',
   dessert: 'Make the dessert',
 };
-/** Served hot: ready right at maghrib. The rest can be made earlier. */
-const HOT: IftarCourse[] = ['soup', 'main'];
+/** Served fresh: ready right at maghrib (tea and juice too). The rest can be made earlier. */
+const HOT: IftarCourse[] = ['drink', 'soup', 'main'];
 
 /**
  * The jobs for one day of Ramadan, in time order. Iftar is counted back from maghrib
  * with one cook: each dish's hands-on part doesn't overlap another's, while simmering
  * and baking run on their own. Soup and dessert are made for two days on their first
- * day. In the evening (from 1½ hours after maghrib): tomorrow's short make-ahead steps
- * (marinating, soaking) and suhoor if it isn't made fresh before fajr.
+ * day. In the evening (from 1½ hours after maghrib): at most one short make-ahead step for
+ * tomorrow (marinating, soaking) and suhoor if it isn't made fresh before fajr.
  */
 export function ramadanJobs(
   day: RamadanDay,
@@ -238,10 +239,10 @@ export function ramadanJobs(
       // "The night before": tomorrow's iftar cooked tonight, warmed at maghrib.
       for (const x of dishesOf(opts.tomorrow)) tonight({ kind: 'ahead', label: START[x.c], dishName: x.r.name, recipeId: x.r.id, minutes: x.active, readyIn: x.ready > x.active + 5 ? x.ready : undefined });
     } else {
-      // Only the short steps that need the night (marinating, soaking), at most two.
+      // Only one short step that needs the night (marinating, soaking), 15 minutes at most.
       const ahead = dishesOf(opts.tomorrow)
-        .flatMap((x) => (stages.get(x.r.id) ?? []).filter((st) => st.aheadHours >= 8 && st.minutes <= 20).map((st) => ({ x, st })))
-        .slice(0, 2);
+        .flatMap((x) => (stages.get(x.r.id) ?? []).filter((st) => st.aheadHours >= 8 && st.minutes <= 15).map((st) => ({ x, st })))
+        .slice(0, 1);
       for (const { x, st } of ahead) tonight({ kind: 'ahead', label: label(st), dishName: x.r.name, recipeId: x.r.id, minutes: st.minutes });
     }
   }

@@ -82,6 +82,7 @@ function Navigator() {
         <Stack.Screen name="ramadan" />
         <Stack.Screen name="ramadan-shopping" />
         <Stack.Screen name="ramadan-meals" />
+        <Stack.Screen name="ramadan-guests" />
         <Stack.Screen name="learning" />
         <Stack.Screen name="services" />
         <Stack.Screen name="travel" />

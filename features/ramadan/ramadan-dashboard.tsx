@@ -323,11 +323,12 @@ export function RamadanDashboard() {
       </div>
 
       {/* Your plan, today's jobs, Ramadan shopping, and Quran & duas: one tap each. */}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {(
           [
             { href: '/dashboard/ramadan/meals?tab=today', title: 'Today', sub: 'Jobs before maghrib and for suhoor', icon: 'alarm' },
             { href: '/dashboard/ramadan/meals?tab=plan', title: 'Iftar and suhoor', sub: 'Your 30-day plan', icon: 'utensils' },
+            { href: '/dashboard/ramadan/guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
             { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
             { href: '/dashboard/quran', title: 'Quran & duas', sub: 'Your goal for the month', icon: 'book' },
           ] as const

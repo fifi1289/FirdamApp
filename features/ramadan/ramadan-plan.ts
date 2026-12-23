@@ -215,6 +215,8 @@ export function buildRamadanPlan(
     picks[key] = out;
   }
   const portions = family.portions ?? 4;
+  // A two-day dish changed on its first day (to fit the time): the second day follows it.
+  const pairOverride = new Map<string, RecipeRow>();
   return dates.map((date, d) => {
     const again: Partial<Record<RamadanSlot, boolean>> = {};
     const pick = (slot: RamadanSlot): RecipeRow | null => {
@@ -228,18 +230,28 @@ export function buildRamadanPlan(
         again[slot] = true;
         return prevSwap;
       }
-      if (second && picks[slot][Math.floor(d / 2)]) again[slot] = true;
-      return picks[slot][Math.floor(d / 2)] ?? null;
+      const base = pairOverride.get(`${Math.floor(d / 2)}:${slot}`) ?? picks[slot][Math.floor(d / 2)] ?? null;
+      if (second && base) again[slot] = true;
+      return base;
     };
     const day: RamadanDay = { day: d + 1, date, again, suhoor: pick('suhoor'), drink: pick('drink'), soup: pick('soup'), starter: pick('starter'), main: pick('main'), dessert: pick('dessert') };
-    // Over the family's time before iftar: a quicker starter, then a quicker main.
+    // Over the family's time before iftar: quicker dishes (starter, dessert, main, soup), then
+    // no starter that day (the soup and the main are enough). Swapped dishes are kept.
     if (family.budget) {
       const cooked = () => IFTAR_COURSES.reduce((sum, c) => sum + (day[c] && !day.again[c] ? courseMinutes(c, day[c]!, portions, TWO_DAY_SLOTS.includes(c) ? 2 : 1) : 0), 0);
-      for (const c of ['starter', 'main'] as const) {
-        if (cooked() <= family.budget || !day[c] || swaps[`${d + 1}:${c}`]) continue;
-        const quicker = [...pools[c]].sort((a, b) => courseMinutes(c, a, portions) - courseMinutes(c, b, portions))[d % Math.min(6, pools[c].length)];
-        if (quicker && courseMinutes(c, quicker, portions) < courseMinutes(c, day[c]!, portions)) day[c] = quicker;
+      const used = new Set(IFTAR_COURSES.map((c) => day[c]?.id));
+      for (const c of ['starter', 'dessert', 'main', 'soup'] as const) {
+        if (cooked() <= family.budget) break;
+        if (!day[c] || day.again[c] || swaps[`${d + 1}:${c}`]) continue;
+        const batches = TWO_DAY_SLOTS.includes(c) ? 2 : 1;
+        const quickest = [...pools[c]].filter((r) => !used.has(r.id)).sort((a, b) => courseMinutes(c, a, portions, batches) - courseMinutes(c, b, portions, batches));
+        const quicker = quickest.slice(0, 8)[d % Math.min(8, quickest.length)];
+        if (quicker && courseMinutes(c, quicker, portions, batches) < courseMinutes(c, day[c]!, portions, batches)) {
+          day[c] = quicker;
+          if (batches === 2) pairOverride.set(`${Math.floor(d / 2)}:${c}`, quicker);
+        }
       }
+      if (cooked() > family.budget && day.starter && !swaps[`${d + 1}:starter`] && (day.soup || day.main)) day.starter = null;
     }
     return day;
   });

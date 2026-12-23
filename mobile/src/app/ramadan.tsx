@@ -14,6 +14,7 @@ import { locale, tr } from '@/lib/i18n';
 const LINKS: { to: Href; title: string; sub: string; icon: SetupIcon }[] = [
   { to: '/ramadan-meals?tab=today', title: 'Today', sub: 'Before maghrib and suhoor', icon: 'alarm' },
   { to: '/ramadan-meals?tab=plan', title: 'Iftar and suhoor', sub: 'Your 30-day plan', icon: 'utensils' },
+  { to: '/ramadan-guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
   { to: '/ramadan-shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
   { to: '/quran', title: 'Quran & duas', sub: 'Your goal for the month', icon: 'book' },
 ];

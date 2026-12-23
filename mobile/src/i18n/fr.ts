@@ -3176,4 +3176,8 @@ export const FR: Record<string, string> = {
   "A gift box to buy": "Un coffret cadeau à acheter",
   "Hosting, or invited": "Vous recevez, ou êtes invités",
   "On": "Le",
+  "Low heat": "Feu doux",
+  "Medium heat": "Feu moyen",
+  "Medium-high heat": "Feu moyen-vif",
+  "High heat": "Feu vif",
 };

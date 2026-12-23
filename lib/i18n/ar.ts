@@ -4953,4 +4953,8 @@ export const AR: Record<string, string> = {
   "Bread or pastries": "خبز أو معجنات",
   "A gift box to buy": "علبة هدية للشراء",
   "Hosting, or invited": "مضيف أو مدعو",
+  "Low heat": "نار هادئة",
+  "Medium heat": "نار متوسطة",
+  "Medium-high heat": "نار متوسطة إلى عالية",
+  "High heat": "نار عالية",
 };

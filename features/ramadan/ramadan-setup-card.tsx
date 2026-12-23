@@ -176,7 +176,25 @@ export function RamadanSetupForm({
         </section>
 
         <section className="space-y-3">
+          <h3 className="font-semibold">{tr('How many are you cooking for at iftar')}</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Counter icon="bowlBig" label={tr('Adults')} value={s.iftarAdults} min={1} onChange={(n) => set('iftarAdults', n)} />
+            <Counter icon="bowlSmall" label={tr('Children')} value={s.iftarChildren} onChange={(n) => set('iftarChildren', n)} />
+          </div>
+          <a href="/dashboard/kitchen/guests?occasion=iftar" className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-border p-3 text-sm hover:border-primary/40">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+              <SetupGlyph icon="cup" size={20} />
+            </span>
+            <span className="flex-1">
+              <span className="block font-semibold">{tr('Guests for iftar?')}</span>
+              <span className="block text-xs text-muted-foreground">{tr('Plan a menu and the timing for the evening they come.')}</span>
+            </span>
+          </a>
+        </section>
+
+        <section className="space-y-3">
           <h3 className="font-semibold">{tr('Who is fasting')}</h3>
+          <p className="text-xs text-muted-foreground">{tr('For suhoor quantities.')}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <Counter icon="bowlBig" label={tr('Adults')} value={s.adults} min={1} onChange={(n) => set('adults', n)} />
             <Counter icon="bowlSmall" label={tr('Children')} value={s.children} onChange={(n) => set('children', n)} />
@@ -292,7 +310,7 @@ export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () =
         <div className="min-w-0 flex-1 space-y-2">
           <p className="font-bold text-foreground">{tr('Your Ramadan')}</p>
           <div className="flex flex-wrap gap-1.5">
-            {chip('bowlBig', s.children ? tr('{0} adults, {1} children', [s.adults, s.children]) : s.adults === 1 ? tr('1 adult') : tr('{0} adults', [s.adults]))}
+            {chip('bowlBig', s.iftarChildren ? tr('{0} adults, {1} children', [s.iftarAdults, s.iftarChildren]) : s.iftarAdults === 1 ? tr('1 adult') : tr('{0} adults', [s.iftarAdults]))}
             {chip('plate', s.cuisines.length ? s.cuisines.slice(0, 3).map((c) => trn(c)).join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '') : tr('Surprise me'))}
             {s.cookTimes.map((k) => {
               const c = COOK_TIMES.find((x) => x.key === k)!;

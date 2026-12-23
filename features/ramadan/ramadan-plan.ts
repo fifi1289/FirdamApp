@@ -65,6 +65,12 @@ export function activeMinutes(r: RecipeRow, portions = 4, batches = 1): number {
   return Math.max(5, Math.round((base * scale) / 5) * 5);
 }
 
+/** Hands-on minutes that are never less than a real kitchen needs for the course. */
+const FLOOR: Record<RamadanSlot, number> = { suhoor: 10, drink: 5, soup: 15, starter: 15, main: 20, dessert: 15 };
+export function courseMinutes(slot: RamadanSlot, r: RecipeRow, portions = 4, batches = 1): number {
+  return Math.max(FLOOR[slot], activeMinutes(r, portions, batches));
+}
+
 /** Total minutes until a dish is ready (hands-on, then simmering or baking), for the batch. */
 export function readyMinutes(r: RecipeRow, portions = 4, batches = 1): number {
   const total = minutesOf(r) || 30;
@@ -163,8 +169,8 @@ export function ramadanPool(slot: RamadanSlot, recipes: RecipeRow[], flags: Rama
   // Within the family's time before iftar: each course's hands-on time fits its share.
   if (family.budget && slot !== 'suhoor') {
     const share: Record<IftarCourse, number> = { drink: 10, soup: family.budget * 0.4, starter: family.budget * 0.35, main: family.budget * 0.6, dessert: family.budget * 0.5 };
-    const fits = pool.filter((r) => activeMinutes(r, family.portions) <= Math.max(10, share[slot as IftarCourse]));
-    pool = fits.length >= 8 ? fits : [...pool].sort((a, b) => activeMinutes(a, family.portions) - activeMinutes(b, family.portions)).slice(0, Math.max(8, fits.length));
+    const fits = pool.filter((r) => courseMinutes(slot, r, family.portions) <= Math.max(10, share[slot as IftarCourse]));
+    pool = fits.length >= 8 ? fits : [...pool].sort((a, b) => courseMinutes(slot, a, family.portions) - courseMinutes(slot, b, family.portions)).slice(0, Math.max(8, fits.length));
   }
   const mine = new Set(family.cuisines);
   const inMine = pool.filter((r) => r.cuisine && mine.has(r.cuisine.name));
@@ -228,11 +234,11 @@ export function buildRamadanPlan(
     const day: RamadanDay = { day: d + 1, date, again, suhoor: pick('suhoor'), drink: pick('drink'), soup: pick('soup'), starter: pick('starter'), main: pick('main'), dessert: pick('dessert') };
     // Over the family's time before iftar: a quicker starter, then a quicker main.
     if (family.budget) {
-      const cooked = () => IFTAR_COURSES.reduce((sum, c) => sum + (day[c] && !day.again[c] ? activeMinutes(day[c]!, portions, TWO_DAY_SLOTS.includes(c) ? 2 : 1) : 0), 0);
+      const cooked = () => IFTAR_COURSES.reduce((sum, c) => sum + (day[c] && !day.again[c] ? courseMinutes(c, day[c]!, portions, TWO_DAY_SLOTS.includes(c) ? 2 : 1) : 0), 0);
       for (const c of ['starter', 'main'] as const) {
         if (cooked() <= family.budget || !day[c] || swaps[`${d + 1}:${c}`]) continue;
-        const quicker = [...pools[c]].sort((a, b) => activeMinutes(a, portions) - activeMinutes(b, portions))[d % Math.min(6, pools[c].length)];
-        if (quicker && activeMinutes(quicker, portions) < activeMinutes(day[c]!, portions)) day[c] = quicker;
+        const quicker = [...pools[c]].sort((a, b) => courseMinutes(c, a, portions) - courseMinutes(c, b, portions))[d % Math.min(6, pools[c].length)];
+        if (quicker && courseMinutes(c, quicker, portions) < courseMinutes(c, day[c]!, portions)) day[c] = quicker;
       }
     }
     return day;
@@ -259,7 +265,7 @@ export function ramadanWeeks(days: RamadanDay[]): RamadanDay[][] {
 }
 
 /** Some days as a meal plan, so the usual "what's missing" and shopping code can use them. */
-export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number): GeneratedMealPlan {
+export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number, suhoorSize = householdSize): GeneratedMealPlan {
   return {
     id: `ramadan-${days[0]?.date ?? ''}`,
     duration: days.length,
@@ -269,7 +275,7 @@ export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number): Ge
       dayName: '',
       date: d.date,
       meals: [
-        d.suhoor && toMockMeal(d.suhoor, 'Suhoor', householdSize),
+        d.suhoor && toMockMeal(d.suhoor, 'Suhoor', suhoorSize),
         // Two-day dishes: bought for twice the portions on their first day, nothing on the second.
         ...IFTAR_COURSES.map((c) => d[c] && !d.again[c] && toMockMeal(d[c]!, 'Iftar', householdSize * (days[i + 1]?.again[c] ? 2 : 1))),
       ].filter((m): m is ReturnType<typeof toMockMeal> => !!m),

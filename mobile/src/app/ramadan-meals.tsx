@@ -28,7 +28,7 @@ import {
   type RamadanSlot,
   type RamadanSwaps,
 } from '@/shared/ramadan-plan';
-import { COURSE_ICON, DEFAULT_RAMADAN, ramadanJobs, ramadanPortions, type RamadanJob, type RamadanSettings, type SetupIcon } from '@/shared/ramadan-setup';
+import { COURSE_ICON, DEFAULT_RAMADAN, ramadanJobs, ramadanPortions, suhoorPortions, type RamadanJob, type RamadanSettings, type SetupIcon } from '@/shared/ramadan-setup';
 import type { StoredStage } from '@/shared/day-plan';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
 import { scheduleRamadanReminders } from '@/lib/ramadan-reminders';
@@ -82,7 +82,9 @@ export default function RamadanMeals() {
         ...DEFAULT_RAMADAN,
         cuisines: Array.from(new Set(Object.values(k.prefs?.cuisinePreferences ?? {}).flat())),
         adults: k.household ? Math.max(1, k.household.people - k.household.children) : DEFAULT_RAMADAN.adults,
-        children: k.household?.children ?? 0,
+        children: 0,
+        iftarAdults: k.household ? Math.max(1, k.household.people - k.household.children) : DEFAULT_RAMADAN.adults,
+        iftarChildren: k.household?.children ?? 0,
       },
     [saved, k.prefs, k.household]
   );
@@ -172,7 +174,7 @@ export default function RamadanMeals() {
     if (!days?.length || !k.listId) return;
     setBusy(w);
     try {
-      const needs = shoppingForPlan(ramadanDaysAsPlan(days, ramadanPortions(settings)), k.pantry, days[0]!.date, k.items);
+      const needs = shoppingForPlan(ramadanDaysAsPlan(days, ramadanPortions(settings), suhoorPortions(settings)), k.pantry, days[0]!.date, k.items);
       const added = await addShoppingItems(k.listId, needs.map((n) => ({ ...n, fromMealPlan: true })), k.items);
       await refreshShopping();
       showAlert(

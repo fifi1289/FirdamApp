@@ -3209,4 +3209,8 @@ export const AR: Record<string, string> = {
   "Make the dessert": "حضّر الحلوى",
   "Warm yesterday's soup": "سخّن شوربة الأمس",
   "Serve yesterday's dessert": "قدّم حلوى الأمس",
+  "How many are you cooking for at iftar": "كم شخصاً تطبخ لهم في الإفطار",
+  "Guests for iftar?": "ضيوف على الإفطار؟",
+  "Plan a menu and the timing for the evening they come.": "خطّط قائمة الطعام والتوقيت لليلة قدومهم.",
+  "For suhoor quantities.": "لكميات السحور.",
 };

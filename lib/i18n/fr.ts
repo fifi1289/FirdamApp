@@ -4848,4 +4848,8 @@ export const FR: Record<string, string> = {
   "Make the dessert": "Préparer le dessert",
   "Warm yesterday's soup": "Réchauffer la soupe d’hier",
   "Serve yesterday's dessert": "Servir le dessert d’hier",
+  "How many are you cooking for at iftar": "Pour combien cuisinez-vous à l’iftar",
+  "Guests for iftar?": "Des invités à l’iftar ?",
+  "Plan a menu and the timing for the evening they come.": "Préparez un menu et le minutage pour le soir de leur venue.",
+  "For suhoor quantities.": "Pour les quantités du suhoor.",
 };

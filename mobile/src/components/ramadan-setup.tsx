@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { router } from 'expo-router';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -193,7 +194,28 @@ export function RamadanSetupForm({
         ) : null}
       </Section>
 
+      <Section title={tr('How many are you cooking for at iftar')}>
+        <Counter icon="bowlBig" label={tr('Adults')} value={s.iftarAdults} min={1} onChange={(n) => set('iftarAdults', n)} />
+        <Counter icon="bowlSmall" label={tr('Children')} value={s.iftarChildren} onChange={(n) => set('iftarChildren', n)} />
+        <Pressable accessibilityRole="button" onPress={() => router.push('/guests?occasion=iftar')} style={styles.guests}>
+          <View style={styles.circle}>
+            <SetupGlyph icon="cup" size={20} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <T size={14.5} weight="bold">
+              {tr('Guests for iftar?')}
+            </T>
+            <T size={12.5} color={colors.muted}>
+              {tr('Plan a menu and the timing for the evening they come.')}
+            </T>
+          </View>
+        </Pressable>
+      </Section>
+
       <Section title={tr('Who is fasting')}>
+        <T size={12.5} color={colors.muted}>
+          {tr('For suhoor quantities.')}
+        </T>
         <Counter icon="bowlBig" label={tr('Adults')} value={s.adults} min={1} onChange={(n) => set('adults', n)} />
         <Counter icon="bowlSmall" label={tr('Children')} value={s.children} onChange={(n) => set('children', n)} />
       </Section>
@@ -287,7 +309,7 @@ export function RamadanSetupForm({
 /** The answers at a glance, as icons, with Edit. */
 export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () => void }) {
   const chips: { icon: SetupIcon; label: string }[] = [
-    { icon: 'bowlBig', label: s.children ? tr('{0} adults, {1} children', [s.adults, s.children]) : s.adults === 1 ? tr('1 adult') : tr('{0} adults', [s.adults]) },
+    { icon: 'bowlBig', label: s.iftarChildren ? tr('{0} adults, {1} children', [s.iftarAdults, s.iftarChildren]) : s.iftarAdults === 1 ? tr('1 adult') : tr('{0} adults', [s.iftarAdults]) },
     { icon: 'plate', label: s.cuisines.length ? s.cuisines.slice(0, 3).map((c) => tr(c)).join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '') : tr('Surprise me') },
     ...s.cookTimes.map((k) => {
       const c = COOK_TIMES.find((x) => x.key === k)!;
@@ -336,6 +358,7 @@ const styles = StyleSheet.create({
   tick: { position: 'absolute', top: 6, end: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.espresso, alignItems: 'center', justifyContent: 'center' },
   counter: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 2, borderColor: colors.line, borderRadius: 16, padding: 10 },
   step: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  guests: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.line, borderRadius: 16, padding: 10 },
   notes: { backgroundColor: colors.tint, borderRadius: 14, padding: 12, gap: 4 },
   edit: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.tint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },

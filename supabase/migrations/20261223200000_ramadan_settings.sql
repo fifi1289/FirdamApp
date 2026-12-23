@@ -31,3 +31,6 @@ do $$ begin
 end $$;
 -- Added after the first version: hands-on minutes before iftar.
 alter table public.ramadan_settings add column if not exists kitchen_minutes int not null default 60 check (kitchen_minutes between 15 and 240);
+-- Cooking for at iftar (fasting or not), apart from those fasting (suhoor).
+alter table public.ramadan_settings add column if not exists iftar_adults int check (iftar_adults between 0 and 60);
+alter table public.ramadan_settings add column if not exists iftar_children int check (iftar_children between 0 and 60);

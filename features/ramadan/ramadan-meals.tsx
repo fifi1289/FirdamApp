@@ -35,7 +35,7 @@ import {
   type RamadanSwaps,
 } from '@/features/ramadan/ramadan-plan';
 import { useRecipeTranslationsVersion } from '@/features/recipes/recipe-i18n';
-import { COURSE_ICON, DEFAULT_RAMADAN, ramadanJobs, ramadanPortions, type RamadanJob, type RamadanSettings } from '@/features/ramadan/ramadan-setup';
+import { COURSE_ICON, DEFAULT_RAMADAN, ramadanJobs, ramadanPortions, suhoorPortions, type RamadanJob, type RamadanSettings } from '@/features/ramadan/ramadan-setup';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/features/ramadan/ramadan-setup-card';
 import type { StoredStage } from '@/features/kitchen-setup/day-plan';
 import type { PantryItem } from '@/types/database';
@@ -140,7 +140,9 @@ export function RamadanMeals() {
         ...DEFAULT_RAMADAN,
         cuisines: base.cuisines,
         adults: household ? Math.max(1, household.people - household.children) : DEFAULT_RAMADAN.adults,
-        children: household?.children ?? 0,
+        children: 0,
+        iftarAdults: household ? Math.max(1, household.people - household.children) : DEFAULT_RAMADAN.adults,
+        iftarChildren: household?.children ?? 0,
       },
     [saved, base.cuisines, household]
   );

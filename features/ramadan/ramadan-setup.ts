@@ -1,6 +1,6 @@
 import { fromStamp, toStamp } from '@/features/kitchen-setup/guests-core';
 import type { StoredStage } from '@/features/kitchen-setup/day-plan';
-import { IFTAR_COURSES, TWO_DAY_SLOTS, activeMinutes, readyMinutes, type IftarCourse, type RamadanDay, type RamadanSlot } from '@/features/ramadan/ramadan-plan';
+import { IFTAR_COURSES, TWO_DAY_SLOTS, courseMinutes, readyMinutes, type IftarCourse, type RamadanDay, type RamadanSlot } from '@/features/ramadan/ramadan-plan';
 
 /**
  * Your Ramadan: the family's answers (cuisines, who is fasting, when they cook,
@@ -14,8 +14,12 @@ export type RamadanHealth = 'diabetes' | 'blood-pressure' | 'pregnant';
 
 export interface RamadanSettings {
   cuisines: string[];
+  /** Fasting: who eats suhoor. */
   adults: number;
   children: number;
+  /** Cooking for at iftar (fasting or not), for the right quantities. */
+  iftarAdults: number;
+  iftarChildren: number;
   cookTimes: CookTime[];
   health: RamadanHealth[];
   courses: IftarCourse[];
@@ -31,6 +35,8 @@ export const DEFAULT_RAMADAN: RamadanSettings = {
   cuisines: [],
   adults: 2,
   children: 0,
+  iftarAdults: 2,
+  iftarChildren: 0,
   cookTimes: ['afternoon'],
   health: [],
   courses: [...IFTAR_COURSES],
@@ -50,6 +56,8 @@ export function readRamadanSettings(row: Partial<Record<string, unknown>> | null
     cuisines: arr<string>(row.cuisines, []),
     adults: typeof row.adults === 'number' ? row.adults : DEFAULT_RAMADAN.adults,
     children: typeof row.children === 'number' ? row.children : 0,
+    iftarAdults: typeof row.iftar_adults === 'number' ? row.iftar_adults : typeof row.adults === 'number' ? row.adults : DEFAULT_RAMADAN.adults,
+    iftarChildren: typeof row.iftar_children === 'number' ? row.iftar_children : typeof row.children === 'number' ? row.children : 0,
     cookTimes: arr<CookTime>(row.cook_times, DEFAULT_RAMADAN.cookTimes),
     health: arr<RamadanHealth>(row.health, []),
     courses: arr<IftarCourse>(row.courses, DEFAULT_RAMADAN.courses).filter((c) => IFTAR_COURSES.includes(c)),
@@ -66,6 +74,8 @@ export function ramadanSettingsRow(s: RamadanSettings) {
     cuisines: s.cuisines,
     adults: s.adults,
     children: s.children,
+    iftar_adults: s.iftarAdults,
+    iftar_children: s.iftarChildren,
     cook_times: s.cookTimes,
     health: s.health,
     courses: s.courses,
@@ -135,8 +145,10 @@ export function healthNotes(health: RamadanHealth[]): string[] {
   return notes;
 }
 
-/** Portions to cook for iftar and suhoor: children eat about ¾ of an adult portion. */
-export const ramadanPortions = (s: Pick<RamadanSettings, 'adults' | 'children'>) => Math.max(1, s.adults + s.children * 0.75);
+/** Portions to cook for iftar: everyone at the table; children eat about ¾ of an adult portion. */
+export const ramadanPortions = (s: Pick<RamadanSettings, 'iftarAdults' | 'iftarChildren'>) => Math.max(1, s.iftarAdults + s.iftarChildren * 0.75);
+/** Portions for suhoor: only those fasting. */
+export const suhoorPortions = (s: Pick<RamadanSettings, 'adults' | 'children'>) => Math.max(1, s.adults + s.children * 0.75);
 
 export type RamadanJob = {
   /** Local "YYYY-MM-DDTHH:MM". */
@@ -191,7 +203,7 @@ export function ramadanJobs(
       .map((c) => {
         const batches = TWO_DAY_SLOTS.includes(c) ? 2 : 1;
         const r = d[c]!;
-        return { c, r, active: activeMinutes(r, portions, batches), ready: readyMinutes(r, portions, batches) };
+        return { c, r, active: courseMinutes(c, r, portions, batches), ready: Math.max(readyMinutes(r, portions, batches), courseMinutes(c, r, portions, batches)) };
       });
 
   // Iftar, backwards from 5 minutes before maghrib: hot dishes last, longest first further back.
@@ -236,7 +248,7 @@ export function ramadanJobs(
   // Suhoor for tomorrow morning: fresh before fajr, or made tonight.
   if (opts.tomorrow?.suhoor) {
     const r = opts.tomorrow.suhoor;
-    const minutes = activeMinutes(r, portions);
+    const minutes = courseMinutes('suhoor', r, suhoorPortions(s));
     // Fresh when the family chose it, or when the dish can't wait overnight (eggs, pancakes).
     const fresh = (s.cookTimes.includes('suhoor') && minutesOf(r) <= 30) || (opts.makeAhead ? !opts.makeAhead.has(r.id) : false);
     if (fresh && times.fajrTomorrow) {
@@ -254,7 +266,7 @@ export function ramadanJobs(
     const soups = Array.from(new Map(opts.weekAhead.flatMap((d) => (d.soup && !d.again.soup ? [[d.soup.id, d.soup] as const] : []))).values()).slice(0, 2);
     let at = fromStamp(`${day.date}T11:00`);
     for (const r of soups) {
-      const minutes = activeMinutes(r, portions, 2);
+      const minutes = courseMinutes('soup', r, portions, 2);
       jobs.push({ at: toStamp(at), kind: 'batch', label: 'Batch-cook and freeze', dishName: r.name, recipeId: r.id, minutes, readyIn: readyMinutes(r, portions, 2) });
       at = quarter(addMin(at, minutes + 10));
     }

@@ -37,6 +37,7 @@ const FILES = {
   'features/recipes/kitchen-tools.ts': 'kitchen-tools.ts',
   'features/ramadan/ramadan-shopping.ts': 'ramadan-shopping.ts',
   'features/ramadan/ramadan-plan.ts': 'ramadan-plan.ts',
+  'features/ramadan/ramadan-setup.ts': 'ramadan-setup.ts',
   'features/groceries/partners.ts': 'partners.ts',
   'features/calendar/calendar-core.ts': 'calendar-core.ts',
   'features/weekend/weekend-core.ts': 'weekend-core.ts',
@@ -66,6 +67,8 @@ const REWRITES = [
   [/'@\/features\/groceries\/shop-links'/g, "'./shop-links'"],
   [/'@\/features\/fasting\/makeup-core'/g, "'./makeup-core'"],
   [/'@\/features\/meals\/plan-core'/g, "'./plan-core'"],
+  [/'@\/features\/kitchen-setup\/(guests-core|day-plan)'/g, "'./$1'"],
+  [/'@\/features\/ramadan\/ramadan-plan'/g, "'./ramadan-plan'"],
   [/'@\/types\/database'/g, "'../lib/db-types'"],
   [/(from\s+["']\.\/[a-z-]+)\.ts(["'])/g, '$1$2'],
 ];

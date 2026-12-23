@@ -2,20 +2,26 @@ import { SOFT_DIETS, minutesOf, recipeSuits, toMockMeal, type GeneratedMealPlan,
 import { RAMADAN_STARTS } from '@/features/fasting/makeup-core';
 
 /**
- * Ramadan meal plan: suhoor, and for iftar a soup or starter and a main, for
- * every day of the month. Built from the recipes marked good for suhoor or
+ * Ramadan meal plan: suhoor, and for iftar the courses the family chose
+ * (dates and a drink, soup, starter or salad, main, dessert), for every day. Built from the recipes marked good for suhoor or
  * iftar, safe for the family's allergies and diets, in their chosen cuisines
  * when there are enough (any cuisine otherwise, so no day is ever empty).
  * Deterministic for a family and a year, so the website and the app show the
  * same plan; swaps are kept by the caller. Shared by both (sync-shared.mjs).
  */
 
-export type RamadanSlot = 'suhoor' | 'starter' | 'iftar';
+export type RamadanSlot = 'suhoor' | 'drink' | 'soup' | 'starter' | 'main' | 'dessert';
+/** The iftar courses a family can choose (suhoor is always planned). */
+export type IftarCourse = Exclude<RamadanSlot, 'suhoor'>;
 export const RAMADAN_SLOTS: { key: RamadanSlot; label: string }[] = [
   { key: 'suhoor', label: 'Suhoor' },
-  { key: 'starter', label: 'Iftar starter' },
-  { key: 'iftar', label: 'Iftar' },
+  { key: 'drink', label: 'Dates and a drink' },
+  { key: 'soup', label: 'Soup' },
+  { key: 'starter', label: 'Starter or salad' },
+  { key: 'main', label: 'Main' },
+  { key: 'dessert', label: 'Dessert' },
 ];
+export const IFTAR_COURSES: IftarCourse[] = ['drink', 'soup', 'starter', 'main', 'dessert'];
 
 /** Recipe ids marked for each meal (recipe_enrichment). */
 export interface RamadanFlags {
@@ -29,15 +35,13 @@ export interface RamadanFamily {
   diets: string[];
   cuisines: string[];
   dislikes?: string[];
+  /** 'diabetes' | 'blood-pressure' | 'pregnant' (see RAMADAN_HEALTH). */
+  health?: string[];
+  /** Suhoor with protein and slow energy (on unless turned off). */
+  balancedSuhoor?: boolean;
 }
 
-export interface RamadanDay {
-  day: number;
-  date: string;
-  suhoor: RecipeRow | null;
-  starter: RecipeRow | null;
-  iftar: RecipeRow | null;
-}
+export type RamadanDay = { day: number; date: string } & Record<RamadanSlot, RecipeRow | null>;
 
 /** "day:slot" → recipe id the family swapped in. */
 export type RamadanSwaps = Record<string, string>;
@@ -66,45 +70,88 @@ function shuffled<T>(items: T[], rand: () => number): T[] {
 }
 
 const typeOf = (r: RecipeRow) => (r.meal_type?.name ?? '').toLowerCase();
-const isSoupOrStarter = (r: RecipeRow) => ['starter', 'salad'].includes(typeOf(r)) || /\b(soup|shorba|chorba|shorbat|soto|lentil)\b/i.test(r.name);
+const SOUP = /\b(soup|soupe|shorba|chorba|shorbat|harira|soto|broth|bissara|velout[eé])\b/i;
+const isSoup = (r: RecipeRow) => SOUP.test(r.name) && !['dessert', 'drink'].includes(typeOf(r));
+const num = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? null : Number(v));
+
+/** Nutrition limits for the family's health needs; a recipe without the number is kept. */
+function fitsHealth(r: RecipeRow, slot: RamadanSlot, health: string[]): boolean {
+  const sugar = num(r.sugar);
+  const sodium = num(r.sodium);
+  if (health.includes('diabetes') && sugar !== null) {
+    const max = slot === 'dessert' ? 15 : slot === 'drink' ? 10 : slot === 'suhoor' ? 10 : 15;
+    if (sugar > max) return false;
+  }
+  if (health.includes('blood-pressure') && sodium !== null && sodium > 700) return false;
+  return true;
+}
+
+/** Protein and slow energy for a long day: enough protein, not sweet. */
+export function isBalancedSuhoor(r: RecipeRow): boolean {
+  const protein = num(r.protein);
+  const sugar = num(r.sugar);
+  return protein !== null && protein >= 12 && (sugar === null || sugar <= 15);
+}
 
 /** The recipes that can go in a slot, best first: the family's cuisines, then any cuisine. */
 export function ramadanPool(slot: RamadanSlot, recipes: RecipeRow[], flags: RamadanFlags, family: RamadanFamily): RecipeRow[] {
   const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d));
   const dislikes = (family.dislikes ?? []).map((d) => d.toLowerCase());
+  const health = family.health ?? [];
   const safe = recipes.filter(
     (r) =>
       recipeSuits(r, family.allergies, hard) &&
+      fitsHealth(r, slot, health) &&
       !dislikes.some((d) => r.recipe_ingredients.some((ri) => (ri.ingredient?.name ?? '').toLowerCase().includes(d)))
   );
   let pool: RecipeRow[];
   if (slot === 'suhoor') {
     // Cooked in the night: quick, or made the evening before.
-    pool = safe.filter((r) => flags.suhoor.has(r.id) && typeOf(r) !== 'drink' && (minutesOf(r) <= 30 || flags.makeAhead.has(r.id)));
-    if (pool.length < 10) pool = safe.filter((r) => flags.suhoor.has(r.id) && typeOf(r) !== 'drink' && minutesOf(r) <= 45);
+    const base = (max: number) => safe.filter((r) => flags.suhoor.has(r.id) && typeOf(r) !== 'drink' && (minutesOf(r) <= max || flags.makeAhead.has(r.id)));
+    pool = base(30);
+    if (pool.length < 10) pool = base(45);
+    if (family.balancedSuhoor !== false) {
+      const balanced = pool.filter(isBalancedSuhoor);
+      // Enough for a varied month: keep to them; otherwise the balanced ones first.
+      pool = balanced.length >= 15 ? balanced : [...balanced, ...pool.filter((r) => !balanced.includes(r))];
+    }
+  } else if (slot === 'drink') {
+    pool = safe.filter((r) => typeOf(r) === 'drink' && !/\b(coffee|espresso|latte|energy)\b/i.test(r.name) && minutesOf(r) <= 30);
+  } else if (slot === 'soup') {
+    pool = safe.filter((r) => isSoup(r) && minutesOf(r) <= 75);
   } else if (slot === 'starter') {
-    pool = safe.filter((r) => flags.iftar.has(r.id) && isSoupOrStarter(r) && minutesOf(r) <= 60);
+    pool = safe.filter(
+      (r) => !isSoup(r) && (['starter', 'salad'].includes(typeOf(r)) || (typeOf(r) === 'snack' && flags.iftar.has(r.id))) && minutesOf(r) <= 60
+    );
+  } else if (slot === 'main') {
+    pool = safe.filter((r) => flags.iftar.has(r.id) && ['lunch', 'dinner'].includes(typeOf(r)) && !isSoup(r) && minutesOf(r) <= 75);
   } else {
-    pool = safe.filter((r) => flags.iftar.has(r.id) && ['lunch', 'dinner'].includes(typeOf(r)) && !isSoupOrStarter(r) && minutesOf(r) <= 60);
+    pool = safe.filter((r) => typeOf(r) === 'dessert');
+    // Lightest first for a family with diabetes.
+    if (health.includes('diabetes')) pool = [...pool].sort((a, b) => (num(a.sugar) ?? 99) - (num(b.sugar) ?? 99));
   }
   const mine = new Set(family.cuisines);
   const inMine = pool.filter((r) => r.cuisine && mine.has(r.cuisine.name));
   // Enough in the family's cuisines for a varied month: keep to them.
-  return mine.size && inMine.length >= 10 ? inMine : [...inMine, ...pool.filter((r) => !inMine.includes(r))];
+  const enough = slot === 'main' || slot === 'suhoor' ? 10 : 6;
+  return mine.size && inMine.length >= enough ? inMine : [...inMine, ...pool.filter((r) => !inMine.includes(r))];
 }
 
-/** The month's plan, one entry per date. */
+/** The month's plan, one entry per date. Courses not chosen stay empty. */
 export function buildRamadanPlan(
   recipes: RecipeRow[],
   flags: RamadanFlags,
   family: RamadanFamily,
   dates: string[],
   seed: string,
-  swaps: RamadanSwaps = {}
+  swaps: RamadanSwaps = {},
+  courses: IftarCourse[] = IFTAR_COURSES
 ): RamadanDay[] {
   const byId = new Map(recipes.map((r) => [r.id, r]));
-  const picks: Record<RamadanSlot, RecipeRow[]> = { suhoor: [], starter: [], iftar: [] };
-  for (const { key } of RAMADAN_SLOTS) {
+  const slots: RamadanSlot[] = ['suhoor', ...courses];
+  const picks = {} as Record<RamadanSlot, RecipeRow[]>;
+  for (const { key } of RAMADAN_SLOTS) picks[key] = [];
+  for (const key of slots) {
     const rand = seeded(`${seed}:${key}`);
     const pool = ramadanPool(key, recipes, flags, family);
     const order = shuffled(pool, rand);
@@ -122,8 +169,8 @@ export function buildRamadanPlan(
     picks[key] = out;
   }
   return dates.map((date, d) => {
-    const pick = (slot: RamadanSlot) => byId.get(swaps[`${d + 1}:${slot}`] ?? '') ?? picks[slot][d] ?? null;
-    return { day: d + 1, date, suhoor: pick('suhoor'), starter: pick('starter'), iftar: pick('iftar') };
+    const pick = (slot: RamadanSlot) => (slots.includes(slot) ? byId.get(swaps[`${d + 1}:${slot}`] ?? '') ?? picks[slot][d] ?? null : null);
+    return { day: d + 1, date, suhoor: pick('suhoor'), drink: pick('drink'), soup: pick('soup'), starter: pick('starter'), main: pick('main'), dessert: pick('dessert') };
   });
 }
 
@@ -158,8 +205,7 @@ export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number): Ge
       date: d.date,
       meals: [
         d.suhoor && toMockMeal(d.suhoor, 'Suhoor', householdSize),
-        d.starter && toMockMeal(d.starter, 'Iftar', householdSize),
-        d.iftar && toMockMeal(d.iftar, 'Iftar', householdSize),
+        ...IFTAR_COURSES.map((c) => d[c] && toMockMeal(d[c]!, 'Iftar', householdSize)),
       ].filter((m): m is NonNullable<typeof m> => !!m),
     })),
   };

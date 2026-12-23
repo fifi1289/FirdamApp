@@ -3082,4 +3082,8 @@ export const FR: Record<string, string> = {
   "Partner shops · Muslim-owned": "Boutiques partenaires · tenues par des musulmans",
   "1 shop": "1 boutique",
   "{0} shops": "{0} boutiques",
+  "Low heat": "Feu doux",
+  "Medium heat": "Feu moyen",
+  "Medium-high heat": "Feu moyen-vif",
+  "High heat": "Feu vif",
 };

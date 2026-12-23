@@ -3140,4 +3140,8 @@ export const AR: Record<string, string> = {
   "Partner shops · Muslim-owned": "متاجر شريكة · يملكها مسلمون",
   "1 shop": "متجر واحد",
   "{0} shops": "{0} متاجر",
+  "Low heat": "نار هادئة",
+  "Medium heat": "نار متوسطة",
+  "Medium-high heat": "نار متوسطة إلى عالية",
+  "High heat": "نار عالية",
 };

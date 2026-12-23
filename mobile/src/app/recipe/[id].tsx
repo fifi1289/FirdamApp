@@ -20,6 +20,7 @@ import { formatPortions } from '@/shared/pantry-portions';
 import { colors } from '@/theme';
 import { showAlert } from '@/components/firdam-alert';
 import { ToBuyButton } from '@/components/to-buy-button';
+import { STEP_HEAT_LABEL, stepHeat } from '@/shared/step-heat';
 import { tr } from '@/lib/i18n';
 
 const DIETS = ['Vegetarian', 'Vegan', 'Pescatarian', 'Gluten-free', 'Dairy-free', 'Low-carb', 'High-protein', 'Low-sugar', 'Low-sodium', 'Low-cholesterol', 'Kid-friendly'];
@@ -298,9 +299,22 @@ export default function RecipeScreen() {
                     {i + 1}
                   </T>
                 </View>
-                <T size={15} style={{ flex: 1, lineHeight: 22 }}>
-                  {tr(s.instruction)}
-                </T>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <T size={15} style={{ lineHeight: 22 }}>
+                    {tr(s.instruction)}
+                  </T>
+                  {(() => {
+                    const heat = stepHeat(s.instruction);
+                    return heat ? (
+                      <View style={styles.heat}>
+                        <T size={12} weight="semibold" color="#9A3412">
+                          {'🔥 '}
+                          {tr(STEP_HEAT_LABEL[heat])}
+                        </T>
+                      </View>
+                    ) : null;
+                  })()}
+                </View>
               </View>
             ))}
           </View>
@@ -329,6 +343,7 @@ export default function RecipeScreen() {
 }
 
 const styles = StyleSheet.create({
+  heat: { alignSelf: 'flex-start', backgroundColor: '#FFEDD5', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   have: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: '#CFE0C6', backgroundColor: '#EEF4EA' },
   screen: { flex: 1, backgroundColor: colors.linen },
   center: { flex: 1, backgroundColor: colors.linen, alignItems: 'center', justifyContent: 'center' },

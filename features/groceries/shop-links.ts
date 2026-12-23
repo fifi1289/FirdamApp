@@ -1,13 +1,14 @@
 import { tr } from '@/lib/i18n';
 /**
  * Online shopping links: Amazon, in the family's own country store (worldwide).
- * Firdam earns a commission only where it has an Associates tag (Amazon.ca for
- * now); other stores get a plain link and no affiliate note. Adding a country's
+ * Firdam earns a commission only where it has an Associates tag (Amazon.ca and
+ * Amazon.com for now); other stores get a plain link and no affiliate note. Adding a country's
  * tag later means adding it to AMAZON_TAGS. Shared by the website and the phone
  * app (the app gets a copy via mobile/scripts/sync-shared.mjs).
  */
 
 export const AMAZON_CA_TAG = 'firdam0a-20';
+export const AMAZON_US_TAG = 'firdam-20';
 
 /** Amazon requires this sentence wherever its links appear. */
 export const AFFILIATE_NOTE = 'As an Amazon Associate, Firdam earns from qualifying purchases.';
@@ -154,7 +155,7 @@ const AMAZON_STORES: Record<string, string> = {
   // North Africa: Amazon.fr ships there and is in French.
   MAD: 'www.amazon.fr', DZD: 'www.amazon.fr', TND: 'www.amazon.fr',
 };
-export const AMAZON_TAGS: Record<string, string> = { 'www.amazon.ca': AMAZON_CA_TAG };
+export const AMAZON_TAGS: Record<string, string> = { 'www.amazon.ca': AMAZON_CA_TAG, 'www.amazon.com': AMAZON_US_TAG };
 
 /** Euro countries each have their own store; the time zone tells which. */
 const EURO_STORES: Record<string, string> = {

@@ -1,15 +1,16 @@
-'use client';
+"use client";
 
-import { LittlePlatesWeb } from '@/features/little-plates/little-plates-web';
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { LittlePlatesWeb } from "@/features/little-plates/little-plates-web";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CalendarPlus,
   CheckCircle2,
   ChefHat,
   Clock,
+  ExternalLink,
   Globe,
   Heart,
   Lightbulb,
@@ -21,13 +22,13 @@ import {
   ShoppingCart,
   Trash2,
   Users,
-} from 'lucide-react';
-import { toast } from 'sonner';
+} from "lucide-react";
+import { toast } from "sonner";
 
-import { AppShell } from '@/components/layout/app-shell';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { AppShell } from "@/components/layout/app-shell";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -35,42 +36,51 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
-import { cn } from '@/lib/utils';
-import { MealImage } from '@/features/meals/meal-image';
-import { IngredientActions } from '@/features/meals/ingredient-actions';
-import { checkMealIngredients } from '@/features/meals/pantry-check';
-import { formatDateISO } from '@/features/meals/meal-plan-generator';
-import type { PantryItem } from '@/types/database';
+} from "@/components/ui/select";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
+import { MealImage } from "@/features/meals/meal-image";
+import { IngredientActions } from "@/features/meals/ingredient-actions";
+import { checkMealIngredients } from "@/features/meals/pantry-check";
+import { formatDateISO } from "@/features/meals/meal-plan-generator";
+import type { PantryItem } from "@/types/database";
 import {
   fetchRecipe,
   formatDuration,
   formatScaled,
   type MealTypeKey,
   type RecipeDetail,
-} from '@/features/recipes/recipe-api';
-import { addRecipeToPlan, addRecipeToShopping } from '@/features/recipes/recipe-actions';
-import { useRecipeFavorites } from '@/features/recipes/use-favorites';
-import { RecipeFormDialog } from '@/features/recipes/recipe-form-dialog';
-import { CookDialog } from '@/features/pantry/cook-dialog';
-import { useHousehold } from '@/lib/pantry/portions';
-import { locale, tr, trn } from '@/lib/i18n';
+} from "@/features/recipes/recipe-api";
+import {
+  addRecipeToPlan,
+  addRecipeToShopping,
+} from "@/features/recipes/recipe-actions";
+import { useRecipeFavorites } from "@/features/recipes/use-favorites";
+import { RecipeFormDialog } from "@/features/recipes/recipe-form-dialog";
+import { CookDialog } from "@/features/pantry/cook-dialog";
+import { useHousehold } from "@/lib/pantry/portions";
+import { locale, tr, trn } from "@/lib/i18n";
+import { useCurrency } from "@/features/budget/budget-config";
+import {
+  AFFILIATE_NOTE,
+  amazonStoreName,
+} from "@/features/groceries/shop-links";
+import { recipeTools } from "@/features/recipes/kitchen-tools";
 
 const MEAL_LABELS: Record<MealTypeKey, string> = {
-  breakfast: 'Breakfast',
-  lunch: 'Lunch',
-  dinner: 'Dinner',
-  snack: 'Snack',
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  dinner: "Dinner",
+  snack: "Snack",
 };
 
 function AddToPlanDialog({
@@ -96,12 +106,25 @@ function AddToPlanDialog({
     setSaving(true);
     try {
       await addRecipeToPlan(recipe, date, type, servings);
-      toast.success(tr('Added to {0} on {1}', [MEAL_LABELS[type].toLowerCase(), new Date(`${date}T00:00:00`).toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' })]), {
-        action: { label: tr('Open planner'), onClick: () => (window.location.href = '/dashboard/meals') },
-      });
+      toast.success(
+        tr("Added to {0} on {1}", [
+          MEAL_LABELS[type].toLowerCase(),
+          new Date(`${date}T00:00:00`).toLocaleDateString(locale(), {
+            weekday: "long",
+            month: "short",
+            day: "numeric",
+          }),
+        ]),
+        {
+          action: {
+            label: tr("Open planner"),
+            onClick: () => (window.location.href = "/dashboard/meals"),
+          },
+        },
+      );
       onOpenChange(false);
     } catch (err) {
-      toast.error(tr('Could not add to your plan'), {
+      toast.error(tr("Could not add to your plan"), {
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -119,9 +142,9 @@ function AddToPlanDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{tr('Add to meal plan')}</DialogTitle>
+          <DialogTitle>{tr("Add to meal plan")}</DialogTitle>
           <DialogDescription>
-            {trn(recipe.name)} {tr('· serves')} {trn(servings)}
+            {trn(recipe.name)} {tr("· serves")} {trn(servings)}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -134,11 +157,15 @@ function AddToPlanDialog({
                   type="button"
                   onClick={() => setDate(iso)}
                   className={cn(
-                    'flex flex-col items-center rounded-xl border px-1 py-2 text-xs transition-colors',
-                    date === iso ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:border-primary/40'
+                    "flex flex-col items-center rounded-xl border px-1 py-2 text-xs transition-colors",
+                    date === iso
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border hover:border-primary/40",
                   )}
                 >
-                  <span className="opacity-80">{d.toLocaleDateString(locale(), { weekday: 'short' })}</span>
+                  <span className="opacity-80">
+                    {d.toLocaleDateString(locale(), { weekday: "short" })}
+                  </span>
                   <span className="text-sm font-semibold">{d.getDate()}</span>
                 </button>
               );
@@ -146,12 +173,20 @@ function AddToPlanDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="plan-date">{tr('Or pick a date')}</Label>
-              <Input id="plan-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Label htmlFor="plan-date">{tr("Or pick a date")}</Label>
+              <Input
+                id="plan-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label>{tr('Meal')}</Label>
-              <Select value={type} onValueChange={(v) => setType(v as MealTypeKey)}>
+              <Label>{tr("Meal")}</Label>
+              <Select
+                value={type}
+                onValueChange={(v) => setType(v as MealTypeKey)}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -166,16 +201,16 @@ function AddToPlanDialog({
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            {tr('Replaces anything already planned for that meal.')}
+            {tr("Replaces anything already planned for that meal.")}
           </p>
         </div>
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {tr('Cancel')}
+            {tr("Cancel")}
           </Button>
           <Button onClick={save} disabled={saving || !date}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {tr('Add to plan')}
+            {tr("Add to plan")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -196,6 +231,7 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
   const [adding, setAdding] = useState(false);
   const [cookOpen, setCookOpen] = useState(false);
   const { household } = useHousehold();
+  const { currency } = useCurrency();
   // Show amounts for the family's portions by default (adults 1, children ¾ or ½).
   const [usedHousehold, setUsedHousehold] = useState(false);
   useEffect(() => {
@@ -215,8 +251,8 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
 
   const loadPantry = () =>
     supabase
-      .from('pantry_items')
-      .select('*')
+      .from("pantry_items")
+      .select("*")
       .then(({ data }) => setPantry(data ?? []));
 
   useEffect(() => {
@@ -231,10 +267,10 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
     return checkMealIngredients(
       recipe.ingredients.map((i) => ({
         name: i.name,
-        quantity: i.quantity != null ? String(i.quantity * factor) : '',
+        quantity: i.quantity != null ? String(i.quantity * factor) : "",
         unit: i.unit,
       })),
-      pantry
+      pantry,
     );
   }, [recipe, pantry, factor]);
 
@@ -242,7 +278,7 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
     return (
       <AppShell>
         <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> {tr('Loading recipe…')}
+          <Loader2 className="h-4 w-4 animate-spin" /> {tr("Loading recipe…")}
         </div>
       </AppShell>
     );
@@ -254,9 +290,11 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center py-16 text-center">
             <ChefHat className="h-8 w-8 text-muted-foreground" />
-            <p className="mt-3 font-semibold text-foreground">{tr('Recipe not found')}</p>
+            <p className="mt-3 font-semibold text-foreground">
+              {tr("Recipe not found")}
+            </p>
             <Button asChild variant="outline" size="sm" className="mt-4">
-              <Link href="/dashboard/recipes">{tr('Back to recipes')}</Link>
+              <Link href="/dashboard/recipes">{tr("Back to recipes")}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -265,17 +303,24 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
   }
 
   const fav = favorites.has(recipe.key);
-  const haveCount = checks.filter((c) => c.status === 'available').length;
+  const tools = recipeTools(recipe.equipment, currency);
+  const otherEquipment = recipe.equipment.filter(
+    (x) => !tools.some((t) => t.name === x),
+  );
+  const haveCount = checks.filter((c) => c.status === "available").length;
 
   const toShopping = async () => {
     setAdding(true);
     try {
       const n = await addRecipeToShopping(recipe, servings);
-      toast.success(tr('{0} ingredients added to your shopping list', [n]), {
-        action: { label: tr('View list'), onClick: () => router.push('/dashboard/shopping') },
+      toast.success(tr("{0} ingredients added to your shopping list", [n]), {
+        action: {
+          label: tr("View list"),
+          onClick: () => router.push("/dashboard/shopping"),
+        },
       });
     } catch (err) {
-      toast.error(tr('Could not add to shopping list'), {
+      toast.error(tr("Could not add to shopping list"), {
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -284,14 +329,18 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
   };
 
   const remove = async () => {
-    if (!recipe.userRecipe || !window.confirm(`Delete "${recipe.name}"?`)) return;
-    const { error } = await supabase.from('user_recipes').delete().eq('id', recipe.id);
+    if (!recipe.userRecipe || !window.confirm(`Delete "${recipe.name}"?`))
+      return;
+    const { error } = await supabase
+      .from("user_recipes")
+      .delete()
+      .eq("id", recipe.id);
     if (error) {
-      toast.error(tr('Could not delete recipe'));
+      toast.error(tr("Could not delete recipe"));
       return;
     }
-    toast.success(tr('Recipe deleted'));
-    router.push('/dashboard/recipes');
+    toast.success(tr("Recipe deleted"));
+    router.push("/dashboard/recipes");
   };
 
   return (
@@ -300,21 +349,35 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
         <Button variant="ghost" size="sm" asChild>
           <Link href="/dashboard/recipes">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            {tr('Recipes')}
+            {tr("Recipes")}
           </Link>
         </Button>
         <div className="flex gap-1">
           {recipe.isOwn && (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setEditOpen(true)}>
-                <Pencil className="mr-2 h-4 w-4" /> {tr('Edit')}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setEditOpen(true)}
+              >
+                <Pencil className="mr-2 h-4 w-4" /> {tr("Edit")}
               </Button>
-              <Button variant="ghost" size="sm" onClick={remove} className="text-destructive hover:text-destructive">
-                <Trash2 className="mr-2 h-4 w-4" /> {tr('Delete')}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={remove}
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash2 className="mr-2 h-4 w-4" /> {tr("Delete")}
               </Button>
             </>
           )}
-          <Button variant="ghost" size="icon" onClick={() => window.print()} aria-label={tr('Print recipe')}>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => window.print()}
+            aria-label={tr("Print recipe")}
+          >
             <Printer className="h-4 w-4" />
           </Button>
         </div>
@@ -331,40 +394,63 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
         </div>
         <div className="flex flex-col">
           <div className="flex flex-wrap gap-2">
-            <Badge variant="outline" className="border-brand-sage/30 bg-brand-sage/10 text-brand-sage">
-              {tr('Halal')}
+            <Badge
+              variant="outline"
+              className="border-brand-sage/30 bg-brand-sage/10 text-brand-sage"
+            >
+              {tr("Halal")}
             </Badge>
-            {recipe.cuisine && <Badge variant="secondary">{trn(recipe.cuisine)}</Badge>}
-            <Badge variant="secondary">{recipe.dessert ? tr('Dessert') : trn(MEAL_LABELS[recipe.mealType])}</Badge>
+            {recipe.cuisine && (
+              <Badge variant="secondary">{trn(recipe.cuisine)}</Badge>
+            )}
+            <Badge variant="secondary">
+              {recipe.dessert
+                ? tr("Dessert")
+                : trn(MEAL_LABELS[recipe.mealType])}
+            </Badge>
             <Badge variant="secondary">{trn(recipe.difficulty)}</Badge>
-            {recipe.source !== 'catalog' && (
+            {recipe.source !== "catalog" && (
               <Badge variant="outline" className="gap-1">
                 {recipe.isPublic && <Globe className="h-3 w-3" />}
-                {recipe.isOwn ? tr('Your private recipe') : tr('By {0}', [recipe.author ?? 'a Firdam family'])}
+                {recipe.isOwn
+                  ? tr("Your private recipe")
+                  : tr("By {0}", [recipe.author ?? "a Firdam family"])}
               </Badge>
             )}
           </div>
           <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-foreground md:text-4xl">
             {trn(recipe.name)}
           </h1>
-          {recipe.description && <p className="mt-3 text-muted-foreground">{tr(recipe.description)}</p>}
+          {recipe.description && (
+            <p className="mt-3 text-muted-foreground">
+              {tr(recipe.description)}
+            </p>
+          )}
 
           <div className="mt-5 grid grid-cols-3 gap-3">
             {[
-              { label: tr('Prep'), value: formatDuration(recipe.prepMinutes) },
-              { label: tr('Cook'), value: formatDuration(recipe.cookMinutes) },
-              { label: tr('Total'), value: formatDuration(recipe.prepMinutes + recipe.cookMinutes) },
+              { label: tr("Prep"), value: formatDuration(recipe.prepMinutes) },
+              { label: tr("Cook"), value: formatDuration(recipe.cookMinutes) },
+              {
+                label: tr("Total"),
+                value: formatDuration(recipe.prepMinutes + recipe.cookMinutes),
+              },
             ].map((s) => (
-              <div key={s.label} className="rounded-2xl border border-border bg-card p-3 text-center">
+              <div
+                key={s.label}
+                className="rounded-2xl border border-border bg-card p-3 text-center"
+              >
                 <p className="text-xs text-muted-foreground">{tr(s.label)}</p>
-                <p className="mt-0.5 font-semibold text-foreground">{s.value}</p>
+                <p className="mt-0.5 font-semibold text-foreground">
+                  {s.value}
+                </p>
               </div>
             ))}
           </div>
 
           <div className="mt-5 flex items-center justify-between rounded-2xl border border-border bg-card p-3">
             <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <Users className="h-4 w-4 text-primary" /> {tr('Servings')}
+              <Users className="h-4 w-4 text-primary" /> {tr("Servings")}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -372,17 +458,19 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                 size="icon"
                 className="h-8 w-8"
                 onClick={() => setServings((s) => Math.max(1, s - 1))}
-                aria-label={tr('Fewer servings')}
+                aria-label={tr("Fewer servings")}
               >
                 <Minus className="h-4 w-4" />
               </Button>
-              <span className="w-8 text-center font-semibold tabular-nums">{trn(servings)}</span>
+              <span className="w-8 text-center font-semibold tabular-nums">
+                {trn(servings)}
+              </span>
               <Button
                 variant="outline"
                 size="icon"
                 className="h-8 w-8"
                 onClick={() => setServings((s) => Math.min(50, s + 1))}
-                aria-label={tr('More servings')}
+                aria-label={tr("More servings")}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -391,28 +479,41 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
 
           <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-4 print:hidden">
             <Button onClick={() => setCookOpen(true)}>
-              <ChefHat className="mr-2 h-4 w-4" /> {tr('I cooked this')}
+              <ChefHat className="mr-2 h-4 w-4" /> {tr("I cooked this")}
             </Button>
             <Button variant="outline" onClick={() => setPlanOpen(true)}>
-              <CalendarPlus className="mr-2 h-4 w-4" /> {tr('Add to plan')}
+              <CalendarPlus className="mr-2 h-4 w-4" /> {tr("Add to plan")}
             </Button>
             <Button variant="outline" onClick={toShopping} disabled={adding}>
-              {adding ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShoppingCart className="mr-2 h-4 w-4" />}
-              {tr('Shopping list')}
+              {adding ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <ShoppingCart className="mr-2 h-4 w-4" />
+              )}
+              {tr("Shopping list")}
             </Button>
             <Button
               variant="outline"
               onClick={async () => {
                 try {
                   const saved = await toggle(recipe.key);
-                  toast.success(saved ? tr('Saved to favourites') : tr('Removed from favourites'));
+                  toast.success(
+                    saved
+                      ? tr("Saved to favourites")
+                      : tr("Removed from favourites"),
+                  );
                 } catch {
-                  toast.error(tr('Could not update favourites'));
+                  toast.error(tr("Could not update favourites"));
                 }
               }}
             >
-              <Heart className={cn('mr-2 h-4 w-4', fav && 'fill-destructive text-destructive')} />
-              {fav ? tr('Saved') : tr('Save')}
+              <Heart
+                className={cn(
+                  "mr-2 h-4 w-4",
+                  fav && "fill-destructive text-destructive",
+                )}
+              />
+              {fav ? tr("Saved") : tr("Save")}
             </Button>
           </div>
         </div>
@@ -422,10 +523,13 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
         <Card className="h-fit lg:sticky lg:top-24">
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-foreground">{tr('Ingredients')}</h2>
+              <h2 className="font-semibold text-foreground">
+                {tr("Ingredients")}
+              </h2>
               {pantry.length > 0 && (
                 <span className="text-xs text-muted-foreground">
-                  {trn(haveCount)}/{recipe.ingredients.length} {tr('in your pantry')}
+                  {trn(haveCount)}/{recipe.ingredients.length}{" "}
+                  {tr("in your pantry")}
                 </span>
               )}
             </div>
@@ -433,20 +537,38 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
               {recipe.ingredients.map((ing, i) => {
                 const status = checks[i]?.status;
                 return (
-                  <li key={`${ing.name}-${i}`} className="flex items-start justify-between gap-3 py-2 text-sm">
+                  <li
+                    key={`${ing.name}-${i}`}
+                    className="flex items-start justify-between gap-3 py-2 text-sm"
+                  >
                     <span className="flex items-start gap-2">
                       {pantry.length > 0 && (
                         <span
                           className={cn(
-                            'mt-1.5 h-2 w-2 shrink-0 rounded-full',
-                            status === 'available' ? 'bg-brand-sage' : status === 'low' ? 'bg-warning' : 'bg-border'
+                            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                            status === "available"
+                              ? "bg-brand-sage"
+                              : status === "low"
+                                ? "bg-warning"
+                                : "bg-border",
                           )}
-                          title={status === 'available' ? tr('In your pantry') : status === 'low' ? tr('Running low') : tr('Not in pantry')}
+                          title={
+                            status === "available"
+                              ? tr("In your pantry")
+                              : status === "low"
+                                ? tr("Running low")
+                                : tr("Not in pantry")
+                          }
                         />
                       )}
                       <span className="capitalize text-foreground">
                         {trn(ing.name)}
-                        {ing.optional && <span className="text-muted-foreground"> {tr('(optional)')}</span>}
+                        {ing.optional && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            {tr("(optional)")}
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1">
@@ -454,7 +576,10 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                         {formatScaled(ing.quantity, factor)} {trn(ing.unit)}
                       </span>
                       {checks[i] && !ing.optional && (
-                        <IngredientActions check={checks[i]!} onPantryChange={loadPantry} />
+                        <IngredientActions
+                          check={checks[i]!}
+                          onPantryChange={loadPantry}
+                        />
                       )}
                     </span>
                   </li>
@@ -464,12 +589,14 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
             {recipe.nutrition.length > 0 && (
               <div className="mt-5 rounded-xl bg-muted/50 p-3">
                 <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {tr('Per serving (approx.)')}
+                  {tr("Per serving (approx.)")}
                 </p>
                 <div className="grid grid-cols-4 gap-2 text-center">
                   {recipe.nutrition.slice(0, 4).map((n) => (
                     <div key={n.label}>
-                      <p className="text-sm font-semibold text-foreground">{Math.round(n.value)}</p>
+                      <p className="text-sm font-semibold text-foreground">
+                        {Math.round(n.value)}
+                      </p>
                       <p className="text-[10px] text-muted-foreground">
                         {trn(n.unit)} {tr(n.label)}
                       </p>
@@ -480,18 +607,69 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
             )}
             {recipe.allergens.length > 0 && (
               <p className="mt-4 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{tr('Contains:')}</span> {recipe.allergens.join(', ')}
+                <span className="font-medium text-foreground">
+                  {tr("Contains:")}
+                </span>{" "}
+                {recipe.allergens.join(", ")}
               </p>
             )}
           </CardContent>
         </Card>
 
         <div className="space-y-6">
-          <LittlePlatesWeb id={recipe.id} name={recipe.name} ingredients={recipe.ingredients.map((i) => i.name)} steps={recipe.steps.map((st) => st.text)} />
+          <LittlePlatesWeb
+            id={recipe.id}
+            name={recipe.name}
+            ingredients={recipe.ingredients.map((i) => i.name)}
+            steps={recipe.steps.map((st) => st.text)}
+          />
+          {tools.length > 0 && (
+            <Card>
+              <CardContent className="p-5">
+                <h2 className="font-semibold text-foreground">
+                  {tr("Helps to have")}
+                </h2>
+                <ul className="mt-3 space-y-2">
+                  {tools.map((t) => (
+                    <li
+                      key={t.name}
+                      className="flex items-center gap-3 rounded-lg border border-border px-3 py-2"
+                    >
+                      <ChefHat className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">
+                          {tr(t.name)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {tr(t.alt)}
+                        </p>
+                      </div>
+                      <a
+                        href={t.url}
+                        target="_blank"
+                        rel="sponsored noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        {amazonStoreName(currency)}{" "}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                {tools.some((t) => t.affiliate) && (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    {trn(AFFILIATE_NOTE)}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardContent className="p-5">
-              <h2 className="font-semibold text-foreground">{tr('Method')}</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{tr('Tap a step to tick it off as you cook. Bismillah!')}</p>
+              <h2 className="font-semibold text-foreground">{tr("Method")}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tr("Tap a step to tick it off as you cook. Bismillah!")}
+              </p>
               <ol className="mt-4 space-y-3">
                 {recipe.steps.map((s, i) => {
                   const isDone = done.has(i);
@@ -508,23 +686,39 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                           })
                         }
                         className={cn(
-                          'flex w-full gap-4 rounded-2xl border p-4 text-left transition-colors',
-                          isDone ? 'border-brand-sage/30 bg-brand-sage/5' : 'border-border hover:border-primary/30'
+                          "flex w-full gap-4 rounded-2xl border p-4 text-left transition-colors",
+                          isDone
+                            ? "border-brand-sage/30 bg-brand-sage/5"
+                            : "border-border hover:border-primary/30",
                         )}
                       >
                         <span
                           className={cn(
-                            'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
-                            isDone ? 'bg-brand-sage text-white' : 'bg-primary/10 text-primary'
+                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+                            isDone
+                              ? "bg-brand-sage text-white"
+                              : "bg-primary/10 text-primary",
                           )}
                         >
-                          {isDone ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+                          {isDone ? (
+                            <CheckCircle2 className="h-4 w-4" />
+                          ) : (
+                            i + 1
+                          )}
                         </span>
-                        <span className={cn('text-sm leading-relaxed', isDone ? 'text-muted-foreground line-through' : 'text-foreground')}>
+                        <span
+                          className={cn(
+                            "text-sm leading-relaxed",
+                            isDone
+                              ? "text-muted-foreground line-through"
+                              : "text-foreground",
+                          )}
+                        >
                           {tr(s.text)}
                           {s.minutes ? (
                             <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground no-underline">
-                              <Clock className="h-3 w-3" /> {trn(s.minutes)} {tr('min')}
+                              <Clock className="h-3 w-3" /> {trn(s.minutes)}{" "}
+                              {tr("min")}
                             </span>
                           ) : null}
                         </span>
@@ -536,14 +730,17 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
             </CardContent>
           </Card>
 
-
-          {(recipe.tips.length > 0 || recipe.storage || recipe.reheating || recipe.equipment.length > 0) && (
+          {(recipe.tips.length > 0 ||
+            recipe.storage ||
+            recipe.reheating ||
+            otherEquipment.length > 0) && (
             <Card>
               <CardContent className="space-y-4 p-5 text-sm">
                 {recipe.tips.length > 0 && (
                   <div>
                     <h3 className="flex items-center gap-2 font-semibold text-foreground">
-                      <Lightbulb className="h-4 w-4 text-brand-gold" /> {tr('Tips')}
+                      <Lightbulb className="h-4 w-4 text-brand-gold" />{" "}
+                      {tr("Tips")}
                     </h3>
                     <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
                       {recipe.tips.map((t) => (
@@ -552,19 +749,28 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                     </ul>
                   </div>
                 )}
-                {recipe.equipment.length > 0 && (
+                {otherEquipment.length > 0 && (
                   <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">{tr('Equipment:')}</span> {recipe.equipment.map((x) => tr(x)).join(', ')}
+                    <span className="font-medium text-foreground">
+                      {tr("Equipment:")}
+                    </span>{" "}
+                    {otherEquipment.map((x) => tr(x)).join(", ")}
                   </p>
                 )}
                 {recipe.storage && (
                   <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">{tr('Storage:')}</span> {trn(recipe.storage)}
+                    <span className="font-medium text-foreground">
+                      {tr("Storage:")}
+                    </span>{" "}
+                    {trn(recipe.storage)}
                   </p>
                 )}
                 {recipe.reheating && (
                   <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">{tr('Reheating:')}</span> {trn(recipe.reheating)}
+                    <span className="font-medium text-foreground">
+                      {tr("Reheating:")}
+                    </span>{" "}
+                    {trn(recipe.reheating)}
                   </p>
                 )}
               </CardContent>
@@ -573,7 +779,12 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
         </div>
       </div>
 
-      <AddToPlanDialog open={planOpen} onOpenChange={setPlanOpen} recipe={recipe} servings={servings} />
+      <AddToPlanDialog
+        open={planOpen}
+        onOpenChange={setPlanOpen}
+        recipe={recipe}
+        servings={servings}
+      />
       {recipe.userRecipe && (
         <RecipeFormDialog
           open={editOpen}
@@ -589,7 +800,12 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                 key: recipe.key,
                 name: recipe.name,
                 servings: recipe.servings || 4,
-                ingredients: recipe.ingredients.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, optional: i.optional })),
+                ingredients: recipe.ingredients.map((i) => ({
+                  name: i.name,
+                  quantity: i.quantity,
+                  unit: i.unit,
+                  optional: i.optional,
+                })),
               }
             : null
         }
@@ -598,8 +814,8 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
         initialPortions={servings}
         onDone={() =>
           supabase
-            .from('pantry_items')
-            .select('*')
+            .from("pantry_items")
+            .select("*")
             .then(({ data }) => setPantry(data ?? []))
         }
       />

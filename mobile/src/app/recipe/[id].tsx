@@ -2,7 +2,7 @@ import { sameFood } from '@/shared/kitchen-items';
 import { router, useLocalSearchParams } from 'expo-router';
 import { sameAllergy } from '@/shared/allergens';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/art';
@@ -11,7 +11,10 @@ import { Button, Card, T } from '@/components/ui';
 import { LittlePlateView, PlateSwitch, useLittlePlate } from '@/components/little-plates-section';
 import { addShoppingItems, markHave, checkRecipe, fitsDiets, isSafeFor, loadRecipes, recipeAllergens, recipeImage, totalMinutes, type RecipeRow } from '@/lib/kitchen';
 import { refreshKitchen, refreshShopping, useKitchen } from '@/lib/kitchen-store';
-import { addRecipeSteps } from '@/lib/recipe-i18n';
+import { addRecipeSteps, loadRecipeTools } from '@/lib/recipe-i18n';
+import { getCurrency } from '@/lib/finance';
+import { AFFILIATE_NOTE, amazonStoreName } from '@/shared/shop-links';
+import { recipeTools } from '@/shared/kitchen-tools';
 import type { Line } from '@/shared/pantry-engine';
 import { formatPortions } from '@/shared/pantry-portions';
 import { colors } from '@/theme';
@@ -41,6 +44,14 @@ export default function RecipeScreen() {
   const [adding, setAdding] = useState(false);
   // Once added, the button rests so a second tap doesn't add the amounts again.
   const [added, setAdded] = useState(false);
+  // Kitchen tools the recipe calls for, each with an Amazon search in the family's store.
+  const [equipment, setEquipment] = useState<string[]>([]);
+  const [currency, setCurrency] = useState<string | null>(null);
+  useEffect(() => {
+    loadRecipeTools(id).then(setEquipment).catch(() => {});
+    getCurrency().then(setCurrency).catch(() => {});
+  }, [id]);
+  const tools = useMemo(() => recipeTools(equipment, currency), [equipment, currency]);
   // "I have it": the family already has this ingredient; add it to the pantry.
   const [having, setHaving] = useState<string | null>(null);
   const haveIt = async (l: Line) => {
@@ -240,6 +251,42 @@ export default function RecipeScreen() {
             })}
           </Card>
 
+          {tools.length ? (
+            <>
+              <T weight="bold" size={17} style={{ marginTop: 22, marginBottom: 8 }}>
+                {tr('Helps to have')}
+              </T>
+              <Card style={{ paddingVertical: 2 }}>
+                {tools.map((t, i) => (
+                  <Pressable
+                    key={t.name}
+                    accessibilityRole="link"
+                    accessibilityLabel={tr('See {0} on {1}', [tr(t.name), amazonStoreName(currency)])}
+                    onPress={() => Linking.openURL(t.url)}
+                    style={[styles.tool, i < tools.length - 1 && styles.line]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <T size={15} weight="semibold">
+                        {tr(t.name)}
+                      </T>
+                      <T size={12.5} color={colors.muted}>
+                        {tr(t.alt)}
+                      </T>
+                    </View>
+                    <T size={12.5} weight="bold" color={colors.walnut}>
+                      {amazonStoreName(currency)} ↗
+                    </T>
+                  </Pressable>
+                ))}
+              </Card>
+              {tools.some((t) => t.affiliate) ? (
+                <T size={12} color={colors.muted} style={{ marginTop: 6, lineHeight: 17 }}>
+                  {tr(AFFILIATE_NOTE)}
+                </T>
+              ) : null}
+            </>
+          ) : null}
+
           <T weight="bold" size={17} style={{ marginTop: 22, marginBottom: 8 }}>
             {tr('Method')}
           </T>
@@ -290,6 +337,7 @@ const styles = StyleSheet.create({
   portions: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 22, marginBottom: 8 },
   ing: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 },
+  tool: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8 },
   line: { borderBottomWidth: 1, borderBottomColor: colors.line },
   stepNo: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.linen, borderTopWidth: 1, borderTopColor: colors.line },

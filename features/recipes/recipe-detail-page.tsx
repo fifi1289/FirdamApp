@@ -4,25 +4,8 @@ import { LittlePlatesWeb } from "@/features/little-plates/little-plates-web";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  CalendarPlus,
-  CheckCircle2,
-  ChefHat,
-  Clock,
-  ExternalLink,
-  Globe,
-  Heart,
-  Lightbulb,
-  Loader2,
-  Minus,
-  Pencil,
-  Plus,
-  Printer,
-  ShoppingCart,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, CalendarPlus, CheckCircle2, ChefHat, Clock, ExternalLink, Globe, Heart, Lightbulb, Loader2, Minus, Pencil, Plus, Printer, ShoppingCart, Trash2, Users, Flame } from "lucide-react";
+import { STEP_HEAT_LABEL, stepHeat } from "@/features/recipes/step-heat";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/layout/app-shell";
@@ -712,6 +695,14 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                           )}
                         >
                           {tr(s.text)}
+                          {(() => {
+                            const heat = stepHeat(s.text);
+                            return heat ? (
+                              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-800 no-underline dark:bg-orange-900/40 dark:text-orange-200">
+                                <Flame className="h-3 w-3" /> {tr(STEP_HEAT_LABEL[heat])}
+                              </span>
+                            ) : null;
+                          })()}
                           {s.minutes ? (
                             <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground no-underline">
                               <Clock className="h-3 w-3" /> {trn(s.minutes)}{" "}

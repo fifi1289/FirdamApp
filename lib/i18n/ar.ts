@@ -4861,4 +4861,8 @@ export const AR: Record<string, string> = {
   "Islamic gift box": "صندوق هدايا إسلامي",
   "1 shop": "متجر واحد",
   "{0} shops": "{0} متاجر",
+  "Low heat": "نار هادئة",
+  "Medium heat": "نار متوسطة",
+  "Medium-high heat": "نار متوسطة إلى عالية",
+  "High heat": "نار عالية",
 };

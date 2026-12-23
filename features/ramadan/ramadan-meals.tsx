@@ -48,8 +48,9 @@ export function RamadanMeals() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   // Redraws once French / Arabic recipe names arrive.
   useRecipeTranslationsVersion();
-  const ramadan = ramadanStartFor();
-  const dates = useMemo(() => (ramadan ? ramadanDates(ramadan.start) : []), [ramadan?.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Worked out once: a new object on every redraw made the whole month replan on each tap.
+  const ramadan = useMemo(() => ramadanStartFor(), []);
+  const dates = useMemo(() => (ramadan ? ramadanDates(ramadan.start) : []), [ramadan]);
   const { household } = useHousehold();
   const { location } = useSavedLocation();
   const { settings, ready: settingsReady } = usePrayerSettings();
@@ -131,10 +132,10 @@ export function RamadanMeals() {
     };
   }, [location, settings, settingsReady, dates]);
 
-  const ready = recipes && flags && seed && ramadan;
+  const ready = !!(recipes && flags && seed && ramadan);
   const plan = useMemo(
     () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${seed}:${ramadan!.year}`, swaps) : []),
-    [ready, recipes, flags, family, dates, seed, ramadan?.year, swaps] // eslint-disable-line react-hooks/exhaustive-deps
+    [ready, recipes, flags, family, dates, seed, ramadan, swaps]
   );
   const weeks = ramadanWeeks(plan);
   const pools = useMemo(() => {

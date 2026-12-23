@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/art';
@@ -38,8 +38,9 @@ const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString
 export default function RamadanMeals() {
   const k = useKitchen();
   const { settings } = usePrayerSettings();
-  const ramadan = ramadanStartFor();
-  const dates = useMemo(() => (ramadan ? ramadanDates(ramadan.start) : []), [ramadan?.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Worked out once: a new object on every redraw made the whole month replan on each tap.
+  const ramadan = useMemo(() => ramadanStartFor(), []);
+  const dates = useMemo(() => (ramadan ? ramadanDates(ramadan.start) : []), [ramadan]);
 
   const [tab, setTab] = useState<Tab>('plan');
   const [week, setWeek] = useState(0);
@@ -82,10 +83,10 @@ export default function RamadanMeals() {
     }),
     [k.prefs]
   );
-  const ready = recipes && flags && seed && ramadan;
+  const ready = !!(recipes && flags && seed && ramadan);
   const plan = useMemo(
     () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${seed}:${ramadan!.year}`, swaps) : []),
-    [ready, recipes, flags, family, dates, seed, ramadan?.year, swaps] // eslint-disable-line react-hooks/exhaustive-deps
+    [ready, recipes, flags, family, dates, seed, ramadan, swaps]
   );
   const weeks = ramadanWeeks(plan);
   const pools = useMemo(() => {
@@ -220,9 +221,18 @@ export default function RamadanMeals() {
                   ({pools[slot].length})
                 </T>
               </T>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                {pools[slot].slice(0, 20).map((r) => (
-                  <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={styles.recipe}>
+              {/* Only the photos on screen are loaded, so the tab opens at once. */}
+              <FlatList
+                horizontal
+                data={pools[slot].slice(0, 20)}
+                keyExtractor={(r) => r.id}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 10 }}
+                initialNumToRender={3}
+                maxToRenderPerBatch={3}
+                windowSize={3}
+                renderItem={({ item: r }) => (
+                  <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={styles.recipe}>
                     <Photo uri={r.image_path} height={110} radius={14} />
                     <T size={14} weight="semibold" numberOfLines={2}>
                       {tr(r.name)}
@@ -232,8 +242,8 @@ export default function RamadanMeals() {
                       {tr('{0} min', [minutesOf(r)])}
                     </T>
                   </Pressable>
-                ))}
-              </ScrollView>
+                )}
+              />
             </View>
           ))
         ) : (

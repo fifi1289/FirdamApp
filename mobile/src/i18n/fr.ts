@@ -3079,4 +3079,7 @@ export const FR: Record<string, string> = {
   "Bakhoor and burner": "Bakhour et brûleur",
   "Prayer mat gift set": "Coffret cadeau tapis de prière",
   "Islamic gift box": "Coffret cadeau islamique",
+  "Partner shops · Muslim-owned": "Boutiques partenaires · tenues par des musulmans",
+  "1 shop": "1 boutique",
+  "{0} shops": "{0} boutiques",
 };

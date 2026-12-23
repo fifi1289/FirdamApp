@@ -93,7 +93,7 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Dried hibiscus', note: 'For karkadeh, bissap and zobo', query: 'dried hibiscus flowers' },
       { name: 'Tamarind concentrate', note: 'For tamarind drinks', query: 'tamarind concentrate' },
       { name: 'Basil seeds', note: 'For falooda and sweet drinks', query: 'sabja basil seeds edible' },
-      { name: 'Rose water', query: 'rose water food grade' },
+      { name: 'Rose water', query: 'rose water food grade', scene: 'a small ornate glass sprinkler bottle of clear rose water next to scattered pink rose petals' },
       { name: 'Orange blossom water', query: 'orange blossom water' },
       { name: 'Coconut milk', note: 'For kolak and sweet soups', query: 'coconut milk' },
       { name: 'Palm sugar', note: 'Gula melaka, for kolak and cendol', query: 'palm sugar gula melaka' },
@@ -106,8 +106,8 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Couscous', query: 'couscous', scene: 'dry uncooked golden couscous grains with a wooden scoop' },
       { name: 'Basmati rice', query: 'basmati rice', scene: 'dry uncooked long-grain white basmati rice' },
       { name: 'Vermicelli for soup', query: 'vermicelli pasta', scene: 'dry uncooked short thin pale-yellow wheat vermicelli pasta pieces' },
-      { name: 'Brick pastry sheets', note: 'Malsouka, warqa: for brik, briouats and pastilla', query: 'brick pastry sheets malsouka' },
-      { name: 'Spring roll pastry', note: 'For samosas and spring rolls', query: 'spring roll pastry sheets' },
+      { name: 'Brick pastry sheets', note: 'Malsouka, warqa: for brik, briouats and pastilla', query: 'brick pastry sheets malsouka', scene: 'a stack of raw, uncooked, paper-thin round translucent brick pastry sheets, the top one slightly lifted' },
+      { name: 'Spring roll pastry', note: 'For samosas and spring rolls', query: 'spring roll pastry sheets', scene: 'a neat stack of raw, uncooked, thin white square pastry wrappers, the corner of the top one peeled up' },
       { name: 'Güllaç sheets', note: 'For the Turkish Ramadan dessert', query: 'gullac sheets' },
       { name: 'Rolled oats', note: 'For a filling suhoor', query: 'rolled oats' },
       { name: 'Honey', query: 'pure honey' },
@@ -153,16 +153,16 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
     tint: { bg: '#EAF3DE', fg: '#27500A', soft: '#3B6D11' },
     partners: 'learning',
     items: [
-      { name: 'Quran with English translation', query: 'quran english translation' },
-      { name: 'Quran with French translation', query: 'coran traduction francais' },
-      { name: 'Quran in Arabic', query: 'mushaf quran arabic' },
+      { name: 'Quran with English translation', query: 'quran english translation', scene: 'a closed hardcover book with a plain navy-blue cover and silver geometric corners' },
+      { name: 'Quran with French translation', query: 'coran traduction francais', scene: 'a closed hardcover book with a plain burgundy cover and a thin gold border' },
+      { name: 'Quran in Arabic', query: 'mushaf quran arabic', scene: 'a closed hardcover book with a plain deep-brown leather-look cover and an embossed geometric star' },
       { name: 'Colour-coded tajweed Quran', query: 'tajweed quran colour coded' },
       { name: 'Juz Amma for children', query: 'juz amma kids', scene: "a small closed children's Quran book with a soft pastel cover decorated with simple geometric patterns" },
-      { name: 'Quran stand', query: 'quran rehal stand' },
-      { name: 'Quran reading pen', query: 'quran reading pen' },
-      { name: 'Fortress of the Muslim', note: 'Daily duas (Hisnul Muslim)', query: 'fortress of the muslim hisnul muslim', scene: 'a small closed pocket-size hardcover dua book with a plain deep green cover and a gold geometric border' },
-      { name: 'Ramadan journal', query: 'ramadan journal planner' },
-      { name: 'Quran cover', query: 'quran cover' },
+      { name: 'Quran stand', query: 'quran rehal stand', scene: 'an empty light-coloured carved wooden folding book stand (rehal), opened in an X shape' },
+      { name: 'Quran reading pen', query: 'quran reading pen', scene: 'a white reading pen with a small speaker, next to its charging cable and a closed white book' },
+      { name: 'Fortress of the Muslim', note: 'Daily duas (Hisnul Muslim)', query: 'fortress of the muslim hisnul muslim', scene: 'a small closed pocket-size dua book with a plain teal cover and a gold border' },
+      { name: 'Ramadan journal', query: 'ramadan journal planner', scene: 'a closed spiral-bound planner notebook with a terracotta cover and a small crescent stamp' },
+      { name: 'Quran cover', query: 'quran cover', scene: 'a quilted velvet zip book cover in dusty rose' },
       { name: 'Quran bookmarks', query: 'islamic bookmarks' },
       { name: 'Prophets stories book', query: 'stories of the prophets book' },
     ],
@@ -176,15 +176,15 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
     partners: 'clothing',
     items: [
       { name: 'Prayer mat', query: 'prayer mat' },
-      { name: 'Thick prayer mat', note: 'Soft for long taraweeh', query: 'thick padded prayer mat' },
-      { name: 'Travel prayer mat', query: 'travel prayer mat' },
-      { name: 'Prayer dress', query: 'prayer dress women', partner: 'clothing' },
-      { name: 'Prayer clothes for girls', query: 'prayer dress girls', partner: 'clothing' },
-      { name: 'Thobe', query: 'thobe men', partner: 'clothing' },
+      { name: 'Thick prayer mat', note: 'Soft for long taraweeh', query: 'thick padded prayer mat', scene: 'thick padded burgundy-red prayer mat with a cream border, folded in thirds to show its cushioned thickness' },
+      { name: 'Travel prayer mat', query: 'travel prayer mat', scene: 'slim light-grey travel prayer mat rolled up next to its small zipped navy pouch' },
+      { name: 'Prayer dress', query: 'prayer dress women', partner: 'clothing', scene: "a neatly folded two-piece women's prayer outfit in plain soft sky-blue cotton" },
+      { name: 'Prayer clothes for girls', query: 'prayer dress girls', partner: 'clothing', scene: "a small folded girls' prayer set in pale yellow cotton with tiny white flower print" },
+      { name: 'Thobe', query: 'thobe men', partner: 'clothing', scene: "a folded men's thobe in light sand-beige fabric" },
       { name: 'Kufi prayer cap', query: 'kufi prayer cap' },
-      { name: 'Tasbih', query: 'tasbih prayer beads' },
-      { name: 'Digital tasbih counter', query: 'digital tasbih counter', scene: 'a handheld digital tasbih clicker counter, a small rounded white and gold device with a blank screen and one large button' },
-      { name: 'Tasbih ring counter', query: 'tasbih ring counter' },
+      { name: 'Tasbih', query: 'tasbih prayer beads', scene: 'a tasbih of 33 round olive-wood beads with a silk tassel, laid in a loose circle' },
+      { name: 'Digital tasbih counter', query: 'digital tasbih counter', scene: 'a matte black palm-size handheld digital counter shaped like a smooth pebble, with a blank screen, one button and a short wrist strap' },
+      { name: 'Tasbih ring counter', query: 'tasbih ring counter', scene: 'a small silver finger-ring tasbih counter with a tiny round screen' },
       { name: 'Miswak', query: 'miswak sticks' },
       { name: 'Alcohol-free attar', query: 'alcohol free attar' },
       { name: 'Prayer chair', note: 'For elders who pray seated', query: 'prayer chair muslim' },
@@ -203,11 +203,11 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Islamic story books', query: 'islamic story books for kids' },
       { name: 'Arabic alphabet puzzle', query: 'arabic alphabet puzzle' },
       { name: 'Good deeds chart', query: 'ramadan good deeds chart kids' },
-      { name: "Kids' prayer mat", query: 'kids prayer mat' },
+      { name: "Kids' prayer mat", query: 'kids prayer mat', scene: "a small children's prayer mat in soft pastel pink and lilac with a simple arch outline" },
       { name: 'Lantern craft kit', query: 'ramadan lantern craft kit' },
       { name: 'Ramadan colouring book', query: 'ramadan coloring book' },
       { name: 'Arabic letter magnets', query: 'arabic alphabet magnets' },
-      { name: "Kids' tasbih counter", query: 'kids tasbih counter' },
+      { name: "Kids' tasbih counter", query: 'kids tasbih counter', scene: "a bright mint-green and white children's finger tasbih counter" },
       { name: 'Islamic board game', query: 'islamic board game' },
       { name: 'Ramadan sticker book', query: 'ramadan stickers kids' },
     ],
@@ -219,16 +219,16 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
     icon: 'sparkles',
     tint: { bg: '#FAECE7', fg: '#712B13', soft: '#993C1D' },
     items: [
-      { name: 'Ramadan lanterns', query: 'ramadan lantern' },
+      { name: 'Ramadan lanterns', query: 'ramadan lantern', scene: 'three metal lanterns in copper, silver and colourful stained glass, lit with candles' },
       { name: 'Moon and star lights', query: 'ramadan string lights moon star' },
       { name: 'Ramadan Mubarak banner', query: 'ramadan mubarak banner' },
       { name: 'Crescent moon lamp', query: 'crescent moon lamp' },
-      { name: 'Ramadan table runner', query: 'ramadan table runner' },
-      { name: 'LED candles', query: 'led candles flameless' },
+      { name: 'Ramadan table runner', query: 'ramadan table runner', scene: 'a navy-blue table runner with a simple gold crescent pattern on a long table' },
+      { name: 'LED candles', query: 'led candles flameless', scene: 'a cluster of white flameless LED pillar candles of different heights, glowing softly' },
       { name: 'Eid Mubarak balloons', query: 'eid mubarak balloons' },
       { name: 'Calligraphy wall art', query: 'islamic calligraphy wall art' },
       { name: 'Ramadan door sign', query: 'ramadan door hanger sign' },
-      { name: 'Ramadan cushion covers', query: 'ramadan cushion covers' },
+      { name: 'Ramadan cushion covers', query: 'ramadan cushion covers', scene: 'two cushions with sage-green and mustard covers printed with simple crescent and star shapes, on a sofa' },
       { name: 'Window stickers', query: 'ramadan window stickers' },
       { name: 'Ramadan wreath', query: 'ramadan wreath' },
     ],
@@ -254,7 +254,7 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Drink dispenser', query: 'beverage dispenser' },
       { name: 'Food warmers', query: 'chafing dish set' },
       { name: 'Tablecloth', query: 'tablecloth' },
-      { name: 'Floor dining mat', note: 'Sufra, dastarkhan', query: 'dastarkhan floor dining mat' },
+      { name: 'Floor dining mat', note: 'Sufra, dastarkhan', query: 'dastarkhan floor dining mat', scene: 'a long rectangular floor dining cloth in terracotta and cream geometric print, spread on a rug with a few serving dishes' },
       { name: 'Serving trays', query: 'serving trays with handles' },
     ],
   },
@@ -265,18 +265,18 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
     icon: 'gift',
     tint: { bg: '#FBEAF0', fg: '#72243E', soft: '#993556' },
     items: [
-      { name: 'Eid money envelopes', query: 'eid money envelopes' },
-      { name: 'Eid gift bags', query: 'eid mubarak gift bags' },
-      { name: 'Eid cards', query: 'eid mubarak cards' },
+      { name: 'Eid money envelopes', query: 'eid money envelopes', scene: 'a fan of small pastel envelopes in peach, mint and lavender with simple star patterns' },
+      { name: 'Eid gift bags', query: 'eid mubarak gift bags', scene: 'small white paper gift bags with gold star patterns and ribbon handles' },
+      { name: 'Eid cards', query: 'eid mubarak cards', scene: 'a few blank greeting cards in coral and cream with simple geometric patterns, next to envelopes' },
       { name: 'Chocolate-covered dates', query: 'chocolate covered dates', food: true },
       { name: 'Baklava box', query: 'baklava gift box', food: true },
       { name: 'Turkish delight', query: 'turkish delight lokum', food: true },
       { name: 'Roasted vermicelli', note: 'For sheer khurma and seviyan', query: 'roasted vermicelli', food: true, scene: 'long, very thin, dry, golden-brown roasted wheat vermicelli folded in loose nests' },
       { name: 'Henna cones', query: 'natural henna cones' },
-      { name: 'Attar gift set', query: 'attar gift set alcohol free' },
+      { name: 'Attar gift set', query: 'attar gift set alcohol free', scene: 'a wooden box holding four small cut-glass perfume oil bottles' },
       { name: 'Bakhoor and burner', query: 'bakhoor incense burner' },
-      { name: 'Prayer mat gift set', query: 'prayer mat gift set' },
-      { name: 'Islamic gift box', query: 'islamic gift box' },
+      { name: 'Prayer mat gift set', query: 'prayer mat gift set', scene: 'an open cream gift box holding a folded navy prayer mat, white prayer beads and a small book' },
+      { name: 'Islamic gift box', query: 'islamic gift box', scene: 'an open kraft-paper gift box with dates, a small bottle of perfume oil and prayer beads' },
     ],
   },
 ];
@@ -289,16 +289,48 @@ export function ramadanSlug(name: string): string {
 }
 
 export function ramadanPhoto(item: RamadanItem): string {
-  return `${RAMADAN_PHOTO_BASE}${ramadanSlug(item.name)}.webp`;
+  // Bump the version when photos are remade, so phones don't keep the old ones.
+  return `${RAMADAN_PHOTO_BASE}${ramadanSlug(item.name)}.webp?v=3`;
 }
+
+/**
+ * Photo styles, taken in turn down each category so items next to each other
+ * never share a background, a bowl or a colour.
+ */
+const OBJECT_SETTINGS = [
+  'on a pale oak table against a plain warm-white wall',
+  'on a white marble surface with a soft grey background',
+  'on a light linen cloth over a pale wooden floor',
+  'on terracotta tiles in soft morning light',
+  'on a sage-green painted surface with a plain background',
+  'on a cream stone surface with a plain beige wall',
+  'on a dusty-blue painted surface with a plain background',
+];
+const OBJECT_ACCENTS = ['soft blue', 'terracotta', 'sage green', 'mustard yellow', 'blush pink', 'teal', 'warm grey', 'lavender'];
+const FOOD_STYLES = [
+  'in a clear glass jar on a white marble counter',
+  'in a white porcelain bowl on a light oak board',
+  'in a cobalt-blue glazed bowl on a cream linen cloth',
+  'in a small olive-wood bowl on dark grey slate',
+  'in a terracotta dish on pale cream tiles',
+  'in a speckled green enamel bowl on a light wooden table',
+  'on a round brass tray on a dusty-pink surface',
+  'in a black matte stoneware bowl on light grey concrete',
+];
 
 /** What the photo should show, for the photo maker (no brands, no people). */
 export function ramadanPhotoPrompt(item: RamadanItem, category: RamadanCategory): string {
   const food = item.food ?? category.food ?? false;
-  const subject = item.scene ?? item.name.toLowerCase();
-  return food
-    ? `Professional overhead food photograph of ${subject}, in a handmade ceramic bowl or glass on a warm walnut wooden table with a linen napkin; warm natural window light, soft shadows, realistic textures, earthy warm palette.`
-    : `Professional product photograph of ${subject} for a Ramadan shopping page, styled on a warm walnut wooden table with a soft linen cloth; warm natural window light, soft shadows, realistic materials, earthy warm palette.`;
+  const n = Math.max(0, category.items.indexOf(item));
+  if (food) {
+    const subject = item.scene ?? item.name.toLowerCase();
+    const style = FOOD_STYLES[n % FOOD_STYLES.length];
+    // Drinks, bottles and stacks of sheets stand on their own: keep only the surface.
+    const where = /\b(jug|cups|glasses|bottle|stack)\b/.test(subject) ? style.slice(style.indexOf(' on ') + 1) : style;
+    return `Professional food photograph of ${subject}, ${where}; soft natural daylight, gentle shadows, realistic textures. Do not add lanterns or crescent decorations.`;
+  }
+  const subject = item.scene ?? `${item.name.toLowerCase()}, with touches of ${OBJECT_ACCENTS[n % OBJECT_ACCENTS.length]}`;
+  return `Professional product photograph of ${subject}, the only subject, ${OBJECT_SETTINGS[n % OBJECT_SETTINGS.length]}; soft natural daylight, gentle shadows, realistic materials. Do not add lanterns, crescent decorations, dates or other props unless they are the item itself.`;
 }
 
 export function ramadanCategory(id: string | null | undefined): RamadanCategory | null {

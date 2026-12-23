@@ -54,10 +54,7 @@ export default function RamadanShopping() {
                 {tr(open.title)}
               </T>
             </View>
-            {open.partners ? <PartnerShops shops={shops} department={open.partners} /> : null}
-            <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
-              {tr('Buy online').toUpperCase()}
-            </T>
+            {open.partners ? <PartnerShops shops={shops} department={open.partners} compact /> : null}
             {(() => {
               const items = ramadanItems(open, currency, { clothing: partnersIn(visible, 'clothing').length > 0 });
               return (
@@ -80,9 +77,6 @@ export default function RamadanShopping() {
                             {tr(i.note)}
                           </T>
                         ) : null}
-                        <T size={12.5} weight="bold" color={colors.walnut} style={{ marginTop: 'auto' }}>
-                          {tr('Buy online ↗')}
-                        </T>
                       </Pressable>
                     ))}
                   </View>
@@ -130,6 +124,12 @@ function ItemPhoto({ uri, category }: { uri: string; category: RamadanCategory }
     <View style={[styles.photo, { backgroundColor: category.tint.bg }]}>
       <RamadanGlyph icon={category.icon} size={26} color={category.tint.fg} />
       {!failed ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} accessibilityIgnoresInvertColors /> : null}
+      {/* Shows the photo opens the shop. */}
+      <View style={styles.open}>
+        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+          <Path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" stroke={colors.espresso} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      </View>
     </View>
   );
 }
@@ -141,7 +141,8 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '48%', flexGrow: 1, borderRadius: 18, padding: 14, gap: 8, minHeight: 112 },
   badge: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  card: { width: '48%', flexGrow: 1, alignItems: 'center', gap: 6, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingBottom: 14, overflow: 'hidden', minHeight: 150 },
+  card: { width: '48%', flexGrow: 1, alignItems: 'center', gap: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingBottom: 12, overflow: 'hidden' },
+  open: { position: 'absolute', bottom: 8, end: 8, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   dot: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

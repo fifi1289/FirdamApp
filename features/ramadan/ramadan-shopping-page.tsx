@@ -19,6 +19,20 @@ import {
 } from '@/features/ramadan/ramadan-shopping';
 import { tr, trn } from '@/lib/i18n';
 
+/** The item's own photo; its category's icon while it loads or if it can't. */
+function ItemPhoto({ src, category }: { src: string; category: RamadanCategory }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="relative mb-1 flex aspect-square w-full items-center justify-center" style={{ background: category.tint.bg }}>
+      <RamadanGlyph icon={category.icon} size={26} color={category.tint.fg} />
+      {!failed && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
+      )}
+    </span>
+  );
+}
+
 function RamadanGlyph({ icon, size = 24, color }: { icon: RamadanIcon; size?: number; color: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -64,13 +78,11 @@ export function RamadanShopping() {
                 href={i.url}
                 target="_blank"
                 rel="sponsored noopener noreferrer"
-                className="flex h-full flex-col items-center gap-2 rounded-2xl border bg-card px-3 py-4 text-center transition-colors hover:bg-muted"
+                className="flex h-full flex-col items-center gap-2 overflow-hidden rounded-2xl border bg-card pb-4 text-center transition-colors hover:bg-muted"
               >
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-full" style={{ background: open.tint.bg }}>
-                  <RamadanGlyph icon={open.icon} size={20} color={open.tint.fg} />
-                </span>
-                <span className="text-sm font-semibold text-foreground">{tr(i.name)}</span>
-                {i.note && <span className="text-xs text-muted-foreground">{tr(i.note)}</span>}
+                <ItemPhoto src={i.image} category={open} />
+                <span className="px-3 text-sm font-semibold text-foreground">{tr(i.name)}</span>
+                {i.note && <span className="px-3 text-xs text-muted-foreground">{tr(i.note)}</span>}
                 <span className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary">
                   {tr('Buy online')} <ExternalLink className="h-3 w-3" />
                 </span>

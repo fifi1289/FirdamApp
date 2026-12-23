@@ -1,0 +1,115 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
+
+import { AppShell } from '@/components/layout/app-shell';
+import { PageHeader } from '@/components/layout/page-header';
+import { useCurrency } from '@/features/budget/budget-config';
+import { AFFILIATE_NOTE } from '@/features/groceries/shop-links';
+import { partnersIn } from '@/features/groceries/partners';
+import { PartnerShops, usePartnerShops, useVisiblePartners } from '@/features/groceries/partner-shops';
+import {
+  RAMADAN_CATEGORIES,
+  RAMADAN_ICON_PATHS,
+  ramadanItems,
+  type RamadanCategory,
+  type RamadanIcon,
+} from '@/features/ramadan/ramadan-shopping';
+import { tr, trn } from '@/lib/i18n';
+
+function RamadanGlyph({ icon, size = 24, color }: { icon: RamadanIcon; size?: number; color: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {RAMADAN_ICON_PATHS[icon].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+/** Ramadan shopping: categories as tiles, then the items of one category with a Buy online link each. */
+export function RamadanShopping() {
+  const { currency } = useCurrency();
+  const shops = usePartnerShops();
+  const visible = useVisiblePartners(shops);
+  const [open, setOpen] = useState<RamadanCategory | null>(null);
+
+  if (open) {
+    const items = ramadanItems(open, currency, { clothing: partnersIn(visible, 'clothing').length > 0 });
+    return (
+      <AppShell>
+        <button type="button" onClick={() => setOpen(null)} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> {tr('Ramadan shopping')}
+        </button>
+        <div className="mb-5 flex items-center gap-3">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: open.tint.bg }}>
+            <RamadanGlyph icon={open.icon} color={open.tint.fg} />
+          </span>
+          <h1 className="text-2xl font-bold text-foreground">{tr(open.title)}</h1>
+        </div>
+
+        {open.partners && (
+          <div className="mb-6">
+            <PartnerShops shops={shops} department={open.partners} />
+          </div>
+        )}
+
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr('Buy online')}</p>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {items.map((i) => (
+            <li key={i.name}>
+              <a
+                href={i.url}
+                target="_blank"
+                rel="sponsored noopener noreferrer"
+                className="flex h-full flex-col items-center gap-2 rounded-2xl border bg-card px-3 py-4 text-center transition-colors hover:bg-muted"
+              >
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-full" style={{ background: open.tint.bg }}>
+                  <RamadanGlyph icon={open.icon} size={20} color={open.tint.fg} />
+                </span>
+                <span className="text-sm font-semibold text-foreground">{tr(i.name)}</span>
+                {i.note && <span className="text-xs text-muted-foreground">{tr(i.note)}</span>}
+                <span className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                  {tr('Buy online')} <ExternalLink className="h-3 w-3" />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        {items.some((i) => i.affiliate) && <p className="mt-4 text-xs text-muted-foreground">{trn(AFFILIATE_NOTE)}</p>}
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <Link href="/dashboard/ramadan" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> {tr('Ramadan')}
+      </Link>
+      <PageHeader title={tr('Ramadan shopping')} description={tr('Everything for the month, ready before day 1.')} />
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {RAMADAN_CATEGORIES.map((c) => (
+          <li key={c.id}>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(c);
+                window.scrollTo({ top: 0 });
+              }}
+              className="flex h-full w-full flex-col items-start gap-2 rounded-2xl p-4 text-left transition-opacity hover:opacity-90"
+              style={{ background: c.tint.bg, color: c.tint.fg }}
+            >
+              <RamadanGlyph icon={c.icon} size={28} color={c.tint.fg} />
+              <span className="text-sm font-bold">{tr(c.title)}</span>
+              <span className="text-xs" style={{ color: c.tint.soft }}>
+                {tr(c.examples)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </AppShell>
+  );
+}

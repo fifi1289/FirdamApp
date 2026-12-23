@@ -97,6 +97,7 @@ export default function Fasting() {
             ) : null}
             <MakeupCard />
             {[
+              { to: '/ramadan-shopping' as const, title: 'Ramadan shopping', sub: 'Everything for the month, ready before day 1' },
               { to: '/quran' as const, title: 'Quran & duas', sub: 'Your Quran goal and daily duas' },
               { to: '/finance' as const, title: 'Zakat calculator', sub: 'Zakat al-mal and zakat al-fitr' },
             ].map((l) => (

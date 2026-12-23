@@ -318,8 +318,9 @@ export function RamadanDashboard() {
       />
 
       {/* Sections folded into Ramadan until after Eid (see the plan to Ramadan). */}
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
+          { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Everything for the month, ready before day 1' },
           { href: '/dashboard/quran', title: 'Quran & duas', sub: 'Your Quran goal and daily duas' },
           { href: '/dashboard/fasting', title: 'Sunnah and missed fasts', sub: 'The days to fast, and fasts to make up' },
           { href: '/dashboard/finance?tab=zakat', title: 'Zakat calculator', sub: 'Zakat al-mal and zakat al-fitr' },

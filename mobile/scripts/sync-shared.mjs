@@ -35,6 +35,7 @@ const FILES = {
   'features/groceries/shopping-departments.ts': 'shopping-departments.ts',
   'features/groceries/shop-links.ts': 'shop-links.ts',
   'features/recipes/kitchen-tools.ts': 'kitchen-tools.ts',
+  'features/ramadan/ramadan-shopping.ts': 'ramadan-shopping.ts',
   'features/groceries/partners.ts': 'partners.ts',
   'features/calendar/calendar-core.ts': 'calendar-core.ts',
   'features/weekend/weekend-core.ts': 'weekend-core.ts',

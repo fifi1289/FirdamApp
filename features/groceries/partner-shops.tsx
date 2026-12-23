@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, ExternalLink, Laptop, MapPin, Phone, Tag, Truck } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ExternalLink, Laptop, MapPin, Phone, Tag, Truck } from 'lucide-react';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -76,11 +76,42 @@ export function NoPartnersHere({ what }: { what: string }) {
   );
 }
 
-export function PartnerShops({ shops, department }: { shops: PartnerShop[]; department: string }) {
+export function PartnerShops({ shops, department, compact = false }: { shops: PartnerShop[]; department: string; compact?: boolean }) {
   const visible = useVisiblePartners(shops);
   const all = partnersIn(shops, department);
   const list = partnersIn(visible, department);
+  const [open, setOpen] = useState(!compact);
   if (!all.length) return null;
+  if (!open) {
+    // One small row (logos + count) so the page below stays in view; opens on tap.
+    const shown = (list.length ? list : all).slice(0, 4);
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+        className="flex w-full items-center gap-3 rounded-2xl border bg-card px-4 py-3 text-left transition-colors hover:bg-muted"
+      >
+        <span className="flex shrink-0 -space-x-2 rtl:space-x-reverse">
+          {shown.map((p) =>
+            p.image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={p.id} src={p.image_url} alt="" className="h-8 w-8 rounded-full border-2 border-card object-cover" />
+            ) : (
+              <span key={p.id} className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-muted text-xs font-bold text-foreground">
+                {p.name.charAt(0)}
+              </span>
+            )
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-foreground">{tr('Partner shops · Muslim-owned')}</span>
+          <span className="block text-xs text-muted-foreground">{list.length === 1 ? tr('1 shop') : tr('{0} shops', [String(list.length)])}</span>
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </button>
+    );
+  }
   return (
     <section aria-label={tr('Partner shops')} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">

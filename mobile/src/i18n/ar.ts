@@ -3137,4 +3137,7 @@ export const AR: Record<string, string> = {
   "Bakhoor and burner": "بخور ومبخرة",
   "Prayer mat gift set": "طقم هدية سجادة صلاة",
   "Islamic gift box": "صندوق هدايا إسلامي",
+  "Partner shops · Muslim-owned": "متاجر شريكة · يملكها مسلمون",
+  "1 shop": "متجر واحد",
+  "{0} shops": "{0} متاجر",
 };

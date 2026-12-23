@@ -27,8 +27,12 @@ function ItemPhoto({ src, category }: { src: string; category: RamadanCategory }
       <RamadanGlyph icon={category.icon} size={26} color={category.tint.fg} />
       {!failed && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
       )}
+      {/* Shows the photo opens the shop. */}
+      <span className="absolute bottom-2 end-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm">
+        <ExternalLink className="h-4 w-4" />
+      </span>
     </span>
   );
 }
@@ -66,11 +70,10 @@ export function RamadanShopping() {
 
         {open.partners && (
           <div className="mb-6">
-            <PartnerShops shops={shops} department={open.partners} />
+            <PartnerShops shops={shops} department={open.partners} compact />
           </div>
         )}
 
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr('Buy online')}</p>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {items.map((i) => (
             <li key={i.name}>
@@ -78,14 +81,12 @@ export function RamadanShopping() {
                 href={i.url}
                 target="_blank"
                 rel="sponsored noopener noreferrer"
-                className="flex h-full flex-col items-center gap-2 overflow-hidden rounded-2xl border bg-card pb-4 text-center transition-colors hover:bg-muted"
+                aria-label={tr('Buy {0} online', [tr(i.name)])}
+                className="group flex h-full flex-col items-center gap-1.5 overflow-hidden rounded-2xl border bg-card pb-3 text-center transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <ItemPhoto src={i.image} category={open} />
                 <span className="px-3 text-sm font-semibold text-foreground">{tr(i.name)}</span>
                 {i.note && <span className="px-3 text-xs text-muted-foreground">{tr(i.note)}</span>}
-                <span className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                  {tr('Buy online')} <ExternalLink className="h-3 w-3" />
-                </span>
               </a>
             </li>
           ))}

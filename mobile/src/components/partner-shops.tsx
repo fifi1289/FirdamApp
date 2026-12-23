@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Badge, Chip } from '@/components/kitchen-ui';
@@ -93,11 +94,44 @@ export function NoPartnersHere({ what }: { what: string }) {
 }
 
 /** Muslim-owned partner shops for one Shopping department, the same as on firdam.com. */
-export function PartnerShops({ shops, department }: { shops: PartnerShop[]; department: string }) {
+export function PartnerShops({ shops, department, compact = false }: { shops: PartnerShop[]; department: string; compact?: boolean }) {
   const visible = useVisiblePartners(shops);
   const all = partnersIn(shops, department);
   const list = partnersIn(visible, department);
+  const [open, setOpen] = useState(!compact);
   if (!all.length) return null;
+  if (!open) {
+    // One small row (logos + count) so the page below stays in view; opens on tap.
+    const shown = (list.length ? list : all).slice(0, 4);
+    return (
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: false }} onPress={() => setOpen(true)} style={styles.compact}>
+        <View style={{ flexDirection: 'row' }}>
+          {shown.map((p, i) =>
+            p.image_url ? (
+              <Image key={p.id} source={{ uri: p.image_url }} style={[styles.mini, i > 0 && { marginStart: -8 }]} />
+            ) : (
+              <View key={p.id} style={[styles.mini, styles.initial, i > 0 && { marginStart: -8 }]}>
+                <T weight="bold" size={12}>
+                  {p.name.charAt(0)}
+                </T>
+              </View>
+            )
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          <T size={14} weight="semibold">
+            {tr('Partner shops · Muslim-owned')}
+          </T>
+          <T size={12} color={colors.muted}>
+            {list.length === 1 ? tr('1 shop') : tr('{0} shops', [String(list.length)])}
+          </T>
+        </View>
+        <T size={16} color={colors.muted}>
+          ⌄
+        </T>
+      </Pressable>
+    );
+  }
   return (
     <View style={{ gap: 10 }}>
       <T size={12.5} weight="bold" color={colors.walnut} style={{ letterSpacing: 0.4 }}>
@@ -214,6 +248,8 @@ export function PartnerCard({ shop }: { shop: PartnerShop }) {
 }
 
 const styles = StyleSheet.create({
+  compact: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 },
+  mini: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: colors.card },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   logo: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: colors.line },
   initial: { backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },

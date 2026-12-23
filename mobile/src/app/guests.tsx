@@ -1,5 +1,5 @@
 import { sameFood } from '@/shared/kitchen-items';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -62,7 +62,9 @@ export default function GuestsScreen() {
   const [step, setStep] = useState<Step>('list');
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [e, setE] = useState<GuestEvent>({ ...EMPTY_GUESTS });
+  const params = useLocalSearchParams<{ occasion?: string }>();
+  // From Ramadan: "Guests for iftar" starts with iftar picked.
+  const [e, setE] = useState<GuestEvent>(() => (params.occasion === 'iftar' ? { ...EMPTY_GUESTS, occasions: ['iftar'], courses: defaultCourses(['iftar']) } : { ...EMPTY_GUESTS }));
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [recipes, setRecipes] = useState<RecipeRow[] | null>(null);
   const [rounds, setRounds] = useState<Partial<Record<Course, number>>>({});

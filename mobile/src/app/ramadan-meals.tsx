@@ -1,5 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { locale, tr } from '@/lib/i18n';
 import { minutesOf } from '@/shared/plan-core';
 import {
+  IFTAR_COURSES,
   RAMADAN_SLOTS,
   buildRamadanPlan,
   ramadanDates,
@@ -28,26 +28,34 @@ import {
   type RamadanSlot,
   type RamadanSwaps,
 } from '@/shared/ramadan-plan';
+import { COURSE_ICON, DEFAULT_RAMADAN, ramadanJobs, ramadanPortions, suhoorPortions, type RamadanJob, type RamadanSettings, type SetupIcon } from '@/shared/ramadan-setup';
+import type { StoredStage } from '@/shared/day-plan';
+import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
+import { scheduleRamadanReminders } from '@/lib/ramadan-reminders';
 import { colors } from '@/theme';
 
-type Tab = 'plan' | 'recipes' | 'shopping';
-const swapsKey = (year: number) => `firdam.ramadan.swaps.${year}`;
+type Tab = 'today' | 'plan' | 'recipes' | 'shopping';
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Iftar and suhoor for the whole of Ramadan, laid out like Kitchen: the plan, the recipes, and shopping. */
 export default function RamadanMeals() {
   const k = useKitchen();
-  const { settings } = usePrayerSettings();
+  const { settings: prayer } = usePrayerSettings();
   // Worked out once: a new object on every redraw made the whole month replan on each tap.
   const ramadan = useMemo(() => ramadanStartFor(), []);
   const dates = useMemo(() => (ramadan ? ramadanDates(ramadan.start) : []), [ramadan]);
 
-  const [tab, setTab] = useState<Tab>('plan');
+  const params = useLocalSearchParams<{ tab?: string; setup?: string }>();
+  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.tab) ?? 'today');
+  const { settings: saved, save } = useRamadanSettings();
+  const [editing, setEditing] = useState(params.setup === '1');
+  const [stages, setStages] = useState<Map<string, StoredStage[] | null>>(new Map());
   const [week, setWeek] = useState(0);
   const [recipes, setRecipes] = useState<RecipeRow[] | null>(null);
   const [flags, setFlags] = useState<RamadanFlags | null>(null);
   const [seed, setSeed] = useState<string | null>(null);
-  const [swaps, setSwaps] = useState<RamadanSwaps>({});
   const [busy, setBusy] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -67,26 +75,38 @@ export default function RamadanMeals() {
       .catch(() => setSeed('family'));
   }, []);
 
-  useEffect(() => {
-    if (!ramadan) return;
-    AsyncStorage.getItem(swapsKey(ramadan.year))
-      .then((v) => setSwaps(v ? JSON.parse(v) : {}))
-      .catch(() => {});
-  }, [ramadan?.year]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // Answers: the saved ones, or a start from the family's usual cuisines and size.
+  const settings: RamadanSettings = useMemo(
+    () =>
+      saved ?? {
+        ...DEFAULT_RAMADAN,
+        cuisines: Array.from(new Set(Object.values(k.prefs?.cuisinePreferences ?? {}).flat())),
+        adults: k.household ? Math.max(1, k.household.people - k.household.children) : DEFAULT_RAMADAN.adults,
+        children: 0,
+        iftarAdults: k.household ? Math.max(1, k.household.people - k.household.children) : DEFAULT_RAMADAN.adults,
+        iftarChildren: k.household?.children ?? 0,
+      },
+    [saved, k.prefs, k.household]
+  );
+  const swaps: RamadanSwaps = settings.swaps;
   const family = useMemo(
     () => ({
       allergies: k.prefs?.allergies ?? [],
       diets: k.prefs?.dietaryPreferences ?? [],
-      cuisines: Array.from(new Set(Object.values(k.prefs?.cuisinePreferences ?? {}).flat())),
+      cuisines: settings.cuisines,
       dislikes: k.prefs?.dislikes ?? [],
+      health: settings.health,
+      balancedSuhoor: settings.balancedSuhoor,
+      budget: settings.kitchenMinutes,
+      portions: ramadanPortions(settings),
+      freshSuhoor: settings.cookTimes.includes('suhoor'),
     }),
-    [k.prefs]
+    [k.prefs, settings]
   );
-  const ready = !!(recipes && flags && seed && ramadan);
+  const ready = !!(recipes && flags && seed && ramadan && saved !== undefined);
   const plan = useMemo(
-    () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${seed}:${ramadan!.year}`, swaps) : []),
-    [ready, recipes, flags, family, dates, seed, ramadan, swaps]
+    () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${seed}:${ramadan!.year}`, swaps, settings.courses) : []),
+    [ready, recipes, flags, family, dates, seed, ramadan, swaps, settings.courses]
   );
   const weeks = ramadanWeeks(plan);
   const pools = useMemo(() => {
@@ -101,16 +121,60 @@ export default function RamadanMeals() {
     const next = ramadanSwap(plan, day, slot, pools[slot]);
     if (!next) return;
     const updated = { ...swaps, [`${day}:${slot}`]: next.id };
-    setSwaps(updated);
-    AsyncStorage.setItem(swapsKey(ramadan.year), JSON.stringify(updated)).catch(() => {});
+    save({ ...settings, swaps: updated }).catch((e: Error) => showAlert(tr('Could not save'), e.message));
   };
+
+  // Today during Ramadan; before it starts, a look at day 1.
+  const todayIso = isoOf(new Date());
+  const todayIndex = Math.max(0, plan.findIndex((d) => d.date === todayIso));
+  const today = plan[todayIndex];
+  const preview = !!today && today.date !== todayIso;
+  const timesOn = (iso: string) => (prayer?.place ? timesFor(prayer, prayer.place, new Date(`${iso}T12:00:00`)).times : null);
+
+  useEffect(() => {
+    const ids = [today, plan[todayIndex + 1]]
+      .flatMap((d) => (d ? (['suhoor', ...IFTAR_COURSES] as RamadanSlot[]).map((x) => d[x]?.id) : []))
+      .filter((x): x is string => !!x && !stages.has(x));
+    if (!ids.length) return;
+    (supabase.from as unknown as (t: string) => { select: (c: string) => { in: (k: string, v: string[]) => Promise<{ data: { recipe_id: string; stages: StoredStage[] | null }[] | null }> } })
+      .call(supabase, 'recipe_stages')
+      .select('recipe_id, stages')
+      .in('recipe_id', ids)
+      .then(({ data }) =>
+        setStages((prev) => {
+          const next = new Map(prev);
+          for (const id of ids) next.set(id, data?.find((r) => r.recipe_id === id)?.stages ?? null);
+          return next;
+        })
+      )
+      .catch(() => {});
+  }, [today, plan, todayIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const jobs: RamadanJob[] = useMemo(() => {
+    if (!today) return [];
+    const tomorrow = plan[todayIndex + 1] ?? null;
+    const t = timesOn(today.date);
+    const t2 = tomorrow ? timesOn(tomorrow.date) : null;
+    return ramadanJobs(today, { maghrib: t ? hhmm(t.maghrib) : '18:00', fajrTomorrow: t2 ? hhmm(t2.fajr) : '05:30' }, stages, settings, locale().slice(0, 2), {
+      tomorrow,
+      tomorrowMaghrib: t2 ? hhmm(t2.maghrib) : t ? hhmm(t.maghrib) : '18:00',
+      weekAhead: plan.slice(todayIndex + 1, todayIndex + 8),
+      makeAhead: flags?.makeAhead,
+    });
+  }, [today, plan, todayIndex, stages, settings, prayer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Phone reminders for today's jobs, only once Ramadan has started.
+  useEffect(() => {
+    if (!saved || preview || !jobs.length) return;
+    scheduleRamadanReminders(jobs.filter((j) => j.kind !== 'maghrib' && j.kind !== 'fajr'), saved.reminders).catch(() => {});
+  }, [jobs, saved, preview]);
 
   const addWeek = async (w: number) => {
     const days = weeks[w];
     if (!days?.length || !k.listId) return;
     setBusy(w);
     try {
-      const needs = shoppingForPlan(ramadanDaysAsPlan(days, k.household?.portions ?? 2), k.pantry, days[0]!.date, k.items);
+      const needs = shoppingForPlan(ramadanDaysAsPlan(days, ramadanPortions(settings), suhoorPortions(settings)), k.pantry, days[0]!.date, k.items);
       const added = await addShoppingItems(k.listId, needs.map((n) => ({ ...n, fromMealPlan: true })), k.items);
       await refreshShopping();
       showAlert(
@@ -131,15 +195,35 @@ export default function RamadanMeals() {
           <Icon name="back" size={22} />
         </Pressable>
         <T weight="extrabold" size={30} style={{ letterSpacing: -0.6 }} accessibilityRole="header">
-          {tr('Iftar and suhoor')}
+          {tr('Your Ramadan plan')}
         </T>
         {ramadan ? (
           <T size={14.5} color={colors.muted} style={{ lineHeight: 21 }}>
             {tr('Ramadan starts around {0}, depending on the moon sighting.', [dayLabel(ramadan.start)])}
           </T>
         ) : null}
+        {saved !== undefined && recipes && (editing || saved === null) ? (
+          <RamadanSetupForm
+            initial={settings}
+            cuisines={ramadanCuisines(recipes.filter((r) => flags?.iftar.has(r.id) || flags?.suhoor.has(r.id)))}
+            onCancel={saved ? () => setEditing(false) : undefined}
+            onSave={async (next) => {
+              try {
+                await save(next);
+                setEditing(false);
+                // Asks for permission once, when reminders are wanted.
+                if (next.reminders) scheduleRamadanReminders([], true, true).catch(() => {});
+              } catch (e) {
+                showAlert(tr('Could not save'), e instanceof Error ? e.message : tr('Please try again.'));
+              }
+            }}
+          />
+        ) : saved ? (
+          <RamadanSummary s={saved} onEdit={() => setEditing(true)} />
+        ) : null}
         <Segmented
           options={[
+            { key: 'today', label: 'Today' },
             { key: 'plan', label: 'Plan' },
             { key: 'recipes', label: 'Recipes' },
             { key: 'shopping', label: 'Shopping' },
@@ -159,6 +243,63 @@ export default function RamadanMeals() {
               {tr('Planning your month…')}
             </T>
           </View>
+        ) : tab === 'today' ? (
+          <>
+            {today ? (
+              <T size={14} color={colors.muted}>
+                {preview ? tr('Ramadan has not started yet. Here is day 1, {0}:', [dayLabel(today.date)]) : tr('Day {0} · {1}', [today.day, dayLabel(today.date)])}
+              </T>
+            ) : null}
+            {!prayer?.place ? (
+              <T size={13.5} color={colors.muted}>
+                {tr('Set your location in Prayer to time the jobs around fajr and maghrib.')}
+              </T>
+            ) : null}
+            {jobs.map((j, i) => {
+              const marker = j.kind === 'maghrib' || j.kind === 'fajr';
+              const icon: SetupIcon = j.kind === 'maghrib' ? 'moon' : j.kind === 'fajr' ? 'sun' : j.kind === 'suhoor' ? 'egg' : j.kind === 'batch' ? 'calendar' : j.kind === 'ahead' ? 'moon' : 'utensils';
+              const [y, m, d] = j.at.slice(0, 10).split('-').map(Number);
+              const [h, min] = j.at.slice(11).split(':').map(Number);
+              return (
+                <Pressable
+                  key={i}
+                  accessibilityRole={j.recipeId ? 'button' : 'text'}
+                  disabled={!j.recipeId}
+                  onPress={() => j.recipeId && router.push(`/recipe/${j.recipeId}`)}
+                  style={[styles.job, marker && styles.jobMark]}
+                >
+                  <T size={13.5} weight="bold" style={{ width: 62 }}>
+                    {formatTime(new Date(y!, m! - 1, d!, h!, min!))}
+                  </T>
+                  <View style={[styles.jobIcon, marker && { backgroundColor: colors.espresso }]}>
+                    <SetupGlyph icon={icon} size={20} color={marker ? colors.white : colors.espresso} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T size={14.5} weight="semibold">
+                      {tr(j.label)}
+                    </T>
+                    {j.dishName ? (
+                      <T size={13} color={j.recipeId ? colors.walnut : colors.muted} numberOfLines={1}>
+                        {tr(j.dishName)}
+                      </T>
+                    ) : null}
+                  </View>
+                  {j.minutes > 0 ? (
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <T size={12.5} weight="bold">
+                        {tr('{0} min', [j.minutes])}
+                      </T>
+                      {j.readyIn ? (
+                        <T size={11.5} color={colors.muted}>
+                          {tr('ready in {0} min', [j.readyIn])}
+                        </T>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </>
         ) : tab === 'plan' ? (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -166,13 +307,13 @@ export default function RamadanMeals() {
                 <Chip key={i} label={tr('Week {0}', [i + 1])} selected={week === i} onPress={() => setWeek(i)} />
               ))}
             </ScrollView>
-            {!settings?.place ? (
+            {!prayer?.place ? (
               <T size={13.5} color={colors.muted}>
                 {tr('Set your location in Prayer to see fajr and maghrib for each day.')}
               </T>
             ) : null}
             {(weeks[week] ?? []).map((d) => {
-              const t = settings?.place ? timesFor(settings, settings.place, new Date(`${d.date}T12:00:00`)).times : null;
+              const t = timesOn(d.date);
               return (
                 <Card key={d.date} style={{ gap: 2 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
@@ -193,9 +334,12 @@ export default function RamadanMeals() {
                         <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                           <Photo uri={r.image_path} size={50} radius={12} />
                           <View style={{ flex: 1 }}>
-                            <T size={12.5} color={colors.muted}>
-                              {tr(label)} · {tr('{0} min', [minutesOf(r)])}
-                            </T>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                              <SetupGlyph icon={COURSE_ICON[key]} size={13} color={colors.muted} />
+                              <T size={12.5} color={colors.muted}>
+                                {tr(label)} · {d.again[key] ? tr('made yesterday') : tr('{0} min', [minutesOf(r)])}
+                              </T>
+                            </View>
                             <T size={15} weight="semibold" numberOfLines={1}>
                               {tr(r.name)}
                             </T>
@@ -213,14 +357,19 @@ export default function RamadanMeals() {
           </>
         ) : tab === 'recipes' ? (
           pools &&
-          (['suhoor', 'iftar', 'starter'] as RamadanSlot[]).map((slot) => (
+          (['suhoor', ...settings.courses] as RamadanSlot[]).map((slot) => (
             <View key={slot} style={{ gap: 8 }}>
-              <T size={17} weight="extrabold">
-                {tr({ suhoor: 'For suhoor', iftar: 'For iftar', starter: 'Soups and starters' }[slot])}{' '}
-                <T size={14} color={colors.muted}>
-                  ({pools[slot].length})
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.jobIcon}>
+                  <SetupGlyph icon={COURSE_ICON[slot]} size={18} />
+                </View>
+                <T size={17} weight="extrabold">
+                  {tr(RAMADAN_SLOTS.find((x) => x.key === slot)!.label)}{' '}
+                  <T size={14} color={colors.muted}>
+                    ({pools[slot].length})
+                  </T>
                 </T>
-              </T>
+              </View>
               {/* Only the photos on screen are loaded, so the tab opens at once. */}
               <FlatList
                 horizontal
@@ -291,5 +440,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   line: { borderBottomWidth: 1, borderBottomColor: colors.line },
   recipe: { width: 160, gap: 6 },
+  job: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 12 },
+  jobMark: { backgroundColor: colors.tint, borderColor: colors.espresso },
+  jobIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   linkCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 14 },
 });

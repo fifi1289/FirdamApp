@@ -30,6 +30,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { LocationPicker } from '@/components/location/location-picker';
+import { RamadanHubSetup, SetupGlyph } from '@/features/ramadan/ramadan-setup-card';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { useSavedLocation } from '@/lib/geo/location';
 import {
@@ -317,20 +318,30 @@ export function RamadanDashboard() {
         description={tr('Suhoor and iftar times, a daily fasting tracker, and your Quran goal for the blessed month.')}
       />
 
-      {/* Iftar and suhoor, Ramadan shopping, and Quran & duas (folded into Ramadan until after Eid). */}
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {[
-          { href: '/dashboard/ramadan/meals', title: 'Iftar and suhoor', sub: 'Your 30-day plan, around fajr and maghrib' },
-          { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Everything for the month, ready before day 1' },
-          { href: '/dashboard/quran', title: 'Quran & duas', sub: 'Your Quran goal and daily duas' },
-        ].map((l) => (
-          <Link key={l.href} href={l.href} className="rounded-2xl border bg-card p-4 transition-colors hover:bg-muted">
-            <span className="block font-bold">{tr(l.title)}</span>
-            <span className="block text-sm text-muted-foreground">{tr(l.sub)}</span>
+      <div className="mb-5">
+        <RamadanHubSetup />
+      </div>
+
+      {/* Your plan, today's jobs, Ramadan shopping, and Quran & duas: one tap each. */}
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {(
+          [
+            { href: '/dashboard/ramadan/meals?tab=today', title: 'Today', sub: 'Jobs before maghrib and for suhoor', icon: 'alarm' },
+            { href: '/dashboard/ramadan/meals?tab=plan', title: 'Iftar and suhoor', sub: 'Your 30-day plan', icon: 'utensils' },
+            { href: '/dashboard/ramadan/guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
+            { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
+            { href: '/dashboard/quran', title: 'Quran & duas', sub: 'Your goal for the month', icon: 'book' },
+          ] as const
+        ).map((l) => (
+          <Link key={l.href} href={l.href} className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4 text-center transition-colors hover:bg-muted">
+            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <SetupGlyph icon={l.icon} size={28} />
+            </span>
+            <span className="block font-bold leading-tight">{tr(l.title)}</span>
+            <span className="block text-xs text-muted-foreground">{tr(l.sub)}</span>
           </Link>
         ))}
       </div>
-
       <div className="mb-5">
         <LocationPicker value={location} onChange={save} />
       </div>

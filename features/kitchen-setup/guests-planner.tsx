@@ -82,6 +82,10 @@ export function GuestsPlanner() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [e, setE] = useState<GuestEvent>({ ...EMPTY_GUESTS });
+  // From Ramadan: "Guests for iftar" starts with iftar picked.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('occasion') === 'iftar') setE((p) => ({ ...p, occasions: ['iftar'], courses: defaultCourses(['iftar']) }));
+  }, []);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);

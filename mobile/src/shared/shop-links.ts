@@ -8,7 +8,7 @@ import { tr } from '@/lib/i18n';
  * app (the app gets a copy via mobile/scripts/sync-shared.mjs).
  */
 
-export const AMAZON_CA_TAG = 'firdam-20';
+export const AMAZON_CA_TAG = 'firdam0a-20';
 
 /** Amazon requires this sentence wherever its links appear. */
 export const AFFILIATE_NOTE = 'As an Amazon Associate, Firdam earns from qualifying purchases.';

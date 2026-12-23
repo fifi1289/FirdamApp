@@ -92,7 +92,7 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Dried hibiscus', note: 'For karkadeh, bissap and zobo', query: 'dried hibiscus flowers' },
       { name: 'Tamarind concentrate', note: 'For tamarind drinks', query: 'tamarind concentrate' },
       { name: 'Basil seeds', note: 'For falooda and sweet drinks', query: 'sabja basil seeds edible' },
-      { name: 'Rose water', query: 'rose water food grade' },
+      { name: 'Rose water', query: 'rose water food grade', scene: 'a small ornate glass sprinkler bottle of clear rose water next to scattered pink rose petals' },
       { name: 'Orange blossom water', query: 'orange blossom water' },
       { name: 'Coconut milk', note: 'For kolak and sweet soups', query: 'coconut milk' },
       { name: 'Palm sugar', note: 'Gula melaka, for kolak and cendol', query: 'palm sugar gula melaka' },
@@ -105,8 +105,8 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Couscous', query: 'couscous', scene: 'dry uncooked golden couscous grains with a wooden scoop' },
       { name: 'Basmati rice', query: 'basmati rice', scene: 'dry uncooked long-grain white basmati rice' },
       { name: 'Vermicelli for soup', query: 'vermicelli pasta', scene: 'dry uncooked short thin pale-yellow wheat vermicelli pasta pieces' },
-      { name: 'Brick pastry sheets', note: 'Malsouka, warqa: for brik, briouats and pastilla', query: 'brick pastry sheets malsouka' },
-      { name: 'Spring roll pastry', note: 'For samosas and spring rolls', query: 'spring roll pastry sheets' },
+      { name: 'Brick pastry sheets', note: 'Malsouka, warqa: for brik, briouats and pastilla', query: 'brick pastry sheets malsouka', scene: 'a stack of raw, uncooked, paper-thin round translucent brick pastry sheets, the top one slightly lifted' },
+      { name: 'Spring roll pastry', note: 'For samosas and spring rolls', query: 'spring roll pastry sheets', scene: 'a neat stack of raw, uncooked, thin white square pastry wrappers, the corner of the top one peeled up' },
       { name: 'Güllaç sheets', note: 'For the Turkish Ramadan dessert', query: 'gullac sheets' },
       { name: 'Rolled oats', note: 'For a filling suhoor', query: 'rolled oats' },
       { name: 'Honey', query: 'pure honey' },
@@ -182,7 +182,7 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Thobe', query: 'thobe men', partner: 'clothing', scene: "a folded men's thobe in light sand-beige fabric" },
       { name: 'Kufi prayer cap', query: 'kufi prayer cap' },
       { name: 'Tasbih', query: 'tasbih prayer beads', scene: 'a tasbih of 33 round olive-wood beads with a silk tassel, laid in a loose circle' },
-      { name: 'Digital tasbih counter', query: 'digital tasbih counter', scene: 'a handheld digital tasbih clicker counter, a small rounded white and gold device with a blank screen and one large button' },
+      { name: 'Digital tasbih counter', query: 'digital tasbih counter', scene: 'a matte black palm-size handheld digital counter shaped like a smooth pebble, with a blank screen, one button and a short wrist strap' },
       { name: 'Tasbih ring counter', query: 'tasbih ring counter', scene: 'a small silver finger-ring tasbih counter with a tiny round screen' },
       { name: 'Miswak', query: 'miswak sticks' },
       { name: 'Alcohol-free attar', query: 'alcohol free attar' },
@@ -289,10 +289,13 @@ export function ramadanSlug(name: string): string {
 
 export function ramadanPhoto(item: RamadanItem): string {
   // Bump the version when photos are remade, so phones don't keep the old ones.
-  return `${RAMADAN_PHOTO_BASE}${ramadanSlug(item.name)}.webp?v=2`;
+  return `${RAMADAN_PHOTO_BASE}${ramadanSlug(item.name)}.webp?v=3`;
 }
 
-/** Different backgrounds so the product photos don't all look alike. */
+/**
+ * Photo styles, taken in turn down each category so items next to each other
+ * never share a background, a bowl or a colour.
+ */
 const OBJECT_SETTINGS = [
   'on a pale oak table against a plain warm-white wall',
   'on a white marble surface with a soft grey background',
@@ -300,20 +303,33 @@ const OBJECT_SETTINGS = [
   'on terracotta tiles in soft morning light',
   'on a sage-green painted surface with a plain background',
   'on a cream stone surface with a plain beige wall',
+  'on a dusty-blue painted surface with a plain background',
 ];
-function hash(s: string): number {
-  let h = 0;
-  for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h;
-}
+const OBJECT_ACCENTS = ['soft blue', 'terracotta', 'sage green', 'mustard yellow', 'blush pink', 'teal', 'warm grey', 'lavender'];
+const FOOD_STYLES = [
+  'in a clear glass jar on a white marble counter',
+  'in a white porcelain bowl on a light oak board',
+  'in a cobalt-blue glazed bowl on a cream linen cloth',
+  'in a small olive-wood bowl on dark grey slate',
+  'in a terracotta dish on pale cream tiles',
+  'in a speckled green enamel bowl on a light wooden table',
+  'on a round brass tray on a dusty-pink surface',
+  'in a black matte stoneware bowl on light grey concrete',
+];
 
 /** What the photo should show, for the photo maker (no brands, no people). */
 export function ramadanPhotoPrompt(item: RamadanItem, category: RamadanCategory): string {
   const food = item.food ?? category.food ?? false;
-  const subject = item.scene ?? item.name.toLowerCase();
-  return food
-    ? `Professional overhead food photograph of ${subject}, in a handmade ceramic bowl or glass on a warm walnut wooden table with a linen napkin; warm natural window light, soft shadows, realistic textures, earthy warm palette.`
-    : `Professional product photograph of ${subject}, the only subject, ${OBJECT_SETTINGS[hash(ramadanSlug(item.name)) % OBJECT_SETTINGS.length]}; soft natural daylight, gentle shadows, realistic materials. Do not add lanterns, crescent decorations, dates or other props unless they are the item itself.`;
+  const n = Math.max(0, category.items.indexOf(item));
+  if (food) {
+    const subject = item.scene ?? item.name.toLowerCase();
+    const style = FOOD_STYLES[n % FOOD_STYLES.length];
+    // Drinks, bottles and stacks of sheets stand on their own: keep only the surface.
+    const where = /\b(jug|cups|glasses|bottle|stack)\b/.test(subject) ? style.slice(style.indexOf(' on ') + 1) : style;
+    return `Professional food photograph of ${subject}, ${where}; soft natural daylight, gentle shadows, realistic textures. Do not add lanterns or crescent decorations.`;
+  }
+  const subject = item.scene ?? `${item.name.toLowerCase()}, with touches of ${OBJECT_ACCENTS[n % OBJECT_ACCENTS.length]}`;
+  return `Professional product photograph of ${subject}, the only subject, ${OBJECT_SETTINGS[n % OBJECT_SETTINGS.length]}; soft natural daylight, gentle shadows, realistic materials. Do not add lanterns, crescent decorations, dates or other props unless they are the item itself.`;
 }
 
 export function ramadanCategory(id: string | null | undefined): RamadanCategory | null {

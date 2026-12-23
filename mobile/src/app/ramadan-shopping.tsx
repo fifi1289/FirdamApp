@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -71,14 +71,12 @@ export default function RamadanShopping() {
                         onPress={() => Linking.openURL(i.url)}
                         style={styles.card}
                       >
-                        <View style={[styles.dot, { backgroundColor: open.tint.bg }]}>
-                          <RamadanGlyph icon={open.icon} size={20} color={open.tint.fg} />
-                        </View>
-                        <T size={14} weight="semibold" style={{ textAlign: 'center' }}>
+                        <ItemPhoto uri={i.image} category={open} />
+                        <T size={14} weight="semibold" style={{ textAlign: 'center', paddingHorizontal: 10 }}>
                           {tr(i.name)}
                         </T>
                         {i.note ? (
-                          <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
+                          <T size={12} color={colors.muted} style={{ textAlign: 'center', paddingHorizontal: 10 }}>
                             {tr(i.note)}
                           </T>
                         ) : null}
@@ -125,6 +123,17 @@ export default function RamadanShopping() {
   );
 }
 
+/** The item's own photo; its category's icon while it loads or if it can't. */
+function ItemPhoto({ uri, category }: { uri: string; category: RamadanCategory }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <View style={[styles.photo, { backgroundColor: category.tint.bg }]}>
+      <RamadanGlyph icon={category.icon} size={26} color={category.tint.fg} />
+      {!failed ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} accessibilityIgnoresInvertColors /> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.linen },
   content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 14 },
@@ -132,6 +141,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '48%', flexGrow: 1, borderRadius: 18, padding: 14, gap: 8, minHeight: 112 },
   badge: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  card: { width: '48%', flexGrow: 1, alignItems: 'center', gap: 6, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 10, minHeight: 150 },
+  card: { width: '48%', flexGrow: 1, alignItems: 'center', gap: 6, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingBottom: 14, overflow: 'hidden', minHeight: 150 },
+  photo: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   dot: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

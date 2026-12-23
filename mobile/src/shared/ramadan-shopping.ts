@@ -54,6 +54,10 @@ export interface RamadanItem {
   query: string;
   /** Left out when a partner in this department sells the same thing. */
   partner?: 'clothing';
+  /** What the photo shows, when the name alone would bring a brand or be unclear. */
+  scene?: string;
+  /** Food (photographed in a bowl) or an object; defaults to the category's. */
+  food?: boolean;
 }
 
 export interface RamadanCategory {
@@ -66,6 +70,8 @@ export interface RamadanCategory {
   tint: { bg: string; fg: string; soft: string };
   /** Partner department shown first in this category. */
   partners?: 'clothing' | 'learning';
+  /** Its items are food (photographed in a bowl, not as objects). */
+  food?: boolean;
   items: RamadanItem[];
 }
 
@@ -76,23 +82,44 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
     examples: 'Dates, drinks, staples',
     icon: 'utensils',
     tint: { bg: '#FAEEDA', fg: '#633806', soft: '#854F0B' },
+    food: true,
     items: [
       { name: 'Medjool dates', query: 'medjool dates' },
       { name: 'Ajwa dates', note: 'From Madinah', query: 'ajwa dates' },
-      { name: 'Rooh Afza', note: 'Rose drink, loved in South Asia', query: 'rooh afza' },
-      { name: 'Vimto', note: 'An iftar favourite in the Gulf and the UK', query: 'vimto cordial' },
-      { name: 'Qamar al-din', note: 'Apricot drink from the Levant and Egypt', query: 'qamar al din apricot' },
+      { name: 'Sukkari dates', note: 'Soft and sweet', query: 'sukkari dates' },
+      { name: 'Rose syrup', note: 'Rooh Afza, loved in South Asia', query: 'rooh afza', scene: 'a glass jug and a glass of bright pink-red rose milk drink with ice and a few rose petals beside it' },
+      { name: 'Vimto', note: 'An iftar favourite in the Gulf and the UK', query: 'vimto cordial', scene: 'a glass jug and two glasses of deep purple berry fruit drink with ice and mint leaves' },
+      { name: 'Qamar al-din', note: 'Apricot drink from the Levant and Egypt', query: 'qamar al din apricot', scene: 'an orange apricot drink in glasses next to sheets of dried apricot paste' },
       { name: 'Dried hibiscus', note: 'For karkadeh, bissap and zobo', query: 'dried hibiscus flowers' },
       { name: 'Tamarind concentrate', note: 'For tamarind drinks', query: 'tamarind concentrate' },
       { name: 'Basil seeds', note: 'For falooda and sweet drinks', query: 'sabja basil seeds edible' },
       { name: 'Rose water', query: 'rose water food grade' },
+      { name: 'Orange blossom water', query: 'orange blossom water' },
       { name: 'Coconut milk', note: 'For kolak and sweet soups', query: 'coconut milk' },
+      { name: 'Palm sugar', note: 'Gula melaka, for kolak and cendol', query: 'palm sugar gula melaka' },
+      { name: 'Sago pearls', note: 'For bubur and sweet drinks', query: 'sago pearls' },
       { name: 'Gram flour', note: 'For pakoras and bhajis', query: 'besan gram flour' },
+      { name: 'Chaat masala', note: 'For fruit chaat and chana chaat', query: 'chaat masala' },
       { name: 'Red lentils', note: 'For lentil soup', query: 'red lentils' },
+      { name: 'Chickpeas', query: 'dried chickpeas' },
+      { name: 'Freekeh', note: 'For freekeh soup', query: 'freekeh' },
+      { name: 'Couscous', query: 'couscous', scene: 'dry uncooked golden couscous grains with a wooden scoop' },
+      { name: 'Basmati rice', query: 'basmati rice', scene: 'dry uncooked long-grain white basmati rice' },
+      { name: 'Vermicelli for soup', query: 'vermicelli pasta', scene: 'dry uncooked short thin pale-yellow wheat vermicelli pasta pieces' },
+      { name: 'Brick pastry sheets', note: 'Malsouka, warqa: for brik, briouats and pastilla', query: 'brick pastry sheets malsouka' },
+      { name: 'Spring roll pastry', note: 'For samosas and spring rolls', query: 'spring roll pastry sheets' },
+      { name: 'Güllaç sheets', note: 'For the Turkish Ramadan dessert', query: 'gullac sheets' },
       { name: 'Rolled oats', note: 'For a filling suhoor', query: 'rolled oats' },
       { name: 'Honey', query: 'pure honey' },
-      { name: 'Thermos for tea', query: 'thermos flask' },
-      { name: 'Large water bottle', query: 'large reusable water bottle' },
+      { name: 'Mixed nuts', query: 'mixed nuts unsalted' },
+      { name: 'Dried apricots', query: 'dried apricots' },
+      { name: 'Saffron', query: 'saffron threads' },
+      { name: 'Cardamom', query: 'green cardamom pods' },
+      { name: 'Arabic coffee', note: 'With cardamom', query: 'arabic coffee cardamom', scene: 'small cups of Arabic coffee next to a bowl of ground coffee and cardamom pods' },
+      { name: 'Black tea', query: 'loose black tea' },
+      { name: 'Mint tea', query: 'dried mint tea' },
+      { name: 'Thermos for tea', query: 'thermos flask', food: false },
+      { name: 'Large water bottle', query: 'large reusable water bottle', food: false },
     ],
   },
   {
@@ -105,6 +132,7 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Freezer containers', query: 'freezer containers with lids' },
       { name: 'Freezer bags', query: 'freezer bags' },
       { name: 'Freezer labels', query: 'freezer labels' },
+      { name: 'Glass meal prep boxes', query: 'glass meal prep containers' },
       { name: 'Baking paper', query: 'parchment baking paper' },
       { name: 'Foil trays with lids', query: 'aluminum foil pans with lids' },
       { name: 'Slow cooker', query: 'slow cooker' },
@@ -112,6 +140,9 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Pressure cooker', query: 'pressure cooker' },
       { name: 'Air fryer', note: 'Pakoras and samosas with less oil', query: 'air fryer' },
       { name: 'Food processor', query: 'food processor' },
+      { name: 'Hand blender', note: 'For smooth soups', query: 'immersion hand blender' },
+      { name: 'Large frying pan', query: 'large non stick frying pan' },
+      { name: 'Samosa folding tool', query: 'samosa maker mould' },
     ],
   },
   {
@@ -125,12 +156,15 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Quran with English translation', query: 'quran english translation' },
       { name: 'Quran with French translation', query: 'coran traduction francais' },
       { name: 'Quran in Arabic', query: 'mushaf quran arabic' },
-      { name: 'Juz Amma for children', query: 'juz amma kids' },
+      { name: 'Colour-coded tajweed Quran', query: 'tajweed quran colour coded' },
+      { name: 'Juz Amma for children', query: 'juz amma kids', scene: "a small closed children's Quran book with a soft pastel cover decorated with simple geometric patterns" },
       { name: 'Quran stand', query: 'quran rehal stand' },
       { name: 'Quran reading pen', query: 'quran reading pen' },
-      { name: 'Fortress of the Muslim', note: 'Daily duas (Hisnul Muslim)', query: 'fortress of the muslim hisnul muslim' },
+      { name: 'Fortress of the Muslim', note: 'Daily duas (Hisnul Muslim)', query: 'fortress of the muslim hisnul muslim', scene: 'a small closed pocket-size hardcover dua book with a plain deep green cover and a gold geometric border' },
       { name: 'Ramadan journal', query: 'ramadan journal planner' },
       { name: 'Quran cover', query: 'quran cover' },
+      { name: 'Quran bookmarks', query: 'islamic bookmarks' },
+      { name: 'Prophets stories book', query: 'stories of the prophets book' },
     ],
   },
   {
@@ -142,15 +176,19 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
     partners: 'clothing',
     items: [
       { name: 'Prayer mat', query: 'prayer mat' },
+      { name: 'Thick prayer mat', note: 'Soft for long taraweeh', query: 'thick padded prayer mat' },
       { name: 'Travel prayer mat', query: 'travel prayer mat' },
       { name: 'Prayer dress', query: 'prayer dress women', partner: 'clothing' },
       { name: 'Prayer clothes for girls', query: 'prayer dress girls', partner: 'clothing' },
       { name: 'Thobe', query: 'thobe men', partner: 'clothing' },
       { name: 'Kufi prayer cap', query: 'kufi prayer cap' },
       { name: 'Tasbih', query: 'tasbih prayer beads' },
-      { name: 'Digital tasbih counter', query: 'digital tasbih counter' },
+      { name: 'Digital tasbih counter', query: 'digital tasbih counter', scene: 'a handheld digital tasbih clicker counter, a small rounded white and gold device with a blank screen and one large button' },
+      { name: 'Tasbih ring counter', query: 'tasbih ring counter' },
       { name: 'Miswak', query: 'miswak sticks' },
       { name: 'Alcohol-free attar', query: 'alcohol free attar' },
+      { name: 'Prayer chair', note: 'For elders who pray seated', query: 'prayer chair muslim' },
+      { name: 'Qibla compass', query: 'qibla compass' },
     ],
   },
   {
@@ -168,6 +206,10 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: "Kids' prayer mat", query: 'kids prayer mat' },
       { name: 'Lantern craft kit', query: 'ramadan lantern craft kit' },
       { name: 'Ramadan colouring book', query: 'ramadan coloring book' },
+      { name: 'Arabic letter magnets', query: 'arabic alphabet magnets' },
+      { name: "Kids' tasbih counter", query: 'kids tasbih counter' },
+      { name: 'Islamic board game', query: 'islamic board game' },
+      { name: 'Ramadan sticker book', query: 'ramadan stickers kids' },
     ],
   },
   {
@@ -185,6 +227,10 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'LED candles', query: 'led candles flameless' },
       { name: 'Eid Mubarak balloons', query: 'eid mubarak balloons' },
       { name: 'Calligraphy wall art', query: 'islamic calligraphy wall art' },
+      { name: 'Ramadan door sign', query: 'ramadan door hanger sign' },
+      { name: 'Ramadan cushion covers', query: 'ramadan cushion covers' },
+      { name: 'Window stickers', query: 'ramadan window stickers' },
+      { name: 'Ramadan wreath', query: 'ramadan wreath' },
     ],
   },
   {
@@ -199,12 +245,17 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Tea glasses', query: 'tea glasses set' },
       { name: 'Teapot', query: 'teapot' },
       { name: 'Arabic coffee pot', note: 'Dallah', query: 'arabic coffee dallah' },
+      { name: 'Finjan coffee cups', query: 'arabic coffee cups finjan' },
+      { name: 'Samovar', note: 'Tea for a crowd', query: 'electric samovar' },
       { name: 'Large cooking pot', query: 'large stock pot' },
       { name: 'Soup bowls', query: 'soup bowls set' },
+      { name: 'Soup ladle', query: 'soup ladle' },
       { name: 'Disposable plates', note: 'For big gatherings', query: 'disposable plates heavy duty' },
       { name: 'Drink dispenser', query: 'beverage dispenser' },
       { name: 'Food warmers', query: 'chafing dish set' },
       { name: 'Tablecloth', query: 'tablecloth' },
+      { name: 'Floor dining mat', note: 'Sufra, dastarkhan', query: 'dastarkhan floor dining mat' },
+      { name: 'Serving trays', query: 'serving trays with handles' },
     ],
   },
   {
@@ -217,14 +268,38 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Eid money envelopes', query: 'eid money envelopes' },
       { name: 'Eid gift bags', query: 'eid mubarak gift bags' },
       { name: 'Eid cards', query: 'eid mubarak cards' },
-      { name: 'Chocolate-covered dates', query: 'chocolate covered dates' },
+      { name: 'Chocolate-covered dates', query: 'chocolate covered dates', food: true },
+      { name: 'Baklava box', query: 'baklava gift box', food: true },
+      { name: 'Turkish delight', query: 'turkish delight lokum', food: true },
+      { name: 'Roasted vermicelli', note: 'For sheer khurma and seviyan', query: 'roasted vermicelli', food: true, scene: 'long, very thin, dry, golden-brown roasted wheat vermicelli folded in loose nests' },
       { name: 'Henna cones', query: 'natural henna cones' },
       { name: 'Attar gift set', query: 'attar gift set alcohol free' },
-      { name: 'Roasted vermicelli', note: 'For sheer khurma and seviyan', query: 'roasted vermicelli' },
-      { name: 'Turkish delight', query: 'turkish delight lokum' },
+      { name: 'Bakhoor and burner', query: 'bakhoor incense burner' },
+      { name: 'Prayer mat gift set', query: 'prayer mat gift set' },
+      { name: 'Islamic gift box', query: 'islamic gift box' },
     ],
   },
 ];
+
+/** Where the item's photo is stored (made once, the same for everyone). */
+export const RAMADAN_PHOTO_BASE = 'https://psxwslmsjdtfzneoujea.supabase.co/storage/v1/object/public/recipe-images/ramadan/';
+
+export function ramadanSlug(name: string): string {
+  return name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+export function ramadanPhoto(item: RamadanItem): string {
+  return `${RAMADAN_PHOTO_BASE}${ramadanSlug(item.name)}.webp`;
+}
+
+/** What the photo should show, for the photo maker (no brands, no people). */
+export function ramadanPhotoPrompt(item: RamadanItem, category: RamadanCategory): string {
+  const food = item.food ?? category.food ?? false;
+  const subject = item.scene ?? item.name.toLowerCase();
+  return food
+    ? `Professional overhead food photograph of ${subject}, in a handmade ceramic bowl or glass on a warm walnut wooden table with a linen napkin; warm natural window light, soft shadows, realistic textures, earthy warm palette.`
+    : `Professional product photograph of ${subject} for a Ramadan shopping page, styled on a warm walnut wooden table with a soft linen cloth; warm natural window light, soft shadows, realistic materials, earthy warm palette.`;
+}
 
 export function ramadanCategory(id: string | null | undefined): RamadanCategory | null {
   return RAMADAN_CATEGORIES.find((c) => c.id === id) ?? null;
@@ -235,8 +310,8 @@ export function ramadanItems(
   category: RamadanCategory,
   currency: string | null | undefined,
   hasPartners: { clothing: boolean }
-): (RamadanItem & { url: string; affiliate: boolean })[] {
+): (RamadanItem & { url: string; affiliate: boolean; image: string })[] {
   return category.items
     .filter((i) => !(i.partner === 'clothing' && hasPartners.clothing))
-    .map((i) => ({ ...i, ...amazonToolUrl(i.query, currency) }));
+    .map((i) => ({ ...i, ...amazonToolUrl(i.query, currency), image: ramadanPhoto(i) }));
 }

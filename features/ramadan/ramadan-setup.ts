@@ -1,6 +1,6 @@
-import { fromStamp, guestPlan, toStamp, type Course } from '@/features/kitchen-setup/guests-core';
+import { fromStamp, toStamp } from '@/features/kitchen-setup/guests-core';
 import type { StoredStage } from '@/features/kitchen-setup/day-plan';
-import { IFTAR_COURSES, type IftarCourse, type RamadanDay, type RamadanSlot } from '@/features/ramadan/ramadan-plan';
+import { IFTAR_COURSES, TWO_DAY_SLOTS, activeMinutes, readyMinutes, type IftarCourse, type RamadanDay, type RamadanSlot } from '@/features/ramadan/ramadan-plan';
 
 /**
  * Your Ramadan: the family's answers (cuisines, who is fasting, when they cook,
@@ -21,6 +21,8 @@ export interface RamadanSettings {
   courses: IftarCourse[];
   balancedSuhoor: boolean;
   reminders: boolean;
+  /** Hands-on minutes the family has before iftar. */
+  kitchenMinutes: number;
   /** "day:slot" → recipe id swapped in. */
   swaps: Record<string, string>;
 }
@@ -34,8 +36,11 @@ export const DEFAULT_RAMADAN: RamadanSettings = {
   courses: [...IFTAR_COURSES],
   balancedSuhoor: true,
   reminders: true,
+  kitchenMinutes: 60,
   swaps: {},
 };
+
+export const KITCHEN_TIMES = [45, 60, 90, 120] as const;
 
 /** The row in ramadan_settings → settings (missing answers take the defaults). */
 export function readRamadanSettings(row: Partial<Record<string, unknown>> | null | undefined): RamadanSettings | null {
@@ -50,6 +55,7 @@ export function readRamadanSettings(row: Partial<Record<string, unknown>> | null
     courses: arr<IftarCourse>(row.courses, DEFAULT_RAMADAN.courses).filter((c) => IFTAR_COURSES.includes(c)),
     balancedSuhoor: row.balanced_suhoor !== false,
     reminders: row.reminders !== false,
+    kitchenMinutes: typeof row.kitchen_minutes === 'number' ? row.kitchen_minutes : DEFAULT_RAMADAN.kitchenMinutes,
     swaps: (row.swaps && typeof row.swaps === 'object' ? row.swaps : {}) as Record<string, string>,
   };
 }
@@ -65,6 +71,7 @@ export function ramadanSettingsRow(s: RamadanSettings) {
     courses: s.courses,
     balanced_suhoor: s.balancedSuhoor,
     reminders: s.reminders,
+    kitchen_minutes: s.kitchenMinutes,
     swaps: s.swaps,
     updated_at: new Date().toISOString(),
   };
@@ -138,20 +145,30 @@ export type RamadanJob = {
   label: string;
   dishName?: string;
   recipeId?: string;
+  /** Hands-on minutes. */
   minutes: number;
+  /** Minutes until it's ready (simmering, baking), when longer than the hands-on part. */
+  readyIn?: number;
 };
 
-const ICON_COURSE: Record<IftarCourse, Course> = { drink: 'drinks', soup: 'starter', starter: 'side', main: 'main', dessert: 'dessert' };
 const addMin = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);
 const quarter = (d: Date) => new Date(Math.floor(d.getTime() / 900_000) * 900_000);
+const START: Record<IftarCourse, string> = {
+  drink: 'Make the drink',
+  soup: 'Start the soup',
+  starter: 'Make the starter',
+  main: 'Start the main',
+  dessert: 'Make the dessert',
+};
+/** Served hot: ready right at maghrib. The rest can be made earlier. */
+const HOT: IftarCourse[] = ['soup', 'main'];
 
 /**
- * The jobs for one day of Ramadan, in time order:
- *  - iftar, counted back from maghrib (or the evening before for "The night before",
- *    and for steps that keep 8 h or more);
- *  - suhoor, made tonight after iftar, or fresh before fajr ("Fresh at suhoor");
- *  - on Saturdays with "Weekend batch", the week's soups cooked and frozen.
- * `tomorrow` gives tomorrow's iftar steps that belong to this evening.
+ * The jobs for one day of Ramadan, in time order. Iftar is counted back from maghrib
+ * with one cook: each dish's hands-on part doesn't overlap another's, while simmering
+ * and baking run on their own. Soup and dessert are made for two days on their first
+ * day. In the evening (from 1½ hours after maghrib): tomorrow's short make-ahead steps
+ * (marinating, soaking) and suhoor if it isn't made fresh before fajr.
  */
 export function ramadanJobs(
   day: RamadanDay,
@@ -159,77 +176,90 @@ export function ramadanJobs(
   stages: Map<string, StoredStage[] | null>,
   s: RamadanSettings,
   lang: string,
-  opts: { tomorrow?: RamadanDay | null; tomorrowMaghrib?: string | null; weekAhead?: RamadanDay[] } = {}
+  opts: { tomorrow?: RamadanDay | null; tomorrowMaghrib?: string | null; weekAhead?: RamadanDay[]; makeAhead?: Set<string> } = {}
 ): RamadanJob[] {
   const jobs: RamadanJob[] = [];
-  const iftarDishes = (d: RamadanDay) =>
-    s.courses
-      .map((c) => ({ c, r: d[c] }))
-      .filter((x): x is { c: IftarCourse; r: NonNullable<RamadanDay[IftarCourse]> } => !!x.r)
-      .map(({ c, r }) => ({ course: ICON_COURSE[c], key: `${c}:${r.id}`, name: r.name, stages: stages.get(r.id) ?? null, minutes: (r.prep_time_minutes ?? 0) + (r.cook_time_minutes ?? 0) }));
-  const plan = (d: RamadanDay, maghrib: string) =>
-    guestPlan(
-      { date: d.date, time: maghrib, occasions: ['iftar'], adults: s.adults, children: s.children, allergies: [], needs: [], courses: [], cuisines: [] },
-      iftarDishes(d),
-      lang
-    ).filter((x) => x.kind === 'cook' || x.kind === 'ahead');
-  const idOf = (key?: string) => key?.split(':')[1];
-
-  // Today's iftar.
+  const portions = ramadanPortions(s);
+  const label = (st: StoredStage) => (lang === 'fr' ? st.fr : lang === 'ar' ? st.ar : st.en) || st.en;
+  const maghrib = fromStamp(`${day.date}T${times.maghrib}`);
   const nightBefore = s.cookTimes.includes('night') && !s.cookTimes.includes('afternoon');
-  for (const x of plan(day, times.maghrib)) {
-    // Cooked the night before: those steps were yesterday's jobs.
-    if (x.at.slice(0, 10) !== day.date) continue;
-    if (nightBefore && x.kind === 'cook') continue;
-    jobs.push({ at: x.at, kind: x.kind === 'ahead' ? 'ahead' : 'iftar', label: x.label, dishName: x.dishName, recipeId: idOf(x.dishKey), minutes: x.minutes });
-  }
-  // This evening, from 1½ hours after maghrib (iftar eaten, maghrib prayed), one job after another:
-  // tomorrow's make-ahead steps, then suhoor if it's made tonight.
-  let evening = fromStamp(`${day.date}T${addHM(times.maghrib, 90)}`);
-  const tonightJob = (j: Omit<RamadanJob, 'at'>) => {
-    jobs.push({ ...j, at: toStamp(evening) });
-    evening = quarter(addMin(evening, j.minutes + 14));
+
+  type Dish = { c: IftarCourse; r: NonNullable<RamadanDay[IftarCourse]>; active: number; ready: number };
+  const dishesOf = (d: RamadanDay): Dish[] =>
+    s.courses
+      .filter((c) => d[c] && !d.again[c])
+      .map((c) => {
+        const batches = TWO_DAY_SLOTS.includes(c) ? 2 : 1;
+        const r = d[c]!;
+        return { c, r, active: activeMinutes(r, portions, batches), ready: readyMinutes(r, portions, batches) };
+      });
+
+  // Iftar, backwards from 5 minutes before maghrib: hot dishes last, longest first further back.
+  const placeIftar = (dishes: Dish[], end: Date): RamadanJob[] => {
+    const out: RamadanJob[] = [];
+    let cursor = addMin(end, -5);
+    const hot = dishes.filter((x) => HOT.includes(x.c)).sort((a, b) => a.ready - b.ready);
+    const cold = dishes.filter((x) => !HOT.includes(x.c)).sort((a, b) => a.ready - b.ready);
+    for (const x of [...hot, ...cold]) {
+      const latest = addMin(end, -5 - x.ready);
+      const start = quarter(new Date(Math.min(latest.getTime(), addMin(cursor, -x.active).getTime())));
+      out.push({ at: toStamp(start), kind: 'iftar', label: START[x.c], dishName: x.r.name, recipeId: x.r.id, minutes: x.active, readyIn: x.ready > x.active + 5 ? x.ready : undefined });
+      cursor = start;
+    }
+    return out;
   };
-  if (opts.tomorrow && opts.tomorrowMaghrib) {
-    for (const x of plan(opts.tomorrow, opts.tomorrowMaghrib)) {
-      const tonight = x.at.slice(0, 10) === day.date;
-      if (!tonight && !(nightBefore && x.kind === 'cook')) continue;
-      tonightJob({ kind: 'ahead', label: x.label, dishName: x.dishName, recipeId: idOf(x.dishKey), minutes: x.minutes });
+
+  if (!nightBefore) jobs.push(...placeIftar(dishesOf(day), maghrib));
+  // Leftovers from yesterday's batch: nothing to cook, just to warm.
+  for (const c of s.courses) if (day[c] && day.again[c]) jobs.push({ at: toStamp(addMin(maghrib, -20)), kind: 'iftar', label: c === 'soup' ? 'Warm yesterday\'s soup' : 'Serve yesterday\'s dessert', dishName: day[c]!.name, recipeId: day[c]!.id, minutes: 5 });
+  jobs.push({ at: toStamp(maghrib), kind: 'maghrib', label: 'Maghrib: break your fast', minutes: 0 });
+
+  // This evening, from 1½ hours after maghrib, one job after another, kept short.
+  let evening = addMin(maghrib, 90);
+  const tonight = (j: Omit<RamadanJob, 'at'>) => {
+    jobs.push({ ...j, at: toStamp(quarter(evening)) });
+    evening = addMin(evening, j.minutes + 10);
+  };
+  if (opts.tomorrow) {
+    if (nightBefore) {
+      // "The night before": tomorrow's iftar cooked tonight, warmed at maghrib.
+      for (const x of dishesOf(opts.tomorrow)) tonight({ kind: 'ahead', label: START[x.c], dishName: x.r.name, recipeId: x.r.id, minutes: x.active, readyIn: x.ready > x.active + 5 ? x.ready : undefined });
+    } else {
+      // Only the short steps that need the night (marinating, soaking), at most two.
+      const ahead = dishesOf(opts.tomorrow)
+        .flatMap((x) => (stages.get(x.r.id) ?? []).filter((st) => st.aheadHours >= 8 && st.minutes <= 20).map((st) => ({ x, st })))
+        .slice(0, 2);
+      for (const { x, st } of ahead) tonight({ kind: 'ahead', label: label(st), dishName: x.r.name, recipeId: x.r.id, minutes: st.minutes });
     }
   }
-  jobs.push({ at: `${day.date}T${times.maghrib}`, kind: 'maghrib', label: 'Maghrib: break your fast', minutes: 0 });
 
-  // Suhoor for tomorrow morning.
+  // Suhoor for tomorrow morning: fresh before fajr, or made tonight.
   if (opts.tomorrow?.suhoor) {
     const r = opts.tomorrow.suhoor;
-    const minutes = Math.max(10, (r.prep_time_minutes ?? 0) + (r.cook_time_minutes ?? 0));
-    const fresh = s.cookTimes.includes('suhoor') && minutes <= 30;
+    const minutes = activeMinutes(r, portions);
+    // Fresh when the family chose it, or when the dish can't wait overnight (eggs, pancakes).
+    const fresh = (s.cookTimes.includes('suhoor') && minutesOf(r) <= 30) || (opts.makeAhead ? !opts.makeAhead.has(r.id) : false);
     if (fresh && times.fajrTomorrow) {
       const fajr = fromStamp(`${opts.tomorrow.date}T${times.fajrTomorrow}`);
       // Ready 30 minutes before fajr, to eat in peace.
-      jobs.push({ at: toStamp(quarter(addMin(fajr, -30 - minutes))), kind: 'suhoor', label: 'Make suhoor', dishName: r.name, recipeId: r.id, minutes });
+      jobs.push({ at: toStamp(quarter(addMin(fajr, -30 - Math.max(minutes, minutesOf(r))))), kind: 'suhoor', label: 'Make suhoor', dishName: r.name, recipeId: r.id, minutes });
       jobs.push({ at: toStamp(fajr), kind: 'fajr', label: 'Fajr: suhoor ends', minutes: 0 });
     } else {
-      tonightJob({ kind: 'suhoor', label: 'Prepare suhoor for tomorrow', dishName: r.name, recipeId: r.id, minutes });
+      tonight({ kind: 'suhoor', label: 'Prepare suhoor for tomorrow', dishName: r.name, recipeId: r.id, minutes });
     }
   }
 
-  // Weekend batch: on Saturday, the coming week's soups.
+  // Weekend batch: on Saturday late morning, the coming week's soups to freeze.
   if (s.cookTimes.includes('weekend') && new Date(`${day.date}T12:00:00`).getDay() === 6 && opts.weekAhead?.length) {
-    const soups = Array.from(new Map(opts.weekAhead.flatMap((d) => (d.soup ? [[d.soup.id, d.soup] as const] : []))).values()).slice(0, 3);
+    const soups = Array.from(new Map(opts.weekAhead.flatMap((d) => (d.soup && !d.again.soup ? [[d.soup.id, d.soup] as const] : []))).values()).slice(0, 2);
     let at = fromStamp(`${day.date}T11:00`);
     for (const r of soups) {
-      const minutes = Math.max(20, (r.prep_time_minutes ?? 0) + (r.cook_time_minutes ?? 0));
-      jobs.push({ at: toStamp(at), kind: 'batch', label: 'Batch-cook and freeze', dishName: r.name, recipeId: r.id, minutes });
-      at = quarter(addMin(at, minutes + 14));
+      const minutes = activeMinutes(r, portions, 2);
+      jobs.push({ at: toStamp(at), kind: 'batch', label: 'Batch-cook and freeze', dishName: r.name, recipeId: r.id, minutes, readyIn: readyMinutes(r, portions, 2) });
+      at = quarter(addMin(at, minutes + 10));
     }
   }
   return jobs.sort((a, b) => a.at.localeCompare(b.at));
 }
 
-/** "HH:MM" plus minutes, as "HH:MM" (same day, capped at 23:45). */
-function addHM(hm: string, minutes: number): string {
-  const [h, m] = hm.split(':').map(Number);
-  const t = Math.min(23 * 60 + 45, h! * 60 + m! + minutes);
-  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-}
+const minutesOf = (r: { prep_time_minutes?: number | null; cook_time_minutes?: number | null }) => (r.prep_time_minutes ?? 0) + (r.cook_time_minutes ?? 0);

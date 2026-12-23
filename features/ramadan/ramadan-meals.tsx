@@ -146,8 +146,8 @@ export function RamadanMeals() {
   );
   const swaps: RamadanSwaps = settings.swaps;
   const family: RamadanFamily = useMemo(
-    () => ({ ...base, cuisines: settings.cuisines, health: settings.health, balancedSuhoor: settings.balancedSuhoor }),
-    [base, settings.cuisines, settings.health, settings.balancedSuhoor]
+    () => ({ ...base, cuisines: settings.cuisines, health: settings.health, balancedSuhoor: settings.balancedSuhoor, budget: settings.kitchenMinutes, portions: ramadanPortions(settings), freshSuhoor: settings.cookTimes.includes('suhoor') }),
+    [base, settings]
   );
   const ready = !!(recipes && flags && seed && ramadan && saved !== undefined);
   const plan = useMemo(
@@ -203,12 +203,13 @@ export function RamadanMeals() {
     const t = times.get(today.date);
     const tomorrow = plan[todayIndex + 1] ?? null;
     const t2 = tomorrow ? times.get(tomorrow.date) : undefined;
-    return ramadanJobs(today, { maghrib: hm(t?.maghrib ?? '18:00'), fajrTomorrow: t2 ? hm(t2.fajr) : null }, stages, settings, locale().slice(0, 2), {
+    return ramadanJobs(today, { maghrib: hm(t?.maghrib ?? '18:00'), fajrTomorrow: t2 ? hm(t2.fajr) : '05:30' }, stages, settings, locale().slice(0, 2), {
       tomorrow,
       tomorrowMaghrib: t2 ? hm(t2.maghrib) : t ? hm(t.maghrib) : '18:00',
       weekAhead: plan.slice(todayIndex + 1, todayIndex + 8),
+      makeAhead: flags?.makeAhead,
     });
-  }, [today, plan, todayIndex, times, stages, settings]);
+  }, [today, plan, todayIndex, times, stages, settings, flags]);
 
   const addWeekToShopping = async (w: number) => {
     const days = weeks[w];
@@ -340,7 +341,12 @@ export function RamadanMeals() {
                         <span className="block truncate text-sm text-muted-foreground">{trn(j.dishName)}</span>
                       ))}
                   </span>
-                  {j.minutes > 0 && <span className="shrink-0 text-xs text-muted-foreground">{tr('{0} min', [j.minutes])}</span>}
+                  {j.minutes > 0 && (
+                    <span className="shrink-0 text-end text-xs text-muted-foreground">
+                      <span className="block font-semibold text-foreground">{tr('{0} min', [j.minutes])}</span>
+                      {j.readyIn ? <span className="block">{tr('ready in {0} min', [j.readyIn])}</span> : null}
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -402,7 +408,7 @@ export function RamadanMeals() {
                             )}
                             <div className="min-w-0 flex-1">
                               <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                                <SetupGlyph icon={COURSE_ICON[key]} size={13} /> {shown} · {tr('{0} min', [minutesOf(r)])}
+                                <SetupGlyph icon={COURSE_ICON[key]} size={13} /> {shown} · {d.again[key] ? tr('made yesterday') : tr('{0} min', [minutesOf(r)])}
                               </p>
                               <Link href={`/dashboard/recipes/c-${r.id}`} className="block truncate text-sm font-semibold text-foreground hover:text-primary">
                                 {trn(r.name)}

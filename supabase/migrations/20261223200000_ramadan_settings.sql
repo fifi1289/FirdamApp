@@ -10,6 +10,7 @@ create table if not exists public.ramadan_settings (
   courses text[] not null default '{drink,soup,starter,main,dessert}',
   balanced_suhoor boolean not null default true,
   reminders boolean not null default true,
+  kitchen_minutes int not null default 60 check (kitchen_minutes between 15 and 240),
   swaps jsonb not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -28,3 +29,5 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'authenticated') then grant select, insert, update, delete on public.ramadan_settings to authenticated; end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then grant all on public.ramadan_settings to service_role; end if;
 end $$;
+-- Added after the first version: hands-on minutes before iftar.
+alter table public.ramadan_settings add column if not exists kitchen_minutes int not null default 60 check (kitchen_minutes between 15 and 240);

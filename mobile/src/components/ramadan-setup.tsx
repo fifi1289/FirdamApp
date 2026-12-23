@@ -10,6 +10,7 @@ import { IFTAR_COURSES, RAMADAN_SLOTS, type IftarCourse } from '@/shared/ramadan
 import {
   COOK_TIMES,
   COURSE_ICON,
+  KITCHEN_TIMES,
   RAMADAN_HEALTH,
   SETUP_ICONS,
   healthNotes,
@@ -67,7 +68,9 @@ export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: st
     .sort((a, b) => b.count - a.count);
 }
 
-function Tile({ on, onPress, icon, photo, label, sub, width = '31%' }: { on: boolean; onPress: () => void; icon?: SetupIcon; photo?: string | null; label: string; sub?: string; width?: '31%' | '48%' }) {
+const minutesText = (m: number) => (m < 60 ? tr('{0} min', [m]) : m === 60 ? tr('1 hour') : m === 90 ? tr('1½ hours') : tr('2 hours'));
+
+function Tile({ on, onPress, icon, photo, label, sub, width = '31%' }: { on: boolean; onPress: () => void; icon?: SetupIcon; photo?: string | null; label: string; sub?: string; width?: '31%' | '48%' | '23%' }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={onPress} style={[styles.tile, { width }, on && styles.tileOn, photo === undefined && { paddingVertical: 12 }]}>
       {photo !== undefined ? (
@@ -203,6 +206,17 @@ export function RamadanSetupForm({
         </View>
       </Section>
 
+      <Section title={tr('Time in the kitchen before iftar')}>
+        <View style={styles.grid}>
+          {KITCHEN_TIMES.map((m) => (
+            <Tile key={m} width="23%" on={s.kitchenMinutes === m} onPress={() => set('kitchenMinutes', m)} icon="alarm" label={minutesText(m)} />
+          ))}
+        </View>
+        <T size={12.5} color={colors.muted}>
+          {tr('Hands-on time. Soup and dessert are made for two days at a time.')}
+        </T>
+      </Section>
+
       <Section title={tr('At iftar')}>
         <View style={styles.grid}>
           {RAMADAN_SLOTS.filter((x) => x.key !== 'suhoor').map((x) => (
@@ -279,6 +293,7 @@ export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () =
       const c = COOK_TIMES.find((x) => x.key === k)!;
       return { icon: c.icon, label: tr(c.label) };
     }),
+    { icon: 'alarm', label: minutesText(s.kitchenMinutes) },
     ...s.courses.map((k) => ({ icon: COURSE_ICON[k], label: tr(RAMADAN_SLOTS.find((x) => x.key === k)!.label) })),
     ...s.health.map((k) => {
       const h = RAMADAN_HEALTH.find((x) => x.key === k)!;

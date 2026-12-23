@@ -13,6 +13,7 @@ import {
   COOK_TIMES,
   COURSE_ICON,
   DEFAULT_RAMADAN,
+  KITCHEN_TIMES,
   RAMADAN_HEALTH,
   SETUP_ICONS,
   healthNotes,
@@ -192,6 +193,16 @@ export function RamadanSetupForm({
         </section>
 
         <section className="space-y-3">
+          <h3 className="font-semibold">{tr('Time in the kitchen before iftar')}</h3>
+          <div className="grid grid-cols-4 gap-2">
+            {KITCHEN_TIMES.map((m) => (
+              <Tile key={m} on={s.kitchenMinutes === m} onClick={() => set('kitchenMinutes', m)} icon="alarm" label={m < 60 ? tr('{0} min', [m]) : m === 60 ? tr('1 hour') : m === 90 ? tr('1½ hours') : tr('2 hours')} />
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{tr('Hands-on time. Soup and dessert are made for two days at a time.')}</p>
+        </section>
+
+        <section className="space-y-3">
           <h3 className="font-semibold">{tr('At iftar')}</h3>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {RAMADAN_SLOTS.filter((x) => x.key !== 'suhoor').map((x) => (
@@ -287,6 +298,7 @@ export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () =
               const c = COOK_TIMES.find((x) => x.key === k)!;
               return chip(c.icon, tr(c.label));
             })}
+            {chip('alarm', s.kitchenMinutes < 60 ? tr('{0} min', [s.kitchenMinutes]) : s.kitchenMinutes === 60 ? tr('1 hour') : s.kitchenMinutes === 90 ? tr('1½ hours') : tr('2 hours'))}
             {s.courses.map((k) => chip(COURSE_ICON[k], tr(RAMADAN_SLOTS.find((x) => x.key === k)!.label)))}
             {s.health.map((k) => {
               const h = RAMADAN_HEALTH.find((x) => x.key === k)!;

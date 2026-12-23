@@ -40,9 +40,37 @@ export interface RamadanFamily {
   health?: string[];
   /** Suhoor with protein and slow energy (on unless turned off). */
   balancedSuhoor?: boolean;
+  /** Minutes of hands-on cooking the family has before iftar. */
+  budget?: number;
+  /** Portions cooked (adults + children × ¾), for realistic hands-on times. */
+  portions?: number;
+  /** Suhoor is cooked fresh before fajr (otherwise make-ahead dishes come first). */
+  freshSuhoor?: boolean;
 }
 
-export type RamadanDay = { day: number; date: string } & Record<RamadanSlot, RecipeRow | null>;
+/** `again`: the slot is the second day of a dish cooked for two days (soup, dessert). */
+export type RamadanDay = { day: number; date: string; again: Partial<Record<RamadanSlot, boolean>> } & Record<RamadanSlot, RecipeRow | null>;
+
+/** Soup and dessert are made for two days at a time, as families do. */
+export const TWO_DAY_SLOTS: RamadanSlot[] = ['soup', 'dessert'];
+
+/**
+ * Hands-on minutes for a dish, for the family's portions: the recipe's prep time
+ * (or a third of its total), a little longer for a bigger batch.
+ */
+export function activeMinutes(r: RecipeRow, portions = 4, batches = 1): number {
+  const total = minutesOf(r);
+  const base = r.prep_time_minutes && r.prep_time_minutes > 0 ? r.prep_time_minutes : Math.round(total / 3);
+  const ratio = (portions * batches) / Math.max(1, r.servings ?? 4);
+  const scale = ratio > 1 ? Math.min(1.8, 1 + 0.3 * Math.log2(ratio)) : 1;
+  return Math.max(5, Math.round((base * scale) / 5) * 5);
+}
+
+/** Total minutes until a dish is ready (hands-on, then simmering or baking), for the batch. */
+export function readyMinutes(r: RecipeRow, portions = 4, batches = 1): number {
+  const total = minutesOf(r) || 30;
+  return Math.max(total, activeMinutes(r, portions, batches) + (r.cook_time_minutes ?? 0));
+}
 
 /** "day:slot" → recipe id the family swapped in. */
 export type RamadanSwaps = Record<string, string>;
@@ -131,6 +159,14 @@ export function ramadanPool(slot: RamadanSlot, recipes: RecipeRow[], flags: Rama
     // Lightest first for a family with diabetes.
     if (health.includes('diabetes')) pool = [...pool].sort((a, b) => (num(a.sugar) ?? 99) - (num(b.sugar) ?? 99));
   }
+  // Not fresh at suhoor: dishes made the evening before (overnight oats, pastries) come first.
+  if (slot === 'suhoor' && !family.freshSuhoor) pool = [...pool.filter((r) => flags.makeAhead.has(r.id)), ...pool.filter((r) => !flags.makeAhead.has(r.id))];
+  // Within the family's time before iftar: each course's hands-on time fits its share.
+  if (family.budget && slot !== 'suhoor') {
+    const share: Record<IftarCourse, number> = { drink: 10, soup: family.budget * 0.4, starter: family.budget * 0.35, main: family.budget * 0.6, dessert: family.budget * 0.5 };
+    const fits = pool.filter((r) => activeMinutes(r, family.portions) <= Math.max(10, share[slot as IftarCourse]));
+    pool = fits.length >= 8 ? fits : [...pool].sort((a, b) => activeMinutes(a, family.portions) - activeMinutes(b, family.portions)).slice(0, Math.max(8, fits.length));
+  }
   const mine = new Set(family.cuisines);
   const inMine = pool.filter((r) => r.cuisine && mine.has(r.cuisine.name));
   // Enough in the family's cuisines for a varied month: keep to them.
@@ -152,13 +188,17 @@ export function buildRamadanPlan(
   const slots: RamadanSlot[] = ['suhoor', ...courses];
   const picks = {} as Record<RamadanSlot, RecipeRow[]>;
   for (const { key } of RAMADAN_SLOTS) picks[key] = [];
+  const pools = {} as Record<RamadanSlot, RecipeRow[]>;
   for (const key of slots) {
     const rand = seeded(`${seed}:${key}`);
     const pool = ramadanPool(key, recipes, flags, family);
+    pools[key] = pool;
     const order = shuffled(pool, rand);
     const out: RecipeRow[] = [];
     let i = 0;
-    for (let d = 0; d < dates.length && order.length; d++) {
+    // Two-day dishes: one pick for each pair of days.
+    const count = TWO_DAY_SLOTS.includes(key) ? Math.ceil(dates.length / 2) : dates.length;
+    for (let d = 0; d < count && order.length; d++) {
       // Not the same cuisine two days running when another one is there.
       let k = i % order.length;
       const prev = out[d - 1]?.cuisine?.name;
@@ -169,9 +209,34 @@ export function buildRamadanPlan(
     }
     picks[key] = out;
   }
+  const portions = family.portions ?? 4;
   return dates.map((date, d) => {
-    const pick = (slot: RamadanSlot) => (slots.includes(slot) ? byId.get(swaps[`${d + 1}:${slot}`] ?? '') ?? picks[slot][d] ?? null : null);
-    return { day: d + 1, date, suhoor: pick('suhoor'), drink: pick('drink'), soup: pick('soup'), starter: pick('starter'), main: pick('main'), dessert: pick('dessert') };
+    const again: Partial<Record<RamadanSlot, boolean>> = {};
+    const pick = (slot: RamadanSlot): RecipeRow | null => {
+      if (!slots.includes(slot)) return null;
+      const swapped = byId.get(swaps[`${d + 1}:${slot}`] ?? '');
+      if (swapped) return swapped;
+      if (!TWO_DAY_SLOTS.includes(slot)) return picks[slot][d] ?? null;
+      const second = d % 2 === 1;
+      const prevSwap = second ? byId.get(swaps[`${d}:${slot}`] ?? '') : undefined;
+      if (prevSwap) {
+        again[slot] = true;
+        return prevSwap;
+      }
+      if (second && picks[slot][Math.floor(d / 2)]) again[slot] = true;
+      return picks[slot][Math.floor(d / 2)] ?? null;
+    };
+    const day: RamadanDay = { day: d + 1, date, again, suhoor: pick('suhoor'), drink: pick('drink'), soup: pick('soup'), starter: pick('starter'), main: pick('main'), dessert: pick('dessert') };
+    // Over the family's time before iftar: a quicker starter, then a quicker main.
+    if (family.budget) {
+      const cooked = () => IFTAR_COURSES.reduce((sum, c) => sum + (day[c] && !day.again[c] ? activeMinutes(day[c]!, portions, TWO_DAY_SLOTS.includes(c) ? 2 : 1) : 0), 0);
+      for (const c of ['starter', 'main'] as const) {
+        if (cooked() <= family.budget || !day[c] || swaps[`${d + 1}:${c}`]) continue;
+        const quicker = [...pools[c]].sort((a, b) => activeMinutes(a, portions) - activeMinutes(b, portions))[d % Math.min(6, pools[c].length)];
+        if (quicker && activeMinutes(quicker, portions) < activeMinutes(day[c]!, portions)) day[c] = quicker;
+      }
+    }
+    return day;
   });
 }
 
@@ -206,8 +271,9 @@ export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number): Ge
       date: d.date,
       meals: [
         d.suhoor && toMockMeal(d.suhoor, 'Suhoor', householdSize),
-        ...IFTAR_COURSES.map((c) => d[c] && toMockMeal(d[c]!, 'Iftar', householdSize)),
-      ].filter((m): m is NonNullable<typeof m> => !!m),
+        // Two-day dishes: bought for twice the portions on their first day, nothing on the second.
+        ...IFTAR_COURSES.map((c) => d[c] && !d.again[c] && toMockMeal(d[c]!, 'Iftar', householdSize * (days[i + 1]?.again[c] ? 2 : 1))),
+      ].filter((m): m is ReturnType<typeof toMockMeal> => !!m),
     })),
   };
 }

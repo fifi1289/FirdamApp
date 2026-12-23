@@ -95,8 +95,11 @@ export default function RamadanMeals() {
       dislikes: k.prefs?.dislikes ?? [],
       health: settings.health,
       balancedSuhoor: settings.balancedSuhoor,
+      budget: settings.kitchenMinutes,
+      portions: ramadanPortions(settings),
+      freshSuhoor: settings.cookTimes.includes('suhoor'),
     }),
-    [k.prefs, settings.cuisines, settings.health, settings.balancedSuhoor]
+    [k.prefs, settings]
   );
   const ready = !!(recipes && flags && seed && ramadan && saved !== undefined);
   const plan = useMemo(
@@ -150,10 +153,11 @@ export default function RamadanMeals() {
     const tomorrow = plan[todayIndex + 1] ?? null;
     const t = timesOn(today.date);
     const t2 = tomorrow ? timesOn(tomorrow.date) : null;
-    return ramadanJobs(today, { maghrib: t ? hhmm(t.maghrib) : '18:00', fajrTomorrow: t2 ? hhmm(t2.fajr) : null }, stages, settings, locale().slice(0, 2), {
+    return ramadanJobs(today, { maghrib: t ? hhmm(t.maghrib) : '18:00', fajrTomorrow: t2 ? hhmm(t2.fajr) : '05:30' }, stages, settings, locale().slice(0, 2), {
       tomorrow,
       tomorrowMaghrib: t2 ? hhmm(t2.maghrib) : t ? hhmm(t.maghrib) : '18:00',
       weekAhead: plan.slice(todayIndex + 1, todayIndex + 8),
+      makeAhead: flags?.makeAhead,
     });
   }, [today, plan, todayIndex, stages, settings, prayer]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -279,9 +283,16 @@ export default function RamadanMeals() {
                     ) : null}
                   </View>
                   {j.minutes > 0 ? (
-                    <T size={12} color={colors.muted}>
-                      {tr('{0} min', [j.minutes])}
-                    </T>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <T size={12.5} weight="bold">
+                        {tr('{0} min', [j.minutes])}
+                      </T>
+                      {j.readyIn ? (
+                        <T size={11.5} color={colors.muted}>
+                          {tr('ready in {0} min', [j.readyIn])}
+                        </T>
+                      ) : null}
+                    </View>
                   ) : null}
                 </Pressable>
               );
@@ -324,7 +335,7 @@ export default function RamadanMeals() {
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                               <SetupGlyph icon={COURSE_ICON[key]} size={13} color={colors.muted} />
                               <T size={12.5} color={colors.muted}>
-                                {tr(label)} · {tr('{0} min', [minutesOf(r)])}
+                                {tr(label)} · {d.again[key] ? tr('made yesterday') : tr('{0} min', [minutesOf(r)])}
                               </T>
                             </View>
                             <T size={15} weight="semibold" numberOfLines={1}>

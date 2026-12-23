@@ -63,7 +63,9 @@ const typeLabel = (t: TransactionType) => TRANSACTION_TYPES.find((x) => x.value 
 
 /** Finance & zakat — the same data and rules as the website's Finance page. */
 export default function FinanceScreen() {
-  const params = useLocalSearchParams<{ tab?: Tab }>();
+  const params = useLocalSearchParams<{ tab?: Tab; only?: string }>();
+  // From the Zakat tile: the zakat calculator on its own, without the budget around it.
+  const zakatOnly = params.tab === 'zakat' && params.only === '1';
   const [tab, setTab] = useState<Tab>(params.tab === 'zakat' || params.tab === 'savings' ? params.tab : 'overview');
   const [currency, setCurrencyState] = useState('CAD');
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -83,7 +85,7 @@ export default function FinanceScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.header}>
         <T weight="extrabold" size={22} accessibilityRole="header">
-          {tr('Finance')}
+          {zakatOnly ? tr('Zakat') : tr('Finance')}
         </T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Currency {0}. Change', [currency])} onPress={() => setCurrencyOpen(true)} style={styles.currency}>
@@ -94,6 +96,7 @@ export default function FinanceScreen() {
           <Button label={tr('Done')} variant="text" onPress={() => router.back()} />
         </View>
       </View>
+      {zakatOnly ? null : (
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <Segmented
           options={[
@@ -105,13 +108,14 @@ export default function FinanceScreen() {
           onChange={setTab}
         />
       </View>
+      )}
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         {tab === 'overview' ? (
           <Overview key={refreshKey} currency={currency} categories={categories} setCategories={setCategories} onNew={newEntry} onEdit={(t) => setEntry({ ...t, amount: String(t.amount), description: t.description ?? '' })} />
         ) : tab === 'savings' ? (
           <Savings currency={currency} />
         ) : (
-          <Zakat currency={currency} onRecord={(amount, description) => newEntry({ type: 'zakat', amount: String(amount), description })} />
+          <Zakat currency={currency} onRecord={zakatOnly ? undefined : (amount, description) => newEntry({ type: 'zakat', amount: String(amount), description })} />
         )}
       </ScrollView>
 
@@ -440,7 +444,7 @@ function Savings({ currency }: { currency: string }) {
 
 // ---------- Zakat ----------
 
-function Zakat({ currency, onRecord }: { currency: string; onRecord: (amount: number, description: string) => void }) {
+function Zakat({ currency, onRecord }: { currency: string; onRecord?: (amount: number, description: string) => void }) {
   const k = useKitchen();
   const [values, setValues] = useState<ZakatValues>(EMPTY_ZAKAT);
   const [basis, setBasis] = useState<'silver' | 'gold'>('silver');
@@ -583,7 +587,7 @@ function Zakat({ currency, onRecord }: { currency: string; onRecord: (amount: nu
                 : tr('Below the nisab ({0}): no zakat al-mal is due.', [formatMoney(mal.nisab, currency)])}
           </T>
         </View>
-        {mal.due > 0 ? <Button label={tr('Record as zakat al-mal paid')} onPress={() => onRecord(Math.round(mal.due * 100) / 100, ZAKAT_DESCRIPTIONS.mal)} /> : null}
+        {mal.due > 0 && onRecord ? <Button label={tr('Record as zakat al-mal paid')} onPress={() => onRecord(Math.round(mal.due * 100) / 100, ZAKAT_DESCRIPTIONS.mal)} /> : null}
         <T size={12} color={colors.muted}>
           {tr('A guide to help you estimate. For gold jewellery, pensions, rental property and other special cases, consult a scholar you trust.')}
         </T>
@@ -615,7 +619,7 @@ function Zakat({ currency, onRecord }: { currency: string; onRecord: (amount: nu
             {fitrResult.total > 0 ? tr('{0} × {1} · pay before the Eid prayer', [fitrResult.people, formatMoney(fitrResult.perPerson, currency)]) : tr('Enter the number of people and the amount per person.')}
           </T>
         </View>
-        {fitrResult.total > 0 ? (
+        {fitrResult.total > 0 && onRecord ? (
           <Button label={tr('Record as zakat al-fitr paid')} variant="secondary" onPress={() => onRecord(Math.round(fitrResult.total * 100) / 100, ZAKAT_DESCRIPTIONS.fitr)} />
         ) : null}
       </Card>

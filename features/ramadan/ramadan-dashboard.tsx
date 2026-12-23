@@ -317,13 +317,12 @@ export function RamadanDashboard() {
         description={tr('Suhoor and iftar times, a daily fasting tracker, and your Quran goal for the blessed month.')}
       />
 
-      {/* Sections folded into Ramadan until after Eid (see the plan to Ramadan). */}
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Iftar and suhoor, Ramadan shopping, and Quran & duas (folded into Ramadan until after Eid). */}
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
+          { href: '/dashboard/ramadan/meals', title: 'Iftar and suhoor', sub: 'Your 30-day plan, around fajr and maghrib' },
           { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Everything for the month, ready before day 1' },
           { href: '/dashboard/quran', title: 'Quran & duas', sub: 'Your Quran goal and daily duas' },
-          { href: '/dashboard/fasting', title: 'Sunnah and missed fasts', sub: 'The days to fast, and fasts to make up' },
-          { href: '/dashboard/finance?tab=zakat', title: 'Zakat calculator', sub: 'Zakat al-mal and zakat al-fitr' },
         ].map((l) => (
           <Link key={l.href} href={l.href} className="rounded-2xl border bg-card p-4 transition-colors hover:bg-muted">
             <span className="block font-bold">{tr(l.title)}</span>

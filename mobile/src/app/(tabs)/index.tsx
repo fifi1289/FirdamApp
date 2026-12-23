@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -212,9 +212,11 @@ function WomenCard() {
   );
 }
 
-const OTHER: { label: string; icon: IconName; to: '/fasting' | '/qibla' | '/family' | '/learning' }[] = [
-  { label: 'Ramadan', icon: 'fasting', to: '/fasting' },
-  { label: 'Qibla', icon: 'qibla', to: '/qibla' },
+const OTHER: { label: string; icon: IconName; to: Href }[] = [
+  { label: 'Prayer', icon: 'prayer', to: '/prayer' },
+  { label: 'Ramadan', icon: 'fasting', to: '/ramadan' },
+  { label: 'Fasting', icon: 'sunrise', to: '/fasting' },
+  { label: 'Zakat', icon: 'money', to: '/finance?tab=zakat&only=1' },
   { label: 'Family', icon: 'family', to: '/family' },
   { label: 'Learning', icon: 'learning', to: '/learning' },
 ];
@@ -222,14 +224,14 @@ const OTHER: { label: string; icon: IconName; to: '/fasting' | '/qibla' | '/fami
 /** The other sections, shown directly: until Ramadan Firdam has few enough to need no "More". */
 function OtherShortcuts() {
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {OTHER.map((m) => (
         <Pressable
-          key={m.to}
+          key={m.label}
           accessibilityRole="button"
           accessibilityLabel={tr(m.label)}
           onPress={() => router.push(m.to)}
-          style={({ pressed }) => [styles.main, { paddingVertical: 12 }, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [styles.main, { paddingVertical: 12, flexBasis: '30%', flexGrow: 1 }, pressed && { opacity: 0.85 }]}
         >
           <View style={[styles.mainIcon, { width: 42, height: 42 }]}>
             <Icon name={m.icon} size={22} color={colors.walnut} />

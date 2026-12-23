@@ -30,13 +30,14 @@ export function StarPattern({ size, color = colors.sand, strokeWidth = 0.6 }: { 
 
 export type IconName =
   | 'today' | 'kitchen' | 'prayer' | 'halal' | 'family' | 'shield' | 'chevron' | 'cart' | 'back'
-  | 'qibla' | 'money' | 'recipes' | 'pantry' | 'calendar' | 'quran' | 'fasting' | 'bell' | 'learning' | 'services' | 'travel' | 'plate' | 'newcomer' | 'weekend' | 'swap' | 'adjust' | 'users' | 'basket' | 'bag';
+  | 'qibla' | 'money' | 'recipes' | 'pantry' | 'calendar' | 'quran' | 'fasting' | 'bell' | 'learning' | 'services' | 'travel' | 'plate' | 'newcomer' | 'weekend' | 'swap' | 'adjust' | 'users' | 'basket' | 'bag' | 'sunrise';
 
 /** Line icons drawn to match the design. */
 export function Icon({ name, size = 24, color = colors.walnut, fill = 'none' }: { name: IconName; size?: number; color?: ColorValue; fill?: ColorValue }) {
   const common = { stroke: color, strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      {name === 'sunrise' && <Path d="M12 2v8M4.93 10.93l1.41 1.41M2 18h2M20 18h2M19.07 10.93l-1.41 1.41M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0" {...common} />}
       {name === 'swap' && <Path d="M4 9h14l-3.5-3.5M20 15H6l3.5 3.5" {...common} />}
       {name === 'adjust' && (
         <>

@@ -19,7 +19,8 @@ export type ModuleId =
   | 'newcomer'
   | 'directory'
   | 'services'
-  | 'finance';
+  | 'finance'
+  | 'zakat';
 
 export type ModuleGroup = 'Halal living' | 'Faith' | 'Family' | 'Community & travel' | 'Money';
 

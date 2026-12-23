@@ -114,7 +114,7 @@ export const allModules: LifeModule[] = [
   },
   {
     id: 'prayer-times',
-    name: 'Prayer Times',
+    name: 'Prayer',
     description: 'Accurate daily prayer times, the Qibla direction, and a monthly timetable.',
     status: 'active',
     accent: 'from-brand-dark to-brand-mid',
@@ -125,7 +125,7 @@ export const allModules: LifeModule[] = [
   {
     id: 'ramadan',
     name: 'Ramadan',
-    description: 'Suhoor and iftar times, a fasting tracker, and your Quran goal for the month.',
+    description: 'Iftar and suhoor, Ramadan shopping, a fasting tracker and your Quran goal.',
     status: 'active',
     accent: 'from-brand-mid to-brand-light',
     icon: 'moon-star',
@@ -155,11 +155,21 @@ export const allModules: LifeModule[] = [
   {
     id: 'fasting',
     name: 'Fasting',
-    description: 'The Sunnah fasts coming up — Arafah, Ashura, the white days and Shawwal — with suhoor reminders.',
+    description: 'The Sunnah fasts coming up and the fasts to make up, with suhoor reminders.',
     status: 'active',
     accent: 'from-brand-mid to-brand-dark',
     icon: 'sunrise',
     href: '/dashboard/fasting',
+    group: 'Faith',
+  },
+  {
+    id: 'zakat',
+    name: 'Zakat',
+    description: 'Zakat al-mal and zakat al-fitr, worked out step by step.',
+    status: 'active',
+    accent: 'from-brand-mid to-brand-light',
+    icon: 'wallet',
+    href: '/dashboard/zakat',
     group: 'Faith',
   },
   {
@@ -271,8 +281,8 @@ export const allModules: LifeModule[] = [
  */
 export const HIDDEN_MODULE_IDS = new Set([
   'planner', 'health', 'community', 'travel', 'directory', 'newcomer',
-  // Until Ramadan (see the plan): unused, or folded into Ramadan (fasting, Quran & duas, zakat).
-  'calendar', 'halal-places', 'services', 'weekend', 'finance', 'fasting', 'quran',
+  // Until Ramadan (see the plan): unused, or folded into Ramadan (Quran & duas); zakat has its own page.
+  'calendar', 'halal-places', 'services', 'weekend', 'finance', 'quran',
 ]);
 
 /** The modules shown in menus, the home page and the landing page. */

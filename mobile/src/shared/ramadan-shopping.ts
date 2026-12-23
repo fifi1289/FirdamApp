@@ -71,8 +71,8 @@ export interface RamadanCategory {
 
 export const RAMADAN_CATEGORIES: RamadanCategory[] = [
   {
-    id: 'iftar',
-    title: 'Iftar and suhoor',
+    id: 'pantry',
+    title: 'Ramadan pantry',
     examples: 'Dates, drinks, staples',
     icon: 'utensils',
     tint: { bg: '#FAEEDA', fg: '#633806', soft: '#854F0B' },

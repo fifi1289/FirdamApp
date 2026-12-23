@@ -63,7 +63,7 @@ export function ZakatCalculator({
 }: {
   currency: string;
   /** Opens the entry form prefilled with a zakat payment. */
-  onRecord: (amount: number, description: string) => void;
+  onRecord?: (amount: number, description: string) => void;
 }) {
   const [values, setValues] = useState<Values>(EMPTY);
   const [basis, setBasis] = useState<'silver' | 'gold'>('silver');
@@ -276,7 +276,7 @@ export function ZakatCalculator({
                 {result.hasNisab ? formatMoney(result.nisab, currency) : '—'}
               </span>
             </div>
-            {result.due > 0 && (
+            {result.due > 0 && onRecord && (
               <Button className="mt-3 w-full" onClick={() => onRecord(Math.round(result.due * 100) / 100, ZAKAT_DESCRIPTIONS.mal)}>
                 {tr('Record as zakat paid')}
               </Button>
@@ -295,7 +295,7 @@ export function ZakatCalculator({
 }
 
 /** Zakat al-fitr: an amount per person, for everyone the family provides for. */
-function ZakatAlFitr({ currency, onRecord }: { currency: string; onRecord: (amount: number, description: string) => void }) {
+function ZakatAlFitr({ currency, onRecord }: { currency: string; onRecord?: (amount: number, description: string) => void }) {
   const { household } = useHousehold();
   const [people, setPeople] = useState('');
   const [perPerson, setPerPerson] = useState('');
@@ -373,7 +373,7 @@ function ZakatAlFitr({ currency, onRecord }: { currency: string; onRecord: (amou
               ? tr('{0} × {1} · pay before the Eid prayer', [fitr.people, formatMoney(fitr.perPerson, currency)])
               : tr('Enter the number of people and the amount per person.')}
           </p>
-          {fitr.total > 0 && (
+          {fitr.total > 0 && onRecord && (
             <Button className="mt-3 w-full" variant="outline" onClick={() => onRecord(Math.round(fitr.total * 100) / 100, ZAKAT_DESCRIPTIONS.fitr)}>
               {tr('Record as zakat al-fitr paid')}
             </Button>

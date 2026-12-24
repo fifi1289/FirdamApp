@@ -46,6 +46,7 @@ import type { StoredStage } from '@/shared/day-plan';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
 import { scheduleRamadanReminders } from '@/lib/ramadan-reminders';
 import { RamadanRecipes } from '@/components/ramadan-recipes';
+import { PantryReminder } from '@/components/pantry-reminder';
 import type { PantryLike } from '@/shared/pantry-engine';
 import { colors } from '@/theme';
 
@@ -425,6 +426,7 @@ export default function RamadanMeals() {
               ) : null
             ) : (
               <>
+                <PantryReminder count={k.pantry.length} paid={k.paid} />
                 <T size={14} color={colors.muted} style={{ lineHeight: 20 }}>
                   {tr('Add what each week of your plan needs to your shopping list. Your pantry is counted first.')}
                 </T>

@@ -3293,4 +3293,12 @@ export const AR: Record<string, string> = {
   'To buy: {0}': 'للشراء: {0}',
   'All in your pantry': 'كل شيء في مؤونتك',
   'Show more ({0})': 'عرض المزيد ({0})',
+  'Before you shop: is your pantry up to date?': 'قبل التسوق: هل مؤونتك محدَّثة؟',
+  'Your pantry has {0} items. Add anything else you already have, so it comes off your list.': 'في مؤونتك {0} عنصرًا. أضِف ما لديك أيضًا، ليُحذف من قائمتك.',
+  'Your pantry is empty, so everything goes on your list. Add what you already have first.': 'مؤونتك فارغة، لذا يدخل كل شيء في قائمتك. أضِف أولًا ما لديك.',
+  'Add to my pantry': 'أضِف إلى مؤونتي',
+  'Firdam Family': 'فردام للعائلة',
+  'Scan receipts with Firdam Family': 'امسح الإيصالات مع فردام للعائلة',
+  'Firdam Family reads your receipts and puts the food in your pantry, up to 30 a month. On the free plan, add food with quick add.': 'يقرأ فردام للعائلة إيصالاتك ويضع الطعام في مؤونتك، حتى 30 إيصالًا في الشهر. في الخطة المجانية، أضِف الطعام بالإضافة السريعة.',
+  'Food on the receipt goes into your pantry.': 'يدخل الطعام المذكور في الإيصال إلى مؤونتك.',
 };

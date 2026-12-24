@@ -51,6 +51,7 @@ import {
 } from '@/features/ramadan/ramadan-setup';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/features/ramadan/ramadan-setup-card';
 import { RamadanRecipesTab } from '@/features/ramadan/ramadan-recipes-tab';
+import { PantryReminder } from '@/features/ramadan/pantry-reminder';
 import type { PantryLike } from '@/lib/pantry/engine';
 import type { StoredStage } from '@/features/kitchen-setup/day-plan';
 import type { PantryItem } from '@/types/database';
@@ -543,6 +544,7 @@ export function RamadanMeals() {
             recipes && flags ? <RamadanRecipesTab recipes={recipes} flags={flags} family={family} pantry={pantry as unknown as PantryLike[]} /> : null
           ) : (
             <div className="space-y-4">
+              <PantryReminder count={pantry.length} />
               <p className="text-sm text-muted-foreground">{tr('Add what each week of your plan needs to your shopping list. Your pantry is counted first.')}</p>
               {weeks.map((w, i) => (
                 <Card key={i}>

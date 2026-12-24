@@ -4930,4 +4930,12 @@ export const FR: Record<string, string> = {
   'To buy: {0}': 'À acheter : {0}',
   'All in your pantry': 'Tout est dans votre garde-manger',
   'Show more ({0})': 'Voir plus ({0})',
+  'Before you shop: is your pantry up to date?': 'Avant les courses : votre garde-manger est-il à jour ?',
+  'Your pantry has {0} items. Add anything else you already have, so it comes off your list.': 'Votre garde-manger contient {0} articles. Ajoutez ce que vous avez déjà, pour le retirer de votre liste.',
+  'Your pantry is empty, so everything goes on your list. Add what you already have first.': 'Votre garde-manger est vide : tout va sur votre liste. Ajoutez d’abord ce que vous avez déjà.',
+  'Add to my pantry': 'Ajouter à mon garde-manger',
+  'Firdam Family': 'Firdam Family',
+  'Scan receipts with Firdam Family': 'Scannez vos reçus avec Firdam Family',
+  'Firdam Family reads your receipts and puts the food in your pantry, up to 30 a month. On the free plan, add food with quick add.': 'Firdam Family lit vos reçus et met les aliments dans votre garde-manger, jusqu’à 30 par mois. Avec la formule gratuite, ajoutez les aliments avec l’ajout rapide.',
+  'Food on the receipt goes into your pantry.': 'Les aliments du reçu vont dans votre garde-manger.',
 };

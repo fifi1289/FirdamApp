@@ -6,7 +6,7 @@ import { countUsageThisMonth, FREE_RECEIPT_SCANS_PER_MONTH, getPlan, getUser, PA
 
 /**
  * Reads a shopping receipt photo and returns the food items on it, ready for
- * the family to check before they go into the pantry. Free plan: 1 a month.
+ * the family to check before they go into the pantry. Firdam Family only.
  *
  * POST { image: "data:image/jpeg;base64,…" }
  * → { items: [{ name, quantity, unit, category, staple }], store, date, total, currency, used, limit }
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     const limit = plan === "free" ? FREE_RECEIPT_SCANS_PER_MONTH : PAID_RECEIPT_SCANS_PER_MONTH;
     const used = await countUsageThisMonth(user.id, "receipt_scan");
     if (plan === "free" && used >= limit) {
-      return json({ error: "You've used this month's free receipt scan. Quick add still works.", code: "limit_reached" }, 402);
+      return json({ error: "Scanning a receipt is part of Firdam Family. Quick add still works.", code: "limit_reached" }, 402);
     }
     if (used >= limit) {
       return json(

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ClipboardCheck, Plus, Receipt, Sparkles } from 'lucide-react';
 import { ReceiptScanDialog } from '@/features/pantry/receipt-scan-dialog';
+import { UpgradeDialog } from '@/components/plan/upgrade-prompt';
 import { PremiumBadge } from '@/components/plan/upgrade-prompt';
 import { usePlan } from '@/lib/plan/plan';
 
@@ -24,6 +25,7 @@ export function PantryDashboard() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const { isPaid } = usePlan();
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export function PantryDashboard() {
         title={tr('Pantry')}
         description={tr('What you have at home. Cooking, shopping and the weekly check keep it up to date for you.')}
       >
-        <Button size="sm" variant="outline" onClick={() => setScanOpen(true)}>
+        <Button size="sm" variant="outline" onClick={() => (isPaid ? setScanOpen(true) : setUpgradeOpen(true))}>
           <Receipt className="mr-2 h-4 w-4" />
           {tr('Scan receipt')}
           {!isPaid && <PremiumBadge className="ml-2" />}
@@ -79,6 +81,12 @@ export function PantryDashboard() {
       <PantrySetupDialog open={setupOpen} onOpenChange={setSetupOpen} />
       <PantryCheckDialog open={checkOpen} onOpenChange={setCheckOpen} />
       <ReceiptScanDialog open={scanOpen} onOpenChange={setScanOpen} />
+      <UpgradeDialog
+        open={upgradeOpen}
+        onOpenChange={setUpgradeOpen}
+        title={tr('Scan receipts with Firdam Family')}
+        description={tr('Firdam Family reads your receipts and puts the food in your pantry, up to 30 a month. On the free plan, add food with quick add.')}
+      />
 
       <PantryItemFormDialog
         mode="create"

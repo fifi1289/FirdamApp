@@ -125,7 +125,7 @@ export interface RecipeRow {
   servings: number | null;
   cuisine: { name: string } | null;
   /** Other countries that eat this dish just as much (harees across the Gulf). */
-  also?: { cuisine: { name: string } | null }[] | null;
+  also?: { cuisine_name: string }[] | null;
   meal_type: { name: string } | null;
   difficulty: { name: string } | null;
   recipe_ingredients: {
@@ -146,7 +146,7 @@ export interface RecipeRow {
 
 /** Every cuisine a dish belongs to: its own, and the countries that eat it just as much. */
 export function cuisineNames(r: Pick<RecipeRow, 'cuisine' | 'also'>): string[] {
-  return [r.cuisine?.name, ...(r.also ?? []).map((a) => a.cuisine?.name)].filter((n): n is string => !!n);
+  return [r.cuisine?.name, ...(r.also ?? []).map((a) => a.cuisine_name)].filter((n): n is string => !!n);
 }
 /** Is the dish one of these cuisines (names in lower case)? */
 const inCuisines = (r: RecipeRow, wanted: string[]) => cuisineNames(r).some((n) => wanted.includes(n.toLowerCase()));
@@ -160,7 +160,7 @@ export const RECIPE_SELECT = `
   cook_time_minutes,
   servings,
   cuisine:cuisines(name),
-  also:recipe_also_cuisines(cuisine:cuisines(name)),
+  also:recipe_also_cuisines(cuisine_name),
   meal_type:meal_types(name),
   difficulty:difficulties(name),
   recipe_ingredients(

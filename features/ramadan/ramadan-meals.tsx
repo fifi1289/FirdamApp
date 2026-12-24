@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowLeftRight, Loader2, ShoppingCart } from 'lucide-react';
@@ -67,6 +67,9 @@ export function RamadanMeals() {
   const [editing, setEditing] = useState(params.get('setup') === '1');
   const [stages, setStages] = useState<Map<string, StoredStage[] | null>>(new Map());
   const [week, setWeek] = useState(0);
+  // The buttons answer at once; the new content follows a moment later.
+  const shownTab = useDeferredValue(tab);
+  const shownWeek = useDeferredValue(week);
   const [recipes, setRecipes] = useState<RecipeRow[] | null>(null);
   const [flags, setFlags] = useState<RamadanFlags | null>(null);
   const [base, setBase] = useState<RamadanFamily>({ allergies: [], diets: [], cuisines: [] });
@@ -307,7 +310,7 @@ export function RamadanMeals() {
         <div className="flex items-center gap-2 py-12 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> {tr('Planning your month…')}
         </div>
-      ) : tab === 'today' ? (
+      ) : shownTab === 'today' ? (
         <div className="space-y-4">
           {today && (
             <p className="text-sm text-muted-foreground">
@@ -355,7 +358,7 @@ export function RamadanMeals() {
           </ol>
           {settings.reminders && <p className="text-xs text-muted-foreground">{tr('Reminders for these jobs come on your phone in the Firdam app.')}</p>}
         </div>
-      ) : tab === 'plan' ? (
+      ) : shownTab === 'plan' ? (
         <>
           <div className="mb-4 flex flex-wrap gap-2">
             {weeks.map((_, i) => (
@@ -377,7 +380,7 @@ export function RamadanMeals() {
             </p>
           )}
           <div className="space-y-4">
-            {(weeks[week] ?? []).map((d) => {
+            {(weeks[shownWeek] ?? []).map((d) => {
               const t = times.get(d.date);
               return (
                 <Card key={d.date}>
@@ -434,7 +437,7 @@ export function RamadanMeals() {
             })}
           </div>
         </>
-      ) : tab === 'recipes' ? (
+      ) : shownTab === 'recipes' ? (
         <div className="space-y-6">
           {pools &&
             (['suhoor', ...settings.courses] as RamadanSlot[]).map((slot) => (

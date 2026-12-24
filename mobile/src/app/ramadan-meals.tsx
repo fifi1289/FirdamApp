@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -53,6 +53,9 @@ export default function RamadanMeals() {
   const [editing, setEditing] = useState(params.setup === '1');
   const [stages, setStages] = useState<Map<string, StoredStage[] | null>>(new Map());
   const [week, setWeek] = useState(0);
+  // The buttons answer at once; the new content follows a moment later.
+  const shownTab = useDeferredValue(tab);
+  const shownWeek = useDeferredValue(week);
   const [recipes, setRecipes] = useState<RecipeRow[] | null>(null);
   const [flags, setFlags] = useState<RamadanFlags | null>(null);
   const [seed, setSeed] = useState<string | null>(null);
@@ -129,7 +132,13 @@ export default function RamadanMeals() {
   const todayIndex = Math.max(0, plan.findIndex((d) => d.date === todayIso));
   const today = plan[todayIndex];
   const preview = !!today && today.date !== todayIso;
-  const timesOn = (iso: string) => (prayer?.place ? timesFor(prayer, prayer.place, new Date(`${iso}T12:00:00`)).times : null);
+  // Fajr and maghrib for every day, worked out once (not on every tap).
+  const timesByDate = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof timesFor>['times'] | null>();
+    for (const iso of dates) m.set(iso, prayer?.place ? timesFor(prayer, prayer.place, new Date(`${iso}T12:00:00`)).times : null);
+    return m;
+  }, [dates, prayer]);
+  const timesOn = (iso: string) => timesByDate.get(iso) ?? null;
 
   useEffect(() => {
     const ids = [today, plan[todayIndex + 1]]
@@ -161,7 +170,7 @@ export default function RamadanMeals() {
       weekAhead: plan.slice(todayIndex + 1, todayIndex + 8),
       makeAhead: flags?.makeAhead,
     });
-  }, [today, plan, todayIndex, stages, settings, prayer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [today, plan, todayIndex, stages, settings, timesByDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Phone reminders for today's jobs, only once Ramadan has started.
   useEffect(() => {
@@ -243,7 +252,7 @@ export default function RamadanMeals() {
               {tr('Planning your month…')}
             </T>
           </View>
-        ) : tab === 'today' ? (
+        ) : shownTab === 'today' ? (
           <>
             {today ? (
               <T size={14} color={colors.muted}>
@@ -300,7 +309,7 @@ export default function RamadanMeals() {
               );
             })}
           </>
-        ) : tab === 'plan' ? (
+        ) : shownTab === 'plan' ? (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {weeks.map((_, i) => (
@@ -312,7 +321,7 @@ export default function RamadanMeals() {
                 {tr('Set your location in Prayer to see fajr and maghrib for each day.')}
               </T>
             ) : null}
-            {(weeks[week] ?? []).map((d) => {
+            {(weeks[shownWeek] ?? []).map((d) => {
               const t = timesOn(d.date);
               return (
                 <Card key={d.date} style={{ gap: 2 }}>
@@ -355,7 +364,7 @@ export default function RamadanMeals() {
               );
             })}
           </>
-        ) : tab === 'recipes' ? (
+        ) : shownTab === 'recipes' ? (
           pools &&
           (['suhoor', ...settings.courses] as RamadanSlot[]).map((slot) => (
             <View key={slot} style={{ gap: 8 }}>

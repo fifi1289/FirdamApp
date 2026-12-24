@@ -129,6 +129,32 @@ const SOUP = /\b(soup|soupe|shorba|chorba|shorbat|harira|soto|broth|bissara|velo
 const isSoup = (r: RecipeRow) => SOUP.test(r.name) && !['dessert', 'drink'].includes(typeOf(r));
 const num = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? null : Number(v));
 
+/** The kinds of dish in the Ramadan Recipes tab. */
+export type RamadanCategory = 'soups' | 'breads' | 'salads' | 'mains' | 'sweets' | 'drinks' | 'suhoor';
+
+const SOUP_NAME = /\b(soup|soupe|shorba|chorba|shorbat|harira|soto|broth|bissara|besara|velout[eé]|lablabi|sharba|dchicha|hssoua)\b/i;
+/** Breads, flatbreads and savoury pastries, stuffed or plain: every country has its own. */
+const BREAD =
+  /\b(msem+en|baghrir|beghrir|harcha|batbout|meloui|mlawi|rghaif|rghayef|khobz|khubz|khub[zs]|bread|flatbread|pita|manakish|manaeesh|man[ao]ugh?eesh|mankousheh|fatayer|sfiha|sfeeha|sambous[ae]ks?|samboo?sas?|sambusas?|samosas?|boureks?|b[uo]reks?|briks?|briouats?|briouates?|briwats?|pastilla|bastilla|pizza|quiche|chausson|nems|spring rolls?|cigars?|matlou|kesra|mtabga|khameer|ka'?ak|paratha|naan|roti|gozleme|pide|lahmacun|hawawshi|fricass[eé]e|malsouka|mhajeb|m'hedjeb|rakakat|regag|lahoh|lahooh|mutabbaq|martabak|kisra)\b/i;
+const SALAD = /\b(salad|salade|slata|salatet|salata|tabbouleh|fattoush|zaalouk|taktouka|felfla|mtabbal|moutabal|mutabbal|baba gh?anoush|hummus|muhammara|dip|daqa|dakka|jajeek|labneh|mezze)\b/i;
+
+/** The one kind of dish a recipe is, for the tiles (suhoor dishes also show under Suhoor). */
+export function ramadanCategory(r: RecipeRow, flags: RamadanFlags): RamadanCategory | null {
+  const t = typeOf(r);
+  // What comes after "with" is a side or a topping, not what the dish is.
+  const name = r.name.split(/\s+with\s+/i)[0]!;
+  if (t === 'drink') return 'drinks';
+  if (t === 'dessert') return 'sweets';
+  if (SOUP_NAME.test(name)) return 'soups';
+  if (SALAD.test(name)) return 'salads';
+  if (BREAD.test(name)) return 'breads';
+  if (t === 'starter' || t === 'salad') return 'salads';
+  if (flags.iftar.has(r.id) && ['lunch', 'dinner'].includes(t)) return 'mains';
+  if (flags.suhoor.has(r.id)) return 'suhoor';
+  if (flags.iftar.has(r.id) && t === 'snack') return 'salads';
+  return null;
+}
+
 /** Nutrition limits for the family's health needs; a recipe without the number is kept. */
 function fitsHealth(r: RecipeRow, slot: RamadanSlot, health: string[]): boolean {
   const sugar = num(r.sugar);
@@ -167,9 +193,10 @@ export function ramadanPool(slot: RamadanSlot, recipes: RecipeRow[], flags: Rama
   } else if (slot === 'soup') {
     pool = safe.filter((r) => isSoup(r) && minutesOf(r) <= 75);
   } else if (slot === 'starter') {
-    pool = safe.filter((r) => !isSoup(r) && (['starter', 'salad'].includes(typeOf(r)) || (typeOf(r) === 'snack' && flags.iftar.has(r.id))) && minutesOf(r) <= 60);
+    pool = safe.filter((r) => !isSoup(r) && (['starter', 'salad'].includes(typeOf(r)) || ramadanCategory(r, flags) === 'salads' || (typeOf(r) === 'snack' && flags.iftar.has(r.id))) && minutesOf(r) <= 60);
   } else if (slot === 'main') {
-    pool = safe.filter((r) => flags.iftar.has(r.id) && ['lunch', 'dinner'].includes(typeOf(r)) && !isSoup(r) && minutesOf(r) <= 75);
+    // Not salads and dips (zaalouk, tabbouleh): they belong with the starters.
+    pool = safe.filter((r) => flags.iftar.has(r.id) && ['lunch', 'dinner'].includes(typeOf(r)) && !isSoup(r) && ramadanCategory(r, flags) !== 'salads' && minutesOf(r) <= 75);
   } else {
     pool = safe.filter((r) => typeOf(r) === 'dessert');
     // Lightest first for a family with diabetes.

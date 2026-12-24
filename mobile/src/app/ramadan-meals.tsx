@@ -45,6 +45,8 @@ import {
 import type { StoredStage } from '@/shared/day-plan';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
 import { scheduleRamadanReminders } from '@/lib/ramadan-reminders';
+import { RamadanRecipes } from '@/components/ramadan-recipes';
+import type { PantryLike } from '@/shared/pantry-engine';
 import { colors } from '@/theme';
 
 type Tab = 'today' | 'plan' | 'recipes' | 'shopping';
@@ -418,45 +420,9 @@ export default function RamadanMeals() {
                 })}
               </>
             ) : shownTab === 'recipes' ? (
-              pools &&
-              (['suhoor', ...settings.courses] as RamadanSlot[]).map((slot) => (
-                <View key={slot} style={{ gap: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={styles.jobIcon}>
-                      <SetupGlyph icon={COURSE_ICON[slot]} size={18} />
-                    </View>
-                    <T size={17} weight="extrabold">
-                      {tr(RAMADAN_SLOTS.find((x) => x.key === slot)!.label)}{' '}
-                      <T size={14} color={colors.muted}>
-                        ({pools[slot].length})
-                      </T>
-                    </T>
-                  </View>
-                  {/* Only the photos on screen are loaded, so the tab opens at once. */}
-                  <FlatList
-                    horizontal
-                    data={pools[slot].slice(0, 20)}
-                    keyExtractor={(r) => r.id}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 10 }}
-                    initialNumToRender={3}
-                    maxToRenderPerBatch={3}
-                    windowSize={3}
-                    renderItem={({ item: r }) => (
-                      <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={styles.recipe}>
-                        <Photo uri={r.image_path} height={110} radius={14} />
-                        <T size={14} weight="semibold" numberOfLines={2}>
-                          {tr(r.name)}
-                        </T>
-                        <T size={12} color={colors.muted}>
-                          {r.cuisine?.name ? `${tr(r.cuisine.name)} · ` : ''}
-                          {tr('{0} min', [minutesOf(r)])}
-                        </T>
-                      </Pressable>
-                    )}
-                  />
-                </View>
-              ))
+              recipes && flags ? (
+                <RamadanRecipes recipes={recipes} flags={flags} family={family} pantry={k.pantry as unknown as PantryLike[]} />
+              ) : null
             ) : (
               <>
                 <T size={14} color={colors.muted} style={{ lineHeight: 20 }}>

@@ -50,6 +50,8 @@ import {
   type RamadanSettings,
 } from '@/features/ramadan/ramadan-setup';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/features/ramadan/ramadan-setup-card';
+import { RamadanRecipesTab } from '@/features/ramadan/ramadan-recipes-tab';
+import type { PantryLike } from '@/lib/pantry/engine';
 import type { StoredStage } from '@/features/kitchen-setup/day-plan';
 import type { PantryItem } from '@/types/database';
 import { locale, tr, trn } from '@/lib/i18n';
@@ -538,38 +540,7 @@ export function RamadanMeals() {
               </div>
             </>
           ) : shownTab === 'recipes' ? (
-            <div className="space-y-6">
-              {pools &&
-                (['suhoor', ...settings.courses] as RamadanSlot[]).map((slot) => (
-                  <section key={slot}>
-                    <h2 className="mb-3 flex items-center gap-2 font-bold text-foreground">
-                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-muted">
-                        <SetupGlyph icon={COURSE_ICON[slot]} size={18} />
-                      </span>
-                      {tr(RAMADAN_SLOTS.find((x) => x.key === slot)!.label)} <span className="text-sm font-medium text-muted-foreground">({pools[slot].length})</span>
-                    </h2>
-                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                      {pools[slot].slice(0, 24).map((r) => (
-                        <li key={r.id}>
-                          <Link href={`/dashboard/recipes/c-${r.id}`} className="block overflow-hidden rounded-2xl border bg-card hover:bg-muted">
-                            {r.image_path ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={r.image_path} alt="" className="aspect-[4/3] w-full object-cover" />
-                            ) : (
-                              <span className="block aspect-[4/3] w-full bg-muted" />
-                            )}
-                            <span className="block px-3 pt-2 text-sm font-semibold text-foreground">{trn(r.name)}</span>
-                            <span className="block px-3 pb-3 text-xs text-muted-foreground">
-                              {r.cuisine?.name ? `${trn(r.cuisine.name)} · ` : ''}
-                              {tr('{0} min', [minutesOf(r)])}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-            </div>
+            recipes && flags ? <RamadanRecipesTab recipes={recipes} flags={flags} family={family} pantry={pantry as unknown as PantryLike[]} /> : null
           ) : (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">{tr('Add what each week of your plan needs to your shopping list. Your pantry is counted first.')}</p>

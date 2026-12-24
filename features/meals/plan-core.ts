@@ -123,6 +123,8 @@ export interface RecipeRow {
   cook_time_minutes: number | null;
   servings: number | null;
   cuisine: { name: string } | null;
+  /** Other countries that eat this dish just as much (harees across the Gulf). */
+  also?: { cuisine: { name: string } | null }[] | null;
   meal_type: { name: string } | null;
   difficulty: { name: string } | null;
   recipe_ingredients: {
@@ -141,6 +143,13 @@ export interface RecipeRow {
   recipe_tags?: { tag: { name: string } | null }[];
 }
 
+/** Every cuisine a dish belongs to: its own, and the countries that eat it just as much. */
+export function cuisineNames(r: Pick<RecipeRow, 'cuisine' | 'also'>): string[] {
+  return [r.cuisine?.name, ...(r.also ?? []).map((a) => a.cuisine?.name)].filter((n): n is string => !!n);
+}
+/** Is the dish one of these cuisines (names in lower case)? */
+const inCuisines = (r: RecipeRow, wanted: string[]) => cuisineNames(r).some((n) => wanted.includes(n.toLowerCase()));
+
 export const RECIPE_SELECT = `
   id,
   name,
@@ -150,6 +159,7 @@ export const RECIPE_SELECT = `
   cook_time_minutes,
   servings,
   cuisine:cuisines(name),
+  also:recipe_also_cuisines(cuisine:cuisines(name)),
   meal_type:meal_types(name),
   difficulty:difficulties(name),
   recipe_ingredients(
@@ -345,7 +355,7 @@ export function buildPlanFromRecipes(all: RecipeRow[], input: MealPlanGeneratorI
       // way), then a nearby meal type of the same cuisines. Allergies are never relaxed.
       const wanted = (cuisinePrefs[type] ?? []).map((c) => c.toLowerCase());
       const strictCuisine = wanted.length > 0;
-      const ofCuisine = (rs: RecipeRow[]) => (strictCuisine ? rs.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : rs);
+      const ofCuisine = (rs: RecipeRow[]) => (strictCuisine ? rs.filter((r) => inCuisines(r, wanted)) : rs);
       const found = new Map<string, RecipeRow>();
       const gather = (rs: RecipeRow[]) => {
         ofCuisine(rs).forEach((r) => { if (!found.has(r.id)) found.set(r.id, r); });
@@ -547,7 +557,7 @@ export function swapPlanMeal(
     const dislikes = preferences.dislikes ?? [];
     const liked = dislikes.length ? options.filter((r) => !dislikedIngredient(ingredientNames(r), dislikes)) : options;
     const pool = liked.length ? liked : options;
-    const inCuisine = wanted.length ? pool.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : pool;
+    const inCuisine = wanted.length ? pool.filter((r) => inCuisines(r, wanted)) : pool;
     // Never leave the chosen cuisines: if none fit, the app offers the AI chef.
     const pick = shuffle(inCuisine)[0];
     if (!pick) continue;
@@ -600,7 +610,7 @@ export function tiredTonight(
         recipeSuits(r, allergies, firm) &&
         !(dislikes.length && dislikedIngredient(ingredientNames(r), dislikes))
     );
-    const inCuisine = wanted.length ? options.filter((r) => wanted.includes((r.cuisine?.name ?? '').toLowerCase())) : [];
+    const inCuisine = wanted.length ? options.filter((r) => inCuisines(r, wanted)) : [];
     pick = wanted.length ? shuffle(inCuisine)[0] : shuffle(options)[0];
     if (pick) break;
   }

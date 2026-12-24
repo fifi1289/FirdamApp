@@ -1,5 +1,5 @@
 // GENERATED from features/ramadan/ramadan-plan.ts by mobile/scripts/sync-shared.mjs — do not edit here.
-import { SOFT_DIETS, minutesOf, recipeSuits, toMockMeal, type GeneratedMealPlan, type RecipeRow } from './plan-core';
+import { SOFT_DIETS, cuisineNames, minutesOf, recipeSuits, toMockMeal, type GeneratedMealPlan, type RecipeRow } from './plan-core';
 import { RAMADAN_STARTS } from './makeup-core';
 
 /**
@@ -248,10 +248,10 @@ const NEAR: string[][] = [
 function byCuisine(pool: RecipeRow[], cuisines: string[]): RecipeRow[] {
   if (!cuisines.length) return pool;
   const mine = new Set(cuisines);
-  const inMine = pool.filter((r) => r.cuisine && mine.has(r.cuisine.name));
+  const inMine = pool.filter((r) => cuisineNames(r).some((c) => mine.has(c)));
   if (inMine.length >= 3) return inMine;
   const near = new Set(NEAR.filter((g) => g.some((c) => mine.has(c))).flat());
-  const inNear = pool.filter((r) => r.cuisine && near.has(r.cuisine.name) && !mine.has(r.cuisine.name));
+  const inNear = pool.filter((r) => !inMine.includes(r) && cuisineNames(r).some((c) => near.has(c)));
   if (inMine.length + inNear.length >= 3) return [...inMine, ...inNear];
   // Nothing close enough: theirs and the nearest first, then the rest.
   return [...inMine, ...inNear, ...pool.filter((r) => !inMine.includes(r) && !inNear.includes(r))];

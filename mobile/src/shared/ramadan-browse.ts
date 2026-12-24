@@ -1,5 +1,5 @@
 // GENERATED from features/ramadan/ramadan-browse.ts by mobile/scripts/sync-shared.mjs — do not edit here.
-import { SOFT_DIETS, recipeSuits, type RecipeRow } from './plan-core';
+import { SOFT_DIETS, cuisineNames, recipeSuits, type RecipeRow } from './plan-core';
 import { checkNeeds, type PantryLike } from './pantry-engine';
 import { ramadanCategory, type RamadanCategory, type RamadanFlags } from './ramadan-plan';
 import type { SetupIcon } from './ramadan-setup';
@@ -66,7 +66,7 @@ export function ramadanBrowse(
   for (const r of recipes) {
     const inCategory = f.category === 'suhoor' ? flags.suhoor.has(r.id) && typeOf(r) !== 'drink' : ramadanCategory(r, flags) === f.category;
     if (!inCategory) continue;
-    if (cuisines.length && !(r.cuisine && cuisines.includes(r.cuisine.name))) continue;
+    if (cuisines.length && !cuisineNames(r).some((c) => cuisines.includes(c))) continue;
     if (words && !r.name.toLowerCase().includes(words) && !(r.cuisine?.name ?? '').toLowerCase().includes(words)) continue;
     if (f.freezes && !flags.freezer.has(r.id)) continue;
     if (f.makeAhead && !flags.makeAhead.has(r.id)) continue;

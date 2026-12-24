@@ -7,6 +7,7 @@ import { Button, Card, T } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { tr } from '@/lib/i18n';
 import type { RecipeRow } from '@/lib/kitchen';
+import { cuisineNames } from '@/shared/plan-core';
 import { IFTAR_COURSES, RAMADAN_SLOTS, type IftarCourse } from '@/shared/ramadan-plan';
 import { ALLERGY_CHOICES } from '@/shared/setup-core';
 import {
@@ -64,12 +65,12 @@ export function useRamadanSettings() {
 export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: string | null }[] {
   const by = new Map<string, { photo: string | null; count: number }>();
   for (const r of recipes) {
-    const c = r.cuisine?.name;
-    if (!c) continue;
-    const e = by.get(c) ?? { photo: null, count: 0 };
-    e.count++;
-    if (!e.photo && r.image_path) e.photo = r.image_path;
-    by.set(c, e);
+    for (const c of cuisineNames(r)) {
+      const e = by.get(c) ?? { photo: null, count: 0 };
+      e.count++;
+      if (!e.photo && r.image_path) e.photo = r.image_path;
+      by.set(c, e);
+    }
   }
   return Array.from(by, ([name, e]) => ({ name, ...e }))
     .filter((c) => c.count >= 5)

@@ -11,6 +11,11 @@ import { IFTAR_COURSES, TWO_DAY_SLOTS, courseMinutes, readyMinutes, type IftarCo
 
 export type CookTime = 'afternoon' | 'night' | 'suhoor' | 'weekend';
 export type RamadanHealth = 'diabetes' | 'blood-pressure' | 'pregnant';
+/** When someone is home to cook on weekdays. */
+export type HomeFrom = 'allday' | 'noon' | 'three' | 'five' | 'maghrib' | 'shifts';
+/** What fills the evenings after iftar. */
+export type Evening = 'taraweeh-mosque' | 'taraweeh-home' | 'quran' | 'children' | 'visits' | 'work';
+export type Freezer = 'none' | 'small' | 'full';
 
 export interface RamadanSettings {
   cuisines: string[];
@@ -27,6 +32,11 @@ export interface RamadanSettings {
   reminders: boolean;
   /** Hands-on minutes the family has before iftar. */
   kitchenMinutes: number;
+  homeFrom: HomeFrom;
+  evenings: Evening[];
+  freezer: Freezer;
+  /** The last ten nights lighter: freezer meals and short dishes, more time for worship. */
+  lastTen: boolean;
   /** "day:slot" → recipe id swapped in. */
   swaps: Record<string, string>;
 }
@@ -43,6 +53,10 @@ export const DEFAULT_RAMADAN: RamadanSettings = {
   balancedSuhoor: true,
   reminders: true,
   kitchenMinutes: 60,
+  homeFrom: 'allday',
+  evenings: [],
+  freezer: 'small',
+  lastTen: false,
   swaps: {},
 };
 
@@ -51,7 +65,7 @@ export const KITCHEN_TIMES = [45, 60, 90, 120] as const;
 /** The row in ramadan_settings → settings (missing answers take the defaults). */
 export function readRamadanSettings(row: Partial<Record<string, unknown>> | null | undefined): RamadanSettings | null {
   if (!row) return null;
-  const arr = <T,>(v: unknown, fallback: T[]) => (Array.isArray(v) ? (v as T[]) : fallback);
+  const arr = <T>(v: unknown, fallback: T[]) => (Array.isArray(v) ? (v as T[]) : fallback);
   return {
     cuisines: arr<string>(row.cuisines, []),
     adults: typeof row.adults === 'number' ? row.adults : DEFAULT_RAMADAN.adults,
@@ -64,6 +78,10 @@ export function readRamadanSettings(row: Partial<Record<string, unknown>> | null
     balancedSuhoor: row.balanced_suhoor !== false,
     reminders: row.reminders !== false,
     kitchenMinutes: typeof row.kitchen_minutes === 'number' ? row.kitchen_minutes : DEFAULT_RAMADAN.kitchenMinutes,
+    homeFrom: HOME_FROM.some((h) => h.key === row.home_from) ? (row.home_from as HomeFrom) : DEFAULT_RAMADAN.homeFrom,
+    evenings: arr<Evening>(row.evenings, []).filter((e) => EVENINGS.some((x) => x.key === e)),
+    freezer: row.freezer === 'none' || row.freezer === 'full' ? row.freezer : 'small',
+    lastTen: row.last_ten === true,
     swaps: (row.swaps && typeof row.swaps === 'object' ? row.swaps : {}) as Record<string, string>,
   };
 }
@@ -82,6 +100,10 @@ export function ramadanSettingsRow(s: RamadanSettings) {
     balanced_suhoor: s.balancedSuhoor,
     reminders: s.reminders,
     kitchen_minutes: s.kitchenMinutes,
+    home_from: s.homeFrom,
+    evenings: s.evenings,
+    freezer: s.freezer,
+    last_ten: s.lastTen,
     swaps: s.swaps,
     updated_at: new Date().toISOString(),
   };
@@ -110,22 +132,248 @@ export const SETUP_ICONS = {
   book: ['M12 7v14', 'M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'],
   utensils: ['M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2', 'M7 2v20', 'M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7'],
   gift: ['M4 8h16a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z', 'M12 8v13', 'M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7', 'M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5'],
+  house: ['M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8', 'M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+  briefcase: ['M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16', 'M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z'],
+  snowflake: [
+    'm10 20-1.25-2.5L6 18',
+    'M10 4 8.75 6.5 6 6',
+    'm14 20 1.25-2.5L18 18',
+    'm14 4 1.25 2.5L18 6',
+    'm17 21-3-6h-4',
+    'm17 3-3 6 1.5 3',
+    'M2 12h6.5L10 9',
+    'm20 10-1.5 2 1.5 2',
+    'M22 12h-6.5L14 15',
+    'm4 10 1.5 2L4 14',
+    'm7 21 3-6-1.5-3',
+    'm7 3 3 6h4',
+  ],
+  star: [
+    'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z',
+  ],
+  dome: ['M5 21v-9a7 7 0 0 1 14 0v9', 'M3 21h18', 'M12 5V2', 'M10 21v-4a2 2 0 0 1 4 0v4'],
+  backpack: ['M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', 'M8 10h8', 'M8 18h8', 'M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6', 'M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2'],
+  shuffle: ['m18 14 4 4-4 4', 'm18 2 4 4-4 4', 'M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-7.6a4 4 0 0 1 3.3-1.7H22', 'M2 6h1.972a4 4 0 0 1 3.452 1.97', 'M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45'],
+  shield: ['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'],
+  nut: [
+    'M12 4V2',
+    'M5 10v4a7.004 7.004 0 0 0 5.277 6.787c.412.104.802.292 1.102.592L12 22l.621-.621c.3-.3.69-.488 1.102-.592A7.003 7.003 0 0 0 19 14v-4',
+    'M12 4C8 4 4.5 6 4 8c-.243.97-.919 1.952-2 3 1.31-.082 1.972-.29 3-1 .54.92.982 1.356 2 2 1.452-.647 1.954-1.098 2.5-2 .595.995 1.151 1.427 2.5 2 1.31-.621 1.862-1.058 2.5-2 .629.977 1.162 1.423 2.5 2 1.209-.548 1.68-.967 2-2 1.032.916 1.683 1.157 3 1-1.297-1.036-1.758-2.03-2-3-.5-2-4-4-8-4Z',
+  ],
+  fish: [
+    'M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z',
+    'M18 12v.5',
+    'M16 17.93a9.77 9.77 0 0 1 0-11.86',
+    'M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33',
+    'M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4',
+    'm16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98',
+  ],
+  wheat: [
+    'M2 22 16 8',
+    'M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z',
+    'M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z',
+    'M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z',
+    'M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z',
+  ],
+  shell: ['M14 11a2 2 0 1 1-4 0 4 4 0 0 1 8 0 6 6 0 0 1-12 0 8 8 0 0 1 16 0 10 10 0 1 1-20 0 11.93 11.93 0 0 1 2.42-7.22 2 2 0 1 1 3.16 2.44'],
+  bean: ['M10.165 6.598C9.954 7.478 9.64 8.36 9 9c-.64.64-1.521.954-2.402 1.165A6 6 0 0 0 8 22c7.732 0 14-6.268 14-14a6 6 0 0 0-11.835-1.402Z', 'M5.341 10.62a4 4 0 1 0 5.279-5.28'],
   pencil: ['M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z'],
 } as const;
 export type SetupIcon = keyof typeof SETUP_ICONS;
 
-export const COOK_TIMES: { key: CookTime; label: string; sub: string; icon: SetupIcon }[] = [
-  { key: 'afternoon', label: 'Before maghrib', sub: 'Cook iftar the same afternoon', icon: 'sun' },
-  { key: 'night', label: 'The night before', sub: 'After iftar, for the next day', icon: 'moon' },
-  { key: 'suhoor', label: 'Fresh at suhoor', sub: 'Quick dishes before fajr', icon: 'alarm' },
-  { key: 'weekend', label: 'Weekend batch', sub: 'Soups and freezer dishes', icon: 'calendar' },
+export const COOK_TIMES: {
+  key: CookTime;
+  label: string;
+  sub: string;
+  icon: SetupIcon;
+}[] = [
+  {
+    key: 'afternoon',
+    label: 'Before maghrib',
+    sub: 'Cook iftar the same afternoon',
+    icon: 'sun',
+  },
+  {
+    key: 'night',
+    label: 'The night before',
+    sub: 'After iftar, for the next day',
+    icon: 'moon',
+  },
+  {
+    key: 'suhoor',
+    label: 'Fresh at suhoor',
+    sub: 'Quick dishes before fajr',
+    icon: 'alarm',
+  },
+  {
+    key: 'weekend',
+    label: 'Weekend batch',
+    sub: 'Soups and freezer dishes',
+    icon: 'calendar',
+  },
 ];
 
-export const RAMADAN_HEALTH: { key: RamadanHealth; label: string; icon: SetupIcon }[] = [
+export const RAMADAN_HEALTH: {
+  key: RamadanHealth;
+  label: string;
+  icon: SetupIcon;
+}[] = [
   { key: 'diabetes', label: 'Diabetes', icon: 'drop' },
   { key: 'blood-pressure', label: 'High blood pressure', icon: 'heart' },
   { key: 'pregnant', label: 'Pregnant or breastfeeding', icon: 'bottle' },
 ];
+
+/** An icon for each allergy (keys as in ALLERGY_CHOICES) and for the main ways of eating. */
+export const ALLERGY_ICON: Record<string, SetupIcon> = {
+  'Tree Nuts': 'nut',
+  Peanuts: 'bean',
+  Milk: 'bottle',
+  Eggs: 'egg',
+  Gluten: 'wheat',
+  Sesame: 'bean',
+  Fish: 'fish',
+  Shellfish: 'shell',
+  Soy: 'bean',
+  Mustard: 'drop',
+};
+export const RAMADAN_DIETS: { key: string; label: string; icon: SetupIcon }[] = [
+  { key: 'Vegetarian', label: 'Vegetarian', icon: 'leaf' },
+  { key: 'Pescatarian', label: 'Fish but no meat', icon: 'fish' },
+  { key: 'Vegan', label: 'Vegan', icon: 'leaf' },
+  { key: 'Gluten-free', label: 'Gluten-free', icon: 'wheat' },
+  { key: 'Dairy-free', label: 'Dairy-free', icon: 'bottle' },
+];
+
+/** Allergies and diets as the family profile holds them; answered once a profile exists. */
+export type FamilySafety = {
+  allergies: string[];
+  diets: string[];
+  answered: boolean;
+};
+
+export const HOME_FROM: { key: HomeFrom; label: string; icon: SetupIcon }[] = [
+  { key: 'allday', label: 'All day', icon: 'house' },
+  { key: 'noon', label: 'From noon', icon: 'sun' },
+  { key: 'three', label: 'From 3 pm', icon: 'alarm' },
+  { key: 'five', label: 'From 5 pm', icon: 'briefcase' },
+  { key: 'maghrib', label: 'Just before maghrib', icon: 'moon' },
+  { key: 'shifts', label: 'It changes (shifts)', icon: 'shuffle' },
+];
+
+export const EVENINGS: { key: Evening; label: string; icon: SetupIcon }[] = [
+  { key: 'taraweeh-mosque', label: 'Taraweeh at the mosque', icon: 'dome' },
+  { key: 'taraweeh-home', label: 'Taraweeh at home', icon: 'house' },
+  { key: 'quran', label: 'Quran or a class', icon: 'book' },
+  { key: 'children', label: "Children's activities", icon: 'backpack' },
+  { key: 'visits', label: 'Family visits', icon: 'cup' },
+  { key: 'work', label: 'Work', icon: 'briefcase' },
+];
+
+export const FREEZERS: {
+  key: Freezer;
+  label: string;
+  sub: string;
+  icon: SetupIcon;
+}[] = [
+  {
+    key: 'none',
+    label: 'No freezer space',
+    sub: 'Everything cooked fresh',
+    icon: 'check',
+  },
+  {
+    key: 'small',
+    label: 'A small freezer drawer',
+    sub: 'Soups made ahead',
+    icon: 'snowflake',
+  },
+  {
+    key: 'full',
+    label: 'A full freezer',
+    sub: 'Soups and mains made ahead',
+    icon: 'snowflake',
+  },
+];
+
+const HOME_START: Record<HomeFrom, number | null> = {
+  allday: null,
+  noon: 12 * 60 + 30,
+  three: 15 * 60,
+  five: 17 * 60,
+  maghrib: null,
+  shifts: 17 * 60,
+};
+const hhmm = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+const isWeekend = (date: string) => [0, 6].includes(new Date(`${date}T12:00:00`).getDay());
+
+/**
+ * Hands-on minutes each day really has before iftar: the family's kitchen time, but no
+ * more than from getting home to maghrib on weekdays, and 30 minutes on the last ten
+ * nights when they chose them lighter. (Home just before maghrib: cooked the night before.)
+ */
+export function ramadanDayMinutes(s: RamadanSettings, dates: string[], maghribOf: (date: string) => string | null | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  dates.forEach((date, i) => {
+    let m = s.kitchenMinutes;
+    const mg = maghribOf(date);
+    // Too little time between home and maghrib: that day's iftar is cooked the evening before.
+    if (!cooksEveningBefore(s, date, mg)) {
+      const start = HOME_START[s.homeFrom];
+      if (start !== null && mg && !isWeekend(date)) m = Math.min(m, hhmm(mg) - start - 10);
+    }
+    if (s.lastTen && i >= 20) m = Math.min(m, 40);
+    out[date] = Math.max(20, m);
+  });
+  return out;
+}
+
+/** Iftar of this date is cooked the evening before: the family chose it, or is home too close to maghrib. */
+export function cooksEveningBefore(s: RamadanSettings, date: string, maghrib: string | null | undefined): boolean {
+  if ((s.cookTimes.includes('night') && !s.cookTimes.includes('afternoon')) || s.homeFrom === 'maghrib') return true;
+  const start = HOME_START[s.homeFrom];
+  return start !== null && !!maghrib && !isWeekend(date) && hhmm(maghrib) - start - 10 < 35;
+}
+
+/** The last ten nights' dates, when the family wants them lighter and has a freezer. */
+export function ramadanFreezerDays(s: RamadanSettings, dates: string[]): Set<string> {
+  return new Set(s.lastTen && s.freezer !== 'none' ? dates.slice(20) : []);
+}
+
+/** Saturdays before the last ten nights, and how many freezer mains they can make. */
+export function ramadanFreezerMains(s: RamadanSettings, dates: string[]): number {
+  const saturdays = dates.slice(0, 20).filter((d) => new Date(`${d}T12:00:00`).getDay() === 6).length;
+  return Math.max(1, saturdays * (s.freezer === 'full' ? 2 : 1));
+}
+
+/**
+ * Weekend cooking for the last ten nights: their freezer mains, cooked and frozen on the
+ * Saturdays before (two each with a full freezer, one with a drawer).
+ */
+export function freezerBatches(plan: RamadanDay[], s: RamadanSettings): Map<string, { r: NonNullable<RamadanDay['main']>; nights: number }[]> {
+  const out = new Map<string, { r: NonNullable<RamadanDay['main']>; nights: number }[]>();
+  if (!s.lastTen || s.freezer === 'none') return out;
+  const count = new Map<string, { r: NonNullable<RamadanDay['main']>; nights: number }>();
+  for (const d of plan)
+    if (d.frozen && d.main)
+      count.set(d.main.id, {
+        r: d.main,
+        nights: (count.get(d.main.id)?.nights ?? 0) + 1,
+      });
+  const mains = Array.from(count.values());
+  const saturdays = plan
+    .filter((d, i) => i < 20 && new Date(`${d.date}T12:00:00`).getDay() === 6)
+    .map((d) => d.date)
+    .reverse();
+  const each = s.freezer === 'full' ? 2 : 1;
+  for (const date of saturdays) {
+    const batch = mains.splice(0, each);
+    if (batch.length) out.set(date, batch);
+  }
+  return out;
+}
 
 export const COURSE_ICON: Record<RamadanSlot, SetupIcon> = {
   suhoor: 'egg',
@@ -166,6 +414,8 @@ export type RamadanJob = {
 
 const addMin = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);
 const quarter = (d: Date) => new Date(Math.floor(d.getTime() / 900_000) * 900_000);
+/** Rounded up to the quarter hour: an evening job never starts before its time. */
+const quarterUp = (d: Date) => new Date(Math.ceil(d.getTime() / 900_000) * 900_000);
 const START: Record<IftarCourse, string> = {
   drink: 'Make the drink',
   soup: 'Start the soup',
@@ -189,22 +439,37 @@ export function ramadanJobs(
   stages: Map<string, StoredStage[] | null>,
   s: RamadanSettings,
   lang: string,
-  opts: { tomorrow?: RamadanDay | null; tomorrowMaghrib?: string | null; weekAhead?: RamadanDay[]; makeAhead?: Set<string> } = {}
+  opts: {
+    tomorrow?: RamadanDay | null;
+    tomorrowMaghrib?: string | null;
+    weekAhead?: RamadanDay[];
+    makeAhead?: Set<string>;
+    freezeMains?: { r: NonNullable<RamadanDay['main']>; nights: number }[];
+  } = {}
 ): RamadanJob[] {
   const jobs: RamadanJob[] = [];
   const portions = ramadanPortions(s);
   const label = (st: StoredStage) => (lang === 'fr' ? st.fr : lang === 'ar' ? st.ar : st.en) || st.en;
   const maghrib = fromStamp(`${day.date}T${times.maghrib}`);
-  const nightBefore = s.cookTimes.includes('night') && !s.cookTimes.includes('afternoon');
 
-  type Dish = { c: IftarCourse; r: NonNullable<RamadanDay[IftarCourse]>; active: number; ready: number };
+  type Dish = {
+    c: IftarCourse;
+    r: NonNullable<RamadanDay[IftarCourse]>;
+    active: number;
+    ready: number;
+  };
   const dishesOf = (d: RamadanDay): Dish[] =>
     s.courses
-      .filter((c) => d[c] && !d.again[c])
+      .filter((c) => d[c] && !d.again[c] && !(c === 'main' && d.frozen))
       .map((c) => {
         const batches = TWO_DAY_SLOTS.includes(c) ? 2 : 1;
         const r = d[c]!;
-        return { c, r, active: courseMinutes(c, r, portions, batches), ready: Math.max(readyMinutes(r, portions, batches), courseMinutes(c, r, portions, batches)) };
+        return {
+          c,
+          r,
+          active: courseMinutes(c, r, portions, batches),
+          ready: Math.max(readyMinutes(r, portions, batches), courseMinutes(c, r, portions, batches)),
+        };
       });
 
   // Iftar, backwards from 5 minutes before maghrib: hot dishes last, longest first further back.
@@ -216,34 +481,105 @@ export function ramadanJobs(
     for (const x of [...hot, ...cold]) {
       const latest = addMin(end, -5 - x.ready);
       const start = quarter(new Date(Math.min(latest.getTime(), addMin(cursor, -x.active).getTime())));
-      out.push({ at: toStamp(start), kind: 'iftar', label: START[x.c], dishName: x.r.name, recipeId: x.r.id, minutes: x.active, readyIn: x.ready > x.active + 5 ? x.ready : undefined });
+      out.push({
+        at: toStamp(start),
+        kind: 'iftar',
+        label: START[x.c],
+        dishName: x.r.name,
+        recipeId: x.r.id,
+        minutes: x.active,
+        readyIn: x.ready > x.active + 5 ? x.ready : undefined,
+      });
       cursor = start;
     }
     return out;
   };
 
+  // Home only at maghrib, or too late for the dishes to be ready (simmering included):
+  // that iftar is cooked the evening before.
+  const homeStart = HOME_START[s.homeFrom];
+  const cookedBefore = (d: RamadanDay, mg: string) => {
+    if (cooksEveningBefore(s, d.date, mg)) return true;
+    if (homeStart === null || isWeekend(d.date)) return false;
+    return placeIftar(dishesOf(d), fromStamp(`${d.date}T${mg}`)).some((j) => hhmm(j.at.slice(11)) < homeStart);
+  };
+  const nightBefore = cookedBefore(day, times.maghrib);
+  const tomorrowBefore = opts.tomorrow ? cookedBefore(opts.tomorrow, opts.tomorrowMaghrib ?? times.maghrib) : false;
   if (!nightBefore) jobs.push(...placeIftar(dishesOf(day), maghrib));
+  // Cooked last night: only warming before maghrib.
+  else if (dishesOf(day).some((x) => HOT.includes(x.c))) jobs.push({ at: toStamp(addMin(maghrib, -20)), kind: 'iftar', label: 'Warm iftar cooked last night', minutes: 10 });
   // Leftovers from yesterday's batch: nothing to cook, just to warm.
-  for (const c of s.courses) if (day[c] && day.again[c]) jobs.push({ at: toStamp(addMin(maghrib, -20)), kind: 'iftar', label: c === 'soup' ? 'Warm yesterday\'s soup' : 'Serve yesterday\'s dessert', dishName: day[c]!.name, recipeId: day[c]!.id, minutes: 5 });
-  jobs.push({ at: toStamp(maghrib), kind: 'maghrib', label: 'Maghrib: break your fast', minutes: 0 });
+  for (const c of s.courses)
+    if (day[c] && day.again[c])
+      jobs.push({
+        at: toStamp(addMin(maghrib, -20)),
+        kind: 'iftar',
+        label: c === 'soup' ? "Warm yesterday's soup" : "Serve yesterday's dessert",
+        dishName: day[c]!.name,
+        recipeId: day[c]!.id,
+        minutes: 5,
+      });
+  if (day.frozen && day.main && s.courses.includes('main'))
+    jobs.push({
+      at: toStamp(addMin(maghrib, -30)),
+      kind: 'iftar',
+      label: 'Warm the main from the freezer',
+      dishName: day.main.name,
+      recipeId: day.main.id,
+      minutes: 10,
+    });
+  jobs.push({
+    at: toStamp(maghrib),
+    kind: 'maghrib',
+    label: 'Maghrib: break your fast',
+    minutes: 0,
+  });
 
-  // This evening, from 1½ hours after maghrib, one job after another, kept short.
-  let evening = addMin(maghrib, 90);
+  // This evening, one job after another, kept short: from 1½ hours after maghrib, or once
+  // back from taraweeh at the mosque or a class.
+  const busy = (s.evenings.includes('taraweeh-mosque') ? 90 : 0) + (s.evenings.includes('quran') ? 45 : 0);
+  let evening = addMin(maghrib, Math.min(210, 90 + busy));
+  // Out for work or visits: only what can't wait (tomorrow's suhoor, a dish to defrost).
+  const shortEvening = s.evenings.includes('work') || s.evenings.includes('visits');
   const tonight = (j: Omit<RamadanJob, 'at'>) => {
-    jobs.push({ ...j, at: toStamp(quarter(evening)) });
+    evening = quarterUp(evening);
+    jobs.push({ ...j, at: toStamp(evening) });
     evening = addMin(evening, j.minutes + 10);
   };
   if (opts.tomorrow) {
-    if (nightBefore) {
+    if (tomorrowBefore) {
       // "The night before": tomorrow's iftar cooked tonight, warmed at maghrib.
-      for (const x of dishesOf(opts.tomorrow)) tonight({ kind: 'ahead', label: START[x.c], dishName: x.r.name, recipeId: x.r.id, minutes: x.active, readyIn: x.ready > x.active + 5 ? x.ready : undefined });
-    } else {
+      for (const x of dishesOf(opts.tomorrow))
+        tonight({
+          kind: 'ahead',
+          label: START[x.c],
+          dishName: x.r.name,
+          recipeId: x.r.id,
+          minutes: x.active,
+          readyIn: x.ready > x.active + 5 ? x.ready : undefined,
+        });
+    } else if (!shortEvening) {
       // Only one short step that needs the night (marinating, soaking), 15 minutes at most.
       const ahead = dishesOf(opts.tomorrow)
         .flatMap((x) => (stages.get(x.r.id) ?? []).filter((st) => st.aheadHours >= 8 && st.minutes <= 15).map((st) => ({ x, st })))
         .slice(0, 1);
-      for (const { x, st } of ahead) tonight({ kind: 'ahead', label: label(st), dishName: x.r.name, recipeId: x.r.id, minutes: st.minutes });
+      for (const { x, st } of ahead)
+        tonight({
+          kind: 'ahead',
+          label: label(st),
+          dishName: x.r.name,
+          recipeId: x.r.id,
+          minutes: st.minutes,
+        });
     }
+    if (opts.tomorrow.frozen && opts.tomorrow.main && s.courses.includes('main'))
+      tonight({
+        kind: 'ahead',
+        label: "Move tomorrow's main from the freezer to the fridge",
+        dishName: opts.tomorrow.main.name,
+        recipeId: opts.tomorrow.main.id,
+        minutes: 2,
+      });
   }
 
   // Suhoor for tomorrow morning: fresh before fajr, or made tonight.
@@ -255,22 +591,63 @@ export function ramadanJobs(
     if (fresh && times.fajrTomorrow) {
       const fajr = fromStamp(`${opts.tomorrow.date}T${times.fajrTomorrow}`);
       // Ready 30 minutes before fajr, to eat in peace.
-      jobs.push({ at: toStamp(quarter(addMin(fajr, -30 - Math.max(minutes, minutesOf(r))))), kind: 'suhoor', label: 'Make suhoor', dishName: r.name, recipeId: r.id, minutes });
-      jobs.push({ at: toStamp(fajr), kind: 'fajr', label: 'Fajr: suhoor ends', minutes: 0 });
+      jobs.push({
+        at: toStamp(quarter(addMin(fajr, -30 - Math.max(minutes, minutesOf(r))))),
+        kind: 'suhoor',
+        label: 'Make suhoor',
+        dishName: r.name,
+        recipeId: r.id,
+        minutes,
+      });
+      jobs.push({
+        at: toStamp(fajr),
+        kind: 'fajr',
+        label: 'Fajr: suhoor ends',
+        minutes: 0,
+      });
     } else {
-      tonight({ kind: 'suhoor', label: 'Prepare suhoor for tomorrow', dishName: r.name, recipeId: r.id, minutes });
+      tonight({
+        kind: 'suhoor',
+        label: 'Prepare suhoor for tomorrow',
+        dishName: r.name,
+        recipeId: r.id,
+        minutes,
+      });
     }
   }
 
-  // Weekend batch: on Saturday late morning, the coming week's soups to freeze.
-  if (s.cookTimes.includes('weekend') && new Date(`${day.date}T12:00:00`).getDay() === 6 && opts.weekAhead?.length) {
+  // Weekend batch, on Saturday late morning: the coming week's soups to freeze (with
+  // freezer space), then mains for the last ten nights.
+  let at = fromStamp(`${day.date}T11:00`);
+  if (s.cookTimes.includes('weekend') && s.freezer !== 'none' && new Date(`${day.date}T12:00:00`).getDay() === 6 && opts.weekAhead?.length) {
     const soups = Array.from(new Map(opts.weekAhead.flatMap((d) => (d.soup && !d.again.soup ? [[d.soup.id, d.soup] as const] : []))).values()).slice(0, 2);
-    let at = fromStamp(`${day.date}T11:00`);
     for (const r of soups) {
       const minutes = courseMinutes('soup', r, portions, 2);
-      jobs.push({ at: toStamp(at), kind: 'batch', label: 'Batch-cook and freeze', dishName: r.name, recipeId: r.id, minutes, readyIn: readyMinutes(r, portions, 2) });
+      jobs.push({
+        at: toStamp(at),
+        kind: 'batch',
+        label: 'Batch-cook and freeze',
+        dishName: r.name,
+        recipeId: r.id,
+        minutes,
+        readyIn: readyMinutes(r, portions, 2),
+      });
       at = quarter(addMin(at, minutes + 10));
     }
+  }
+  for (const { r, nights } of opts.freezeMains ?? []) {
+    // Enough for each night it comes back, frozen in portions.
+    const minutes = courseMinutes('main', r, portions, nights);
+    jobs.push({
+      at: toStamp(at),
+      kind: 'batch',
+      label: 'Cook and freeze for the last ten nights',
+      dishName: r.name,
+      recipeId: r.id,
+      minutes,
+      readyIn: readyMinutes(r, portions, nights),
+    });
+    at = quarter(addMin(at, minutes + 10));
   }
   return jobs.sort((a, b) => a.at.localeCompare(b.at));
 }

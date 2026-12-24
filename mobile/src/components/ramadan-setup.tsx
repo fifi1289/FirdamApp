@@ -8,15 +8,22 @@ import { supabase } from '@/lib/supabase';
 import { tr } from '@/lib/i18n';
 import type { RecipeRow } from '@/lib/kitchen';
 import { IFTAR_COURSES, RAMADAN_SLOTS, type IftarCourse } from '@/shared/ramadan-plan';
+import { ALLERGY_CHOICES } from '@/shared/setup-core';
 import {
+  ALLERGY_ICON,
   COOK_TIMES,
   COURSE_ICON,
+  EVENINGS,
+  FREEZERS,
+  HOME_FROM,
   KITCHEN_TIMES,
+  RAMADAN_DIETS,
   RAMADAN_HEALTH,
   SETUP_ICONS,
   healthNotes,
   ramadanSettingsRow,
   readRamadanSettings,
+  type FamilySafety,
   type RamadanSettings,
   type SetupIcon,
 } from '@/shared/ramadan-setup';
@@ -71,9 +78,31 @@ export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: st
 
 const minutesText = (m: number) => (m < 60 ? tr('{0} min', [m]) : m === 60 ? tr('1 hour') : m === 90 ? tr('1½ hours') : tr('2 hours'));
 
-function Tile({ on, onPress, icon, photo, label, sub, width = '31%' }: { on: boolean; onPress: () => void; icon?: SetupIcon; photo?: string | null; label: string; sub?: string; width?: '31%' | '48%' | '23%' }) {
+function Tile({
+  on,
+  onPress,
+  icon,
+  photo,
+  label,
+  sub,
+  width = '31%',
+}: {
+  on: boolean;
+  onPress: () => void;
+  icon?: SetupIcon;
+  photo?: string | null;
+  label: string;
+  sub?: string;
+  width?: '31%' | '48%' | '23%';
+}) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={onPress} style={[styles.tile, { width }, on && styles.tileOn, photo === undefined && { paddingVertical: 12 }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.tile, { width }, on && styles.tileOn, photo === undefined && { paddingVertical: 12 }]}
+    >
       {photo !== undefined ? (
         photo ? (
           <Image source={{ uri: photo }} style={styles.photo} />
@@ -151,16 +180,25 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 /** "Set up your Ramadan": every answer is a tap on a picture. */
 export function RamadanSetupForm({
   initial,
+  safety,
   cuisines,
   onSave,
   onCancel,
 }: {
   initial: RamadanSettings;
+  safety: FamilySafety;
   cuisines: { name: string; photo: string | null }[];
-  onSave: (s: RamadanSettings) => Promise<void>;
+  onSave: (s: RamadanSettings, safety: FamilySafety) => Promise<void>;
   onCancel?: () => void;
 }) {
   const [s, setS] = useState<RamadanSettings>(initial);
+  // Allergies first, always: shown from the family profile, and asked when there is none yet.
+  // "No allergies" must be tapped; it is never assumed.
+  const [allergies, setAllergies] = useState<string[]>(safety.allergies);
+  const [diets, setDiets] = useState<string[]>(safety.diets);
+  const [noAllergies, setNoAllergies] = useState(safety.answered && !safety.allergies.length);
+  const allergyAnswered = noAllergies || allergies.length > 0;
+  const otherAllergies = allergies.filter((a) => !ALLERGY_CHOICES.some((c) => c.key === a));
   const [all, setAll] = useState(false);
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof RamadanSettings>(k: K, v: RamadanSettings[K]) => setS((p) => ({ ...p, [k]: v }));
@@ -176,6 +214,60 @@ export function RamadanSetupForm({
         <T size={13.5} color={colors.muted}>
           {tr('Tap what fits your family. You can change it any time.')}
         </T>
+      </View>
+
+      <View style={styles.safety}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <SetupGlyph icon="shield" size={20} />
+          <T size={16} weight="extrabold">
+            {tr('Allergies in your family')}
+          </T>
+        </View>
+        <T size={12.5} color={colors.muted}>
+          {tr('Every dish in your plan is checked against these. They are saved for Kitchen, Lunchbox and Guests too.')}
+        </T>
+        <View style={styles.grid}>
+          <Tile
+            on={noAllergies}
+            onPress={() => {
+              setNoAllergies(true);
+              setAllergies([]);
+            }}
+            icon="check"
+            label={tr('No allergies')}
+          />
+          {ALLERGY_CHOICES.map((c) => (
+            <Tile
+              key={c.key}
+              on={allergies.includes(c.key)}
+              onPress={() => {
+                setNoAllergies(false);
+                setAllergies(toggle(allergies, c.key));
+              }}
+              icon={ALLERGY_ICON[c.key] ?? 'shield'}
+              label={tr(c.label)}
+            />
+          ))}
+        </View>
+        {otherAllergies.length ? (
+          <T size={12.5} color={colors.muted}>
+            {tr('Also avoided: {0}', [otherAllergies.join(', ')])}
+          </T>
+        ) : null}
+        <T size={14} weight="bold">
+          {tr('Way of eating')}
+        </T>
+        <View style={styles.grid}>
+          <Tile
+            on={!diets.some((d) => RAMADAN_DIETS.some((x) => x.key === d))}
+            onPress={() => setDiets(diets.filter((d) => !RAMADAN_DIETS.some((x) => x.key === d)))}
+            icon="plate"
+            label={tr('A bit of everything')}
+          />
+          {RAMADAN_DIETS.map((d) => (
+            <Tile key={d.key} on={diets.includes(d.key)} onPress={() => setDiets(toggle(diets, d.key))} icon={d.icon} label={tr(d.label)} />
+          ))}
+        </View>
       </View>
 
       <Section title={tr('Cuisines for suhoor and iftar')}>
@@ -239,6 +331,51 @@ export function RamadanSetupForm({
         </T>
       </Section>
 
+      <Section title={tr('When is someone home to cook on weekdays?')}>
+        <View style={styles.grid}>
+          {HOME_FROM.map((h) => (
+            <Tile key={h.key} on={s.homeFrom === h.key} onPress={() => set('homeFrom', h.key)} icon={h.icon} label={tr(h.label)} />
+          ))}
+        </View>
+        {s.homeFrom === 'maghrib' ? (
+          <T size={12.5} color={colors.muted}>
+            {tr('Iftar is cooked the evening before and warmed at maghrib.')}
+          </T>
+        ) : null}
+      </Section>
+
+      <Section title={tr('What fills your evenings?')}>
+        <View style={styles.grid}>
+          {EVENINGS.map((e) => (
+            <Tile key={e.key} on={s.evenings.includes(e.key)} onPress={() => set('evenings', toggle(s.evenings, e.key))} icon={e.icon} label={tr(e.label)} />
+          ))}
+        </View>
+        <T size={12.5} color={colors.muted}>
+          {tr('Evening kitchen jobs only go in the time left free.')}
+        </T>
+      </Section>
+
+      <Section title={tr('Freezer space')}>
+        <View style={styles.grid}>
+          {FREEZERS.map((f) => (
+            <Tile key={f.key} on={s.freezer === f.key} onPress={() => set('freezer', f.key)} icon={f.icon} label={tr(f.label)} sub={tr(f.sub)} />
+          ))}
+        </View>
+      </Section>
+
+      <Section title={tr('The last ten nights')}>
+        <View style={styles.grid}>
+          <Tile
+            width="48%"
+            on={s.lastTen}
+            onPress={() => set('lastTen', !s.lastTen)}
+            icon="star"
+            label={tr('Make them lighter')}
+            sub={s.freezer === 'none' ? tr('Short dishes, more time for worship') : tr('Freezer meals and short dishes, more time for worship')}
+          />
+        </View>
+      </Section>
+
       <Section title={tr('At iftar')}>
         <View style={styles.grid}>
           {RAMADAN_SLOTS.filter((x) => x.key !== 'suhoor').map((x) => (
@@ -247,7 +384,11 @@ export function RamadanSetupForm({
               on={s.courses.includes(x.key as IftarCourse)}
               onPress={() => {
                 const next = toggle(s.courses, x.key as IftarCourse);
-                if (next.length) set('courses', IFTAR_COURSES.filter((c) => next.includes(c)));
+                if (next.length)
+                  set(
+                    'courses',
+                    IFTAR_COURSES.filter((c) => next.includes(c))
+                  );
               }}
               icon={COURSE_ICON[x.key]}
               label={tr(x.label)}
@@ -258,7 +399,14 @@ export function RamadanSetupForm({
 
       <Section title={tr('Suhoor')}>
         <View style={styles.grid}>
-          <Tile width="48%" on={s.balancedSuhoor} onPress={() => set('balancedSuhoor', !s.balancedSuhoor)} icon="egg" label={tr('Balanced suhoor')} sub={tr('Protein and slow energy for a long day')} />
+          <Tile
+            width="48%"
+            on={s.balancedSuhoor}
+            onPress={() => set('balancedSuhoor', !s.balancedSuhoor)}
+            icon="egg"
+            label={tr('Balanced suhoor')}
+            sub={tr('Protein and slow energy for a long day')}
+          />
         </View>
       </Section>
 
@@ -287,14 +435,20 @@ export function RamadanSetupForm({
       </Section>
 
       <View style={{ gap: 8 }}>
+        {!allergyAnswered ? (
+          <T size={13.5} weight="semibold" color={colors.brickText}>
+            {tr('Tap your family’s allergies, or “No allergies”, to continue.')}
+          </T>
+        ) : null}
         <Button
           label={tr('Save my Ramadan')}
           busy={saving}
+          disabled={!allergyAnswered || !s.cookTimes.length}
           onPress={async () => {
-            if (!s.cookTimes.length) return;
+            if (!s.cookTimes.length || !allergyAnswered) return;
             setSaving(true);
             try {
-              await onSave(s);
+              await onSave(s, { allergies, diets, answered: true });
             } finally {
               setSaving(false);
             }
@@ -310,7 +464,15 @@ export function RamadanSetupForm({
 export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () => void }) {
   const chips: { icon: SetupIcon; label: string }[] = [
     { icon: 'bowlBig', label: s.iftarChildren ? tr('{0} adults, {1} children', [s.iftarAdults, s.iftarChildren]) : s.iftarAdults === 1 ? tr('1 adult') : tr('{0} adults', [s.iftarAdults]) },
-    { icon: 'plate', label: s.cuisines.length ? s.cuisines.slice(0, 3).map((c) => tr(c)).join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '') : tr('Surprise me') },
+    {
+      icon: 'plate',
+      label: s.cuisines.length
+        ? s.cuisines
+            .slice(0, 3)
+            .map((c) => tr(c))
+            .join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '')
+        : tr('Surprise me'),
+    },
     ...s.cookTimes.map((k) => {
       const c = COOK_TIMES.find((x) => x.key === k)!;
       return { icon: c.icon, label: tr(c.label) };
@@ -321,6 +483,13 @@ export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () =
       const h = RAMADAN_HEALTH.find((x) => x.key === k)!;
       return { icon: h.icon, label: tr(h.label) };
     }),
+    ...(s.homeFrom !== 'allday' ? [HOME_FROM.find((h) => h.key === s.homeFrom)!].map((h) => ({ icon: h.icon, label: tr(h.label) })) : []),
+    ...s.evenings.map((k) => {
+      const e = EVENINGS.find((x) => x.key === k)!;
+      return { icon: e.icon, label: tr(e.label) };
+    }),
+    ...(s.freezer !== 'small' ? [FREEZERS.find((f) => f.key === s.freezer)!].map((f) => ({ icon: f.icon, label: tr(f.label) })) : []),
+    ...(s.lastTen ? [{ icon: 'star' as SetupIcon, label: tr('Lighter last ten nights') }] : []),
   ];
   return (
     <Card style={{ gap: 10 }}>
@@ -359,6 +528,7 @@ const styles = StyleSheet.create({
   counter: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 2, borderColor: colors.line, borderRadius: 16, padding: 10 },
   step: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   guests: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.line, borderRadius: 16, padding: 10 },
+  safety: { gap: 10, borderWidth: 2, borderColor: colors.espresso, backgroundColor: colors.tint, borderRadius: 18, padding: 12 },
   notes: { backgroundColor: colors.tint, borderRadius: 14, padding: 12, gap: 4 },
   edit: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.tint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },

@@ -322,14 +322,13 @@ export function RamadanDashboard() {
         <RamadanHubSetup />
       </div>
 
-      {/* Your plan, today's jobs, Ramadan shopping, and Quran & duas: one tap each. */}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {/* Iftar and suhoor (today and the plan), guests, Ramadan shopping, and Quran & duas: one tap each. */}
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(
           [
-            { href: '/dashboard/ramadan/meals?tab=today', title: 'Today', sub: 'Jobs before maghrib and for suhoor', icon: 'alarm' },
-            { href: '/dashboard/ramadan/meals?tab=plan', title: 'Iftar and suhoor', sub: 'Your 30-day plan', icon: 'utensils' },
-            { href: '/dashboard/ramadan/guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
             { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
+            { href: '/dashboard/ramadan/meals?tab=today', title: 'Iftar and suhoor', sub: "Today's jobs and your 30-day plan", icon: 'utensils' },
+            { href: '/dashboard/ramadan/guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
             { href: '/dashboard/quran', title: 'Quran & duas', sub: 'Your goal for the month', icon: 'book' },
           ] as const
         ).map((l) => (

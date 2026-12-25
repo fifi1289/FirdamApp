@@ -17,7 +17,7 @@ import { AFFILIATE_NOTE, amazonToolUrl } from '@/features/groceries/shop-links';
 import { guessCategory } from '@/features/groceries/grocery-utils';
 import { getPlanPantrySummary } from '@/features/meals/pantry-check';
 import { loadLibraryRecipes, minutesOf, type RecipeRow } from '@/features/meals/meal-plan-generator';
-import { ramadanFlags, type RamadanFlags } from '@/features/ramadan/ramadan-plan';
+import { loadRamadanFlags, ramadanFlags, type RamadanFlags } from '@/features/ramadan/ramadan-plan';
 import { BRING, BRING_TO_BUY, bringAsPlan, bringPool, bringStart, type BringKind } from '@/features/ramadan/ramadan-guests';
 import { RAMADAN_CATEGORIES, ramadanPhoto } from '@/features/ramadan/ramadan-shopping';
 import { SetupGlyph } from '@/features/ramadan/ramadan-setup-card';
@@ -51,8 +51,9 @@ export function RamadanGuests() {
   useEffect(() => {
     if (mode !== 'invited' || recipes) return;
     loadLibraryRecipes().then(setRecipes).catch(() => setRecipes([]));
-    const rpc = supabase.rpc as unknown as (fn: string) => Promise<{ data: unknown }>;
-    rpc.call(supabase, 'ramadan_recipe_flags').then(({ data }) => setFlags(ramadanFlags((data ?? []) as Parameters<typeof ramadanFlags>[0])));
+    loadRamadanFlags(supabase)
+      .then(setFlags)
+      .catch(() => setFlags(ramadanFlags([])));
     supabase
       .from('meal_preferences')
       .select('allergies, dietary_preferences, cuisine_preferences')

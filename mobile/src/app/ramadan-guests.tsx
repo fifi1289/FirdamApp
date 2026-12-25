@@ -14,7 +14,7 @@ import { refreshShopping, useKitchen } from '@/lib/kitchen-store';
 import { supabase } from '@/lib/supabase';
 import { tr } from '@/lib/i18n';
 import { minutesOf } from '@/shared/plan-core';
-import { ramadanFlags, type RamadanFlags } from '@/shared/ramadan-plan';
+import { loadRamadanFlags, ramadanFlags, type RamadanFlags } from '@/shared/ramadan-plan';
 import { BRING, BRING_TO_BUY, bringAsPlan, bringPool, bringStart, type BringKind } from '@/shared/ramadan-guests';
 import { RAMADAN_CATEGORIES, ramadanPhoto } from '@/shared/ramadan-shopping';
 import { AFFILIATE_NOTE, amazonToolUrl } from '@/shared/shop-links';
@@ -44,10 +44,8 @@ export default function RamadanGuests() {
   useEffect(() => {
     if (!invited || recipes) return;
     loadRecipes().then(setRecipes).catch(() => setRecipes([]));
-    const rpc = supabase.rpc as unknown as (fn: string) => Promise<{ data: unknown }>;
-    rpc
-      .call(supabase, 'ramadan_recipe_flags')
-      .then(({ data }) => setFlags(ramadanFlags((data ?? []) as Parameters<typeof ramadanFlags>[0])))
+    loadRamadanFlags(supabase)
+      .then(setFlags)
       .catch(() => setFlags(ramadanFlags([])));
   }, [invited, recipes]);
 

@@ -461,43 +461,68 @@ export function RamadanSetupForm({
   );
 }
 
-/** The answers at a glance, as icons, with Edit. */
+/** The answers at a glance, as icons, with Edit: "Ramadan settings", folded into groups. */
 export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () => void }) {
-  const chips: { icon: SetupIcon; label: string }[] = [
-    { icon: 'bowlBig', label: s.iftarChildren ? tr('{0} adults, {1} children', [s.iftarAdults, s.iftarChildren]) : s.iftarAdults === 1 ? tr('1 adult') : tr('{0} adults', [s.iftarAdults]) },
+  const [open, setOpen] = useState(false);
+  type Chip = { icon: SetupIcon; label: string };
+  const a = s.iftarAdults === 1 ? tr('1 adult') : tr('{0} adults', [s.iftarAdults]);
+  const people = s.iftarChildren ? `${a}, ${s.iftarChildren === 1 ? tr('1 child') : tr('{0} children', [s.iftarChildren])}` : a;
+  const cuisines = s.cuisines.length
+    ? s.cuisines
+        .slice(0, 3)
+        .map((c) => tr(c))
+        .join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '')
+    : tr('Surprise me');
+  const groups: { title: string; chips: Chip[] }[] = [
     {
-      icon: 'plate',
-      label: s.cuisines.length
-        ? s.cuisines
-            .slice(0, 3)
-            .map((c) => tr(c))
-            .join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '')
-        : tr('Surprise me'),
+      title: 'Family and food',
+      chips: [
+        { icon: 'bowlBig', label: people },
+        { icon: 'plate', label: cuisines },
+        ...s.courses.map((k) => ({ icon: COURSE_ICON[k], label: tr(RAMADAN_SLOTS.find((x) => x.key === k)!.label) })),
+        ...s.health.map((k) => {
+          const h = RAMADAN_HEALTH.find((x) => x.key === k)!;
+          return { icon: h.icon, label: tr(h.label) };
+        }),
+      ],
     },
-    ...s.cookTimes.map((k) => {
-      const c = COOK_TIMES.find((x) => x.key === k)!;
-      return { icon: c.icon, label: tr(c.label) };
-    }),
-    { icon: 'alarm', label: minutesText(s.kitchenMinutes) },
-    ...s.courses.map((k) => ({ icon: COURSE_ICON[k], label: tr(RAMADAN_SLOTS.find((x) => x.key === k)!.label) })),
-    ...s.health.map((k) => {
-      const h = RAMADAN_HEALTH.find((x) => x.key === k)!;
-      return { icon: h.icon, label: tr(h.label) };
-    }),
-    ...(s.homeFrom !== 'allday' ? [HOME_FROM.find((h) => h.key === s.homeFrom)!].map((h) => ({ icon: h.icon, label: tr(h.label) })) : []),
-    ...s.evenings.map((k) => {
-      const e = EVENINGS.find((x) => x.key === k)!;
-      return { icon: e.icon, label: tr(e.label) };
-    }),
-    ...(s.freezer !== 'small' ? [FREEZERS.find((f) => f.key === s.freezer)!].map((f) => ({ icon: f.icon, label: tr(f.label) })) : []),
-    ...(s.lastTen ? [{ icon: 'star' as SetupIcon, label: tr('Lighter last ten nights') }] : []),
+    {
+      title: 'Your days',
+      chips: [
+        ...(s.homeFrom !== 'allday' ? [HOME_FROM.find((h) => h.key === s.homeFrom)!].map((h) => ({ icon: h.icon, label: tr(h.label) })) : []),
+        ...s.cookTimes.map((k) => {
+          const c = COOK_TIMES.find((x) => x.key === k)!;
+          return { icon: c.icon, label: tr(c.label) };
+        }),
+        { icon: 'alarm', label: minutesText(s.kitchenMinutes) },
+        ...(s.freezer !== 'small' ? [FREEZERS.find((f) => f.key === s.freezer)!].map((f) => ({ icon: f.icon, label: tr(f.label) })) : []),
+        ...(s.lastTen ? [{ icon: 'star' as SetupIcon, label: tr('Lighter last ten nights') }] : []),
+      ],
+    },
+    {
+      title: 'Evenings',
+      chips: s.evenings.map((k) => {
+        const e = EVENINGS.find((x) => x.key === k)!;
+        return { icon: e.icon, label: tr(e.label) };
+      }),
+    },
   ];
   return (
-    <Card style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <T size={16} weight="extrabold">
-          {tr('Your Ramadan')}
-        </T>
+    <Card style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <T size={16} weight="extrabold">
+              {tr('Ramadan settings')}
+            </T>
+            <T size={13} color={colors.muted} numberOfLines={1}>
+              {people} · {cuisines}
+            </T>
+          </View>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+            <Path d="m6 9 6 6 6-6" />
+          </Svg>
+        </Pressable>
         <Pressable accessibilityRole="button" onPress={onEdit} style={styles.edit} hitSlop={6}>
           <SetupGlyph icon="pencil" size={15} />
           <T size={13.5} weight="bold">
@@ -505,16 +530,27 @@ export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () =
           </T>
         </Pressable>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {chips.map((c) => (
-          <View key={`${c.icon}-${c.label}`} style={styles.chip}>
-            <SetupGlyph icon={c.icon} size={15} />
-            <T size={12.5} weight="semibold">
-              {c.label}
-            </T>
-          </View>
-        ))}
-      </View>
+      {open
+        ? groups
+            .filter((g) => g.chips.length)
+            .map((g) => (
+              <View key={g.title} style={{ gap: 6 }}>
+                <T size={12} weight="semibold" color={colors.muted}>
+                  {tr(g.title)}
+                </T>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {g.chips.map((c) => (
+                    <View key={`${c.icon}-${c.label}`} style={styles.chip}>
+                      <SetupGlyph icon={c.icon} size={15} />
+                      <T size={12.5} weight="semibold">
+                        {c.label}
+                      </T>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))
+        : null}
     </Card>
   );
 }

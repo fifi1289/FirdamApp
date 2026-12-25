@@ -24,6 +24,7 @@ import {
   buildRamadanPlan,
   ramadanDates,
   ramadanDaysAsPlan,
+  loadRamadanFlags,
   ramadanFlags,
   ramadanPool,
   ramadanStartFor,
@@ -110,11 +111,9 @@ export function RamadanMeals() {
       .then(setRecipes)
       .catch((e: Error) => setProblem(e.message));
     // Read-only database function (recipe_enrichment itself is admin-only).
-    const rpc = supabase.rpc as unknown as (fn: string) => Promise<{ data: unknown; error: { message: string } | null }>;
-    rpc.call(supabase, 'ramadan_recipe_flags').then(({ data, error }) => {
-      if (error) setProblem(error.message);
-      else setFlags(ramadanFlags((data ?? []) as Parameters<typeof ramadanFlags>[0]));
-    });
+    loadRamadanFlags(supabase)
+      .then(setFlags)
+      .catch((e: Error) => setProblem(e.message));
     supabase
       .from('meal_preferences')
       .select('allergies, dietary_preferences, cuisine_preferences')
@@ -421,7 +420,7 @@ export function RamadanMeals() {
             <div className="space-y-4">
               {today && (
                 <p className="text-sm text-muted-foreground">
-                  {preview ? tr('Ramadan has not started yet. Here is day 1, {0}:', [dayLabel(today.date)]) : tr('Day {0} · {1}', [today.day, dayLabel(today.date)])}
+                  {preview ? (location?.name ? tr('Ramadan has not started yet. Here is day 1, {0}, in {1}:', [dayLabel(today.date), location?.name]) : tr('Ramadan has not started yet. Here is day 1, {0}:', [dayLabel(today.date)])) : tr('Day {0} · {1}', [today.day, dayLabel(today.date)])}
                 </p>
               )}
               {!location && (
@@ -446,7 +445,7 @@ export function RamadanMeals() {
                         <span className="block text-sm font-semibold text-foreground">{trn(j.label)}</span>
                         {j.dishName &&
                           (j.recipeId ? (
-                            <Link href={`/dashboard/recipes/c-${j.recipeId}`} className="block truncate text-sm text-primary hover:underline">
+                            <Link href={`/dashboard/recipes/c-${j.recipeId}?portions=${j.kind === 'suhoor' ? suhoorPortions(settings) : ramadanPortions(settings)}`} className="block truncate text-sm text-primary hover:underline">
                               {trn(j.dishName)}
                             </Link>
                           ) : (
@@ -518,7 +517,7 @@ export function RamadanMeals() {
                                   <p className="flex items-center gap-1 text-xs text-muted-foreground">
                                     <SetupGlyph icon={COURSE_ICON[key]} size={13} /> {shown} · {d.again[key] ? tr('made yesterday') : tr('{0} min', [minutesOf(r)])}
                                   </p>
-                                  <Link href={`/dashboard/recipes/c-${r.id}`} className="block truncate text-sm font-semibold text-foreground hover:text-primary">
+                                  <Link href={`/dashboard/recipes/c-${r.id}?portions=${key === 'suhoor' ? suhoorPortions(settings) : ramadanPortions(settings)}`} className="block truncate text-sm font-semibold text-foreground hover:text-primary">
                                     {trn(r.name)}
                                   </Link>
                                 </div>

@@ -3,7 +3,7 @@
 import { LittlePlatesWeb } from "@/features/little-plates/little-plates-web";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CalendarPlus, CheckCircle2, ChefHat, Clock, ExternalLink, Globe, Heart, Lightbulb, Loader2, Minus, Pencil, Plus, Printer, ShoppingCart, Trash2, Users, Flame } from "lucide-react";
 import { STEP_HEAT_LABEL, stepHeat } from "@/features/recipes/step-heat";
 import { toast } from "sonner";
@@ -214,12 +214,18 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
   const { currency } = useCurrency();
   // Show amounts for the family's portions by default (adults 1, children ¾ or ½).
   const [usedHousehold, setUsedHousehold] = useState(false);
+  // Opened from the Ramadan plan: sized for the people at iftar (or fasting, for suhoor).
+  const portionsParam = Number(useSearchParams()?.get("portions"));
   useEffect(() => {
-    if (!usedHousehold && household && recipe) {
+    if (usedHousehold || !recipe) return;
+    if (portionsParam > 0) {
+      setServings(Math.max(1, Math.round(portionsParam)));
+      setUsedHousehold(true);
+    } else if (household) {
       setServings(Math.max(1, Math.round(household.portions)));
       setUsedHousehold(true);
     }
-  }, [household, recipe, usedHousehold]);
+  }, [household, recipe, usedHousehold, portionsParam]);
   const { favorites, toggle } = useRecipeFavorites();
 
   const load = async () => {

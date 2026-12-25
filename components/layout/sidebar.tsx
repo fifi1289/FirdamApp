@@ -158,7 +158,7 @@ function PlanCard() {
         {tr('Try Firdam Family free')}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        {tr('AI meal plans, receipt scanning and your whole household — CA$4.99 a month.')}
+        {tr('Personal meal plans, receipt scanning and your whole household — CA$4.99 a month.')}
       </p>
     </Link>
   );

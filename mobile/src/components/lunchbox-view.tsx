@@ -118,7 +118,7 @@ export function LunchboxView({ week: shownWeek }: { week?: Week } = {}) {
       setPlan(res.plan);
       setIdeas(res.ideas);
       setEditing(false);
-      if (res.aiNote === 'limit') setNote(tr('Some lunchboxes repeat this week because new AI ideas for these allergies are used up this month.'));
+      if (res.aiNote === 'limit') setNote(tr('Some lunchboxes repeat this week because new ideas for these allergies are used up this month.'));
     } catch (e) {
       setProblem((e as Error).message);
     } finally {

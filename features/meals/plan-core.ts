@@ -635,7 +635,8 @@ export function tiredTonight(
 
 /** Ids of library meals saved before their recipe had ingredients. */
 export function mealsMissingIngredients(plan: GeneratedMealPlan): string[] {
-  const ids = plan.days.flatMap((d) => d.meals).filter((m) => !m.ingredients.length && m.id).map((m) => m.id);
+  // Only library recipes (uuid ids): placeholders such as "needs-ai-…" have nothing to fetch.
+  const ids = plan.days.flatMap((d) => d.meals).filter((m) => !m.ingredients.length && /^[0-9a-f-]{36}$/i.test(m.id ?? '')).map((m) => m.id);
   return Array.from(new Set(ids));
 }
 

@@ -139,7 +139,7 @@ export function PlanView() {
           } catch (e) {
             const used = e instanceof AIPlanError && (e.status === 402 || e.status === 429);
             showAlert(
-              used ? tr('No AI plans left this month') : tr('The AI chef is busy'),
+              used ? tr('No new plans left this month') : tr('Firdam is busy'),
               used ? tr('Here is a plan from the recipe library instead — those are always unlimited.') : tr('Here is a plan from the recipe library instead.')
             );
             if (used) patchKitchen({ aiUsed: k.paid ? AI_PLANS_PER_MONTH.paid : AI_PLANS_PER_MONTH.free });

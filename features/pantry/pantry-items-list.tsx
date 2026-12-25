@@ -294,7 +294,7 @@ function sortItems(list: PantryItem[], sort: SortOption): PantryItem[] {
       });
       break;
     case 'recent':
-      sorted.sort((a, b) => b.created_at.localeCompare(a.created_at));
+      sorted.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
       break;
     case 'name':
       sorted.sort((a, b) =>
@@ -303,7 +303,7 @@ function sortItems(list: PantryItem[], sort: SortOption): PantryItem[] {
       break;
     case 'category':
       sorted.sort((a, b) => {
-        const c = a.category.localeCompare(b.category, undefined, {
+        const c = (a.category ?? '').localeCompare(b.category ?? '', undefined, {
           sensitivity: 'base',
         });
         if (c !== 0) return c;

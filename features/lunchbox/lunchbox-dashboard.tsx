@@ -159,7 +159,7 @@ export function LunchboxDashboard() {
       setPlan({ weekStart, children: json.children ?? picked, days: json.days });
       setIdeas(json.ideas ?? []);
       setEditing(false);
-      if (json.aiNote === 'limit') setNote(tr('Some lunchboxes repeat this week because new AI ideas for these allergies are used up this month.'));
+      if (json.aiNote === 'limit') setNote(tr('Some lunchboxes repeat this week because new ideas for these allergies are used up this month.'));
     } catch (e) {
       setProblem((e as Error).message);
     } finally {

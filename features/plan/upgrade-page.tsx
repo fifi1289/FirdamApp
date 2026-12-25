@@ -26,9 +26,9 @@ const FEATURES: { label: string; free: string | boolean; family: string | boolea
   { label: '“What can I cook?” from your pantry', free: true, family: true },
   { label: 'Meal plans from the recipe library', free: 'Unlimited', family: 'Unlimited' },
   { label: 'Shared household', free: '4 people', family: 'Up to 8 people' },
-  { label: 'AI meal plans from your pantry (3, 5 or 7 days)', free: '1 a month', family: '8 a month' },
+  { label: 'Personal meal plans from your pantry (3, 5 or 7 days)', free: '1 a month', family: '8 a month' },
   { label: 'Scan receipts into the pantry', free: false, family: '30 a month' },
-  { label: 'Ask Firdam (AI helper)', free: false, family: '20 messages a day' },
+  { label: 'Ask Firdam', free: false, family: '20 messages a day' },
   { label: 'Shopping lists', free: '2', family: 'Unlimited' },
   { label: 'Savings goals (Hajj, Eid…)', free: '1', family: 'Unlimited' },
 ];

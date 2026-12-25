@@ -16,10 +16,10 @@ import { FREE_LAUNCH, LIMIT_LABELS, PLAN_LIMITS, type LimitKey } from '@/lib/pla
 import { tr, trn } from '@/lib/i18n';
 
 const PREMIUM_PERKS = [
-  'AI meal plans from your pantry — 8 a month',
+  'Personal meal plans from your pantry — 8 a month',
   'Scan receipts straight into your pantry',
   'Your whole household — up to 8 people',
-  'Ask Firdam, the AI helper — 20 messages a day',
+  'Ask Firdam, your helper — 20 messages a day',
   'Unlimited recipes, lists and savings goals',
   'CA$4.99 a month for everyone at home',
 ];

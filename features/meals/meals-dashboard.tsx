@@ -137,7 +137,7 @@ export function MealsDashboard() {
             action: !isPaid ? { label: tr('Upgrade'), onClick: () => setUpgradeOpen(true) } : undefined,
           });
         } else {
-          toast.message(tr('The AI chef is unavailable right now'), {
+          toast.message(tr('New meal plans are unavailable right now'), {
             description: tr('Building your plan from the recipe library instead.'),
           });
         }

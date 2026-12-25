@@ -4958,4 +4958,5 @@ export const FR: Record<string, string> = {
   'Your week, day by day (optional)': 'Votre semaine, jour par jour (facultatif)',
   'Add the times you are busy (work, school run, a class…). The plan keeps the kitchen out of them.': 'Ajoutez vos moments occupés (travail, trajet de l’école, un cours…). Le plan n’y place aucune tâche en cuisine.',
   'Set times for each day': 'Indiquer les horaires de chaque jour',
+  'Your meal plan, recipes, pantry and shopping list in one place.': 'Votre plan de repas, vos recettes, votre garde-manger et votre liste de courses au même endroit.',
 };

@@ -155,36 +155,6 @@ function PrayerLine() {
   );
 }
 
-const MAIN: { label: string; icon: IconName; section: 'plan' | 'recipes' | 'pantry' }[] = [
-  { label: 'Meal plan', icon: 'plate', section: 'plan' },
-  { label: 'Recipes', icon: 'recipes', section: 'recipes' },
-  { label: 'Pantry', icon: 'pantry', section: 'pantry' },
-];
-
-/** The three main things, one tap each. */
-function MainShortcuts() {
-  return (
-    <View style={{ flexDirection: 'row', gap: 10 }}>
-      {MAIN.map((m) => (
-        <Pressable
-          key={m.section}
-          accessibilityRole="button"
-          accessibilityLabel={tr(m.label)}
-          onPress={() => router.push({ pathname: '/kitchen', params: { section: m.section } })}
-          style={({ pressed }) => [styles.main, pressed && { opacity: 0.85 }]}
-        >
-          <View style={styles.mainIcon}>
-            <Icon name={m.icon} size={26} color={colors.walnut} />
-          </View>
-          <T size={14} weight="bold" numberOfLines={1}>
-            {tr(m.label)}
-          </T>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 /** Women helping women: the new project, while it gathers sisters. */
 function WomenCard() {
   return (
@@ -212,16 +182,18 @@ function WomenCard() {
   );
 }
 
+/** Kitchen first (meal plan, recipes, pantry and shopping inside it), then Ramadan, then the rest. */
 const OTHER: { label: string; icon: IconName; to: Href }[] = [
-  { label: 'Prayer', icon: 'prayer', to: '/prayer' },
+  { label: 'Kitchen', icon: 'plate', to: '/kitchen' },
   { label: 'Ramadan', icon: 'fasting', to: '/ramadan' },
+  { label: 'Prayer', icon: 'prayer', to: '/prayer' },
   { label: 'Fasting', icon: 'sunrise', to: '/fasting' },
   { label: 'Zakat', icon: 'money', to: '/finance?tab=zakat&only=1' },
   { label: 'Family', icon: 'family', to: '/family' },
   { label: 'Learning', icon: 'learning', to: '/learning' },
 ];
 
-/** The other sections, shown directly: until Ramadan Firdam has few enough to need no "More". */
+/** Firdam's sections, one tap each. */
 function OtherShortcuts() {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -271,7 +243,6 @@ export default function Today() {
     <TabScreen home action={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LanguageButton /><BellButton /></View>} title={todayLabel(now)} subtitle={tr('Assalamu alaikum{0}', [firstName ? `, ${firstName}` : ''])}>
       <PrayerLine />
       <TonightCard />
-      <MainShortcuts />
       <UseSoonCard />
       {WOMEN_NETWORK_OPEN ? <WomenCard /> : null}
       <OtherShortcuts />

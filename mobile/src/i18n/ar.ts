@@ -3321,4 +3321,5 @@ export const AR: Record<string, string> = {
   'Your week, day by day (optional)': 'أسبوعك، يومًا بيوم (اختياري)',
   'Add the times you are busy (work, school run, a class…). The plan keeps the kitchen out of them.': 'أضف أوقات انشغالك (العمل، توصيل المدرسة، درس…). لا تضع الخطة أي عمل في المطبخ خلالها.',
   'Set times for each day': 'تحديد الأوقات لكل يوم',
+  'Your meal plan, recipes, pantry and shopping list in one place.': 'خطة وجباتك ووصفاتك ومخزونك وقائمة مشترياتك في مكان واحد.',
 };

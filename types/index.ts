@@ -1,4 +1,5 @@
 export type ModuleId =
+  | 'kitchen'
   | 'halal-places'
   | 'recipes'
   | 'meals'

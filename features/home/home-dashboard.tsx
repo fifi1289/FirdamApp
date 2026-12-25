@@ -21,7 +21,7 @@ import {
 } from '@/lib/prayer/prayer';
 import { TodayCookingCard } from '@/features/home/today-cooking-card';
 import { WOMEN_NETWORK_OPEN } from '@/features/women/women-network';
-import { MAIN_MODULE_IDS, VISIBLE_MODULE_GROUPS, lifeModules, mainModules } from '@/features/modules/module-config';
+import { HOME_MODULES } from '@/features/modules/module-config';
 import { ModuleCard } from '@/features/modules/module-card';
 import { normalizePlan, type MockMeal } from '@/features/meals/meal-plan-generator';
 import { isoDate } from '@/features/quran/quran-reading';
@@ -230,21 +230,12 @@ export function HomeDashboard() {
         <ArrowRight className="h-5 w-5 text-primary" />
       </Link>
 
-      {/* The three main things */}
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {mainModules.map((m) => (
-          <ModuleCard key={m.id} module={m} />
-        ))}
-      </div>
-
-      {/* The other sections, shown directly: until Ramadan there are few enough to need no "More". */}
-      <section className="mt-10">
+      {/* Kitchen first (meal plan, recipes, pantry and shopping inside it), then Ramadan, then the rest. */}
+      <section className="mt-8">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {lifeModules
-            .filter((m) => !MAIN_MODULE_IDS.has(m.id))
-            .map((m) => (
-              <ModuleCard key={m.id} module={m} />
-            ))}
+          {HOME_MODULES.map((m) => (
+            <ModuleCard key={m.id} module={m} />
+          ))}
         </div>
       </section>
 

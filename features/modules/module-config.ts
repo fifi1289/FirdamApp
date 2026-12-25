@@ -296,6 +296,25 @@ export const mainModules: LifeModule[] = ['meals', 'recipes', 'pantry', 'shoppin
   .map((id) => lifeModules.find((m) => m.id === id))
   .filter((m): m is LifeModule => !!m);
 
+/** Kitchen: one door to the meal plan, recipes, pantry and shopping (its tabs). */
+export const KITCHEN_MODULE: LifeModule = {
+  id: 'kitchen',
+  name: 'Kitchen',
+  description: 'Your meal plan, recipes, pantry and shopping list in one place.',
+  status: 'active',
+  accent: 'from-brand-dark to-brand-mid',
+  icon: 'utensils',
+  href: '/dashboard/kitchen',
+  group: 'Halal living',
+};
+
+/** Home: Kitchen first, then Ramadan, then the other sections. */
+export const HOME_MODULES: LifeModule[] = [
+  KITCHEN_MODULE,
+  ...['ramadan'].map((id) => lifeModules.find((m) => m.id === id)).filter((m): m is LifeModule => !!m),
+  ...lifeModules.filter((m) => !MAIN_MODULE_IDS.has(m.id) && m.id !== 'ramadan'),
+];
+
 /** Groups that still have a visible module. */
 export const VISIBLE_MODULE_GROUPS: ModuleGroup[] = MODULE_GROUPS.filter((g) => lifeModules.some((m) => m.group === g));
 

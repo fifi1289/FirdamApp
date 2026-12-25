@@ -19,6 +19,7 @@ import {
   buildRamadanPlan,
   ramadanDates,
   ramadanDaysAsPlan,
+  loadRamadanFlags,
   ramadanFlags,
   ramadanPool,
   ramadanStartFor,
@@ -85,11 +86,9 @@ export default function RamadanMeals() {
       .then(setRecipes)
       .catch((e: Error) => setProblem(e.message));
     // Read-only database function (recipe_enrichment itself is admin-only).
-    const rpc = supabase.rpc as unknown as (fn: string) => Promise<{ data: unknown; error: { message: string } | null }>;
-    rpc
-      .call(supabase, 'ramadan_recipe_flags')
-      .then(({ data, error }) => (error ? setProblem(error.message) : setFlags(ramadanFlags((data ?? []) as Parameters<typeof ramadanFlags>[0]))))
-      .catch(() => setProblem(tr('Please try again.')));
+    loadRamadanFlags(supabase)
+      .then(setFlags)
+      .catch((e: Error) => setProblem(e.message || tr('Please try again.')));
     supabase
       .from('meal_preferences')
       .select('id')
@@ -308,7 +307,7 @@ export default function RamadanMeals() {
               <>
                 {today ? (
                   <T size={14} color={colors.muted}>
-                    {preview ? tr('Ramadan has not started yet. Here is day 1, {0}:', [dayLabel(today.date)]) : tr('Day {0} · {1}', [today.day, dayLabel(today.date)])}
+                    {preview ? (prayer?.place?.label ? tr('Ramadan has not started yet. Here is day 1, {0}, in {1}:', [dayLabel(today.date), prayer?.place?.label]) : tr('Ramadan has not started yet. Here is day 1, {0}:', [dayLabel(today.date)])) : tr('Day {0} · {1}', [today.day, dayLabel(today.date)])}
                   </T>
                 ) : null}
                 {!prayer?.place ? (
@@ -327,7 +326,7 @@ export default function RamadanMeals() {
                       key={i}
                       accessibilityRole={j.recipeId ? 'button' : 'text'}
                       disabled={!j.recipeId}
-                      onPress={() => j.recipeId && router.push(`/recipe/${j.recipeId}`)}
+                      onPress={() => j.recipeId && router.push(`/recipe/${j.recipeId}?portions=${j.kind === 'suhoor' ? suhoorPortions(settings) : ramadanPortions(settings)}`)}
                       style={[styles.job, marker && styles.jobMark]}
                     >
                       <T size={13.5} weight="bold" style={{ width: 62 }}>
@@ -396,7 +395,7 @@ export default function RamadanMeals() {
                         if (!r) return null;
                         return (
                           <View key={key} style={[styles.row, i < RAMADAN_SLOTS.length - 1 && styles.line]}>
-                            <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                            <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}?portions=${key === 'suhoor' ? suhoorPortions(settings) : ramadanPortions(settings)}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                               <Photo uri={r.image_path} size={50} radius={12} />
                               <View style={{ flex: 1 }}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

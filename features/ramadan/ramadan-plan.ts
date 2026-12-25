@@ -406,6 +406,26 @@ export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number, suh
   };
 }
 
+type FlagRow = { recipe_id: string; suhoor: boolean | null; iftar: boolean | null; make_ahead: boolean | null; freezer?: boolean | null };
+type RpcClient = { rpc: (fn: string) => { range: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }> } };
+
+/**
+ * Every Ramadan flag row. The database sends at most 1,000 rows per request,
+ * and there are more Ramadan dishes than that, so it reads page by page.
+ */
+export async function loadRamadanFlags(supabase: unknown): Promise<RamadanFlags> {
+  const client = supabase as RpcClient;
+  const rows: FlagRow[] = [];
+  for (let from = 0; from < 50_000; from += 1000) {
+    const { data, error } = await client.rpc('ramadan_recipe_flags').range(from, from + 999);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as FlagRow[];
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
+  return ramadanFlags(rows);
+}
+
 /** Reads recipe_enrichment rows into flags. */
 export function ramadanFlags(
   rows: {

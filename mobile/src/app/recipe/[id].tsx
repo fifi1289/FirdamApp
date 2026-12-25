@@ -37,7 +37,9 @@ const STATUS: Record<string, { label: string; color: string }> = {
 };
 
 export default function RecipeScreen() {
-  const { id, plate: openPlate } = useLocalSearchParams<{ id: string; plate?: string }>();
+  const { id, plate: openPlate, portions: portionsParam } = useLocalSearchParams<{ id: string; plate?: string; portions?: string }>();
+  // Opened from the Ramadan plan: sized for the people at iftar (or fasting, for suhoor).
+  const ramadanPortions = Number(portionsParam) > 0 ? Number(portionsParam) : null;
   const little = useLittlePlate(openPlate === '1');
   const insets = useSafeAreaInsets();
   const k = useKitchen();
@@ -84,7 +86,7 @@ export default function RecipeScreen() {
       .catch(() => setRecipe(null));
   }, [id]);
 
-  const portions = k.household?.portions ?? 2;
+  const portions = ramadanPortions ?? k.household?.portions ?? 2;
   const check = useMemo(() => (recipe ? checkRecipe(recipe, k.pantry, portions) : null), [recipe, k.pantry, portions]);
   const toBuy = check?.lines.filter((l) => l.status === 'missing' || l.status === 'short') ?? [];
   // What isn't on the shopping list yet: the button never adds a food twice.
@@ -196,9 +198,13 @@ export default function RecipeScreen() {
           <>
           <Card style={styles.portions}>
             <View style={{ flex: 1 }}>
-              <T weight="bold">{tr('Sized for your family')}</T>
+              <T weight="bold">{ramadanPortions ? tr('Sized for your Ramadan') : tr('Sized for your family')}</T>
               <T size={12.5} color={colors.muted}>
-                {h ? tr('{0} people{1} · recipe serves {2}', [h.people, h.children ? `, ${h.children} child${h.children === 1 ? '' : 'ren'}` : '', recipe.servings ?? '–']) : tr('Add your family in Family to size portions')}
+                {ramadanPortions
+                  ? tr('{0} portions · recipe serves {1}', [formatPortions(ramadanPortions), recipe.servings ?? '–'])
+                  : h
+                    ? tr('{0} people{1} · recipe serves {2}', [h.people, h.children ? `, ${h.children === 1 ? tr('1 child') : tr('{0} children', [h.children])}` : '', recipe.servings ?? '–'])
+                    : tr('Add your family in Family to size portions')}
               </T>
             </View>
             <T weight="extrabold" size={22} color={colors.walnut}>

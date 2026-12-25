@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, Minus, Plus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Check, ChevronDown, Loader2, Minus, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -415,54 +415,90 @@ export function RamadanSetupForm({
   );
 }
 
-/** The answers at a glance, as icons, with Edit. */
+/** The answers at a glance, as icons, with Edit: "Ramadan settings", folded into groups. */
 export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () => void }) {
   const chip = (icon: SetupIcon, label: string) => (
     <span key={`${icon}-${label}`} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
       <SetupGlyph icon={icon} size={15} /> {label}
     </span>
   );
+  const people = peopleLabel(s.iftarAdults, s.iftarChildren);
+  const cuisines = s.cuisines.length
+    ? s.cuisines
+        .slice(0, 3)
+        .map((c) => trn(c))
+        .join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '')
+    : tr('Surprise me');
+  const group = (title: string, chips: ReactNode[]) =>
+    chips.some(Boolean) ? (
+      <div className="space-y-1.5">
+        <p className="text-xs font-semibold text-muted-foreground">{tr(title)}</p>
+        <div className="flex flex-wrap gap-1.5">{chips}</div>
+      </div>
+    ) : null;
   return (
     <Card>
-      <CardContent className="flex flex-wrap items-start gap-3 p-4">
-        <div className="min-w-0 flex-1 space-y-2">
-          <p className="font-bold text-foreground">{tr('Your Ramadan')}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {chip('bowlBig', s.iftarChildren ? tr('{0} adults, {1} children', [s.iftarAdults, s.iftarChildren]) : s.iftarAdults === 1 ? tr('1 adult') : tr('{0} adults', [s.iftarAdults]))}
-            {chip(
-              'plate',
-              s.cuisines.length
-                ? s.cuisines
-                    .slice(0, 3)
-                    .map((c) => trn(c))
-                    .join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '')
-                : tr('Surprise me')
+      <CardContent className="p-4">
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-foreground">{tr('Ramadan settings')}</p>
+              <p className="truncate text-sm text-muted-foreground">
+                {people} · {cuisines}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.preventDefault();
+                onEdit();
+              }}
+            >
+              <SetupGlyph icon="pencil" size={15} className="me-1.5" /> {tr('Edit')}
+            </Button>
+            <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-4 space-y-3">
+            {group('Family and food', [
+              chip('bowlBig', people),
+              chip('plate', cuisines),
+              ...s.courses.map((k) => chip(COURSE_ICON[k], tr(RAMADAN_SLOTS.find((x) => x.key === k)!.label))),
+              ...s.health.map((k) => {
+                const h = RAMADAN_HEALTH.find((x) => x.key === k)!;
+                return chip(h.icon, tr(h.label));
+              }),
+            ])}
+            {group('Your days', [
+              s.homeFrom !== 'allday' ? chip(HOME_FROM.find((h) => h.key === s.homeFrom)!.icon, tr(HOME_FROM.find((h) => h.key === s.homeFrom)!.label)) : null,
+              ...s.cookTimes.map((k) => {
+                const c = COOK_TIMES.find((x) => x.key === k)!;
+                return chip(c.icon, tr(c.label));
+              }),
+              chip('alarm', s.kitchenMinutes < 60 ? tr('{0} min', [s.kitchenMinutes]) : s.kitchenMinutes === 60 ? tr('1 hour') : s.kitchenMinutes === 90 ? tr('1½ hours') : tr('2 hours')),
+              s.freezer !== 'small' ? chip(FREEZERS.find((f) => f.key === s.freezer)!.icon, tr(FREEZERS.find((f) => f.key === s.freezer)!.label)) : null,
+              s.lastTen ? chip('star', tr('Lighter last ten nights')) : null,
+            ])}
+            {group(
+              'Evenings',
+              s.evenings.map((k) => {
+                const e = EVENINGS.find((x) => x.key === k)!;
+                return chip(e.icon, tr(e.label));
+              })
             )}
-            {s.cookTimes.map((k) => {
-              const c = COOK_TIMES.find((x) => x.key === k)!;
-              return chip(c.icon, tr(c.label));
-            })}
-            {chip('alarm', s.kitchenMinutes < 60 ? tr('{0} min', [s.kitchenMinutes]) : s.kitchenMinutes === 60 ? tr('1 hour') : s.kitchenMinutes === 90 ? tr('1½ hours') : tr('2 hours'))}
-            {s.courses.map((k) => chip(COURSE_ICON[k], tr(RAMADAN_SLOTS.find((x) => x.key === k)!.label)))}
-            {s.homeFrom !== 'allday' && chip(HOME_FROM.find((h) => h.key === s.homeFrom)!.icon, tr(HOME_FROM.find((h) => h.key === s.homeFrom)!.label))}
-            {s.evenings.map((k) => {
-              const e = EVENINGS.find((x) => x.key === k)!;
-              return chip(e.icon, tr(e.label));
-            })}
-            {s.freezer !== 'small' && chip(FREEZERS.find((f) => f.key === s.freezer)!.icon, tr(FREEZERS.find((f) => f.key === s.freezer)!.label))}
-            {s.lastTen && chip('star', tr('Lighter last ten nights'))}
-            {s.health.map((k) => {
-              const h = RAMADAN_HEALTH.find((x) => x.key === k)!;
-              return chip(h.icon, tr(h.label));
-            })}
           </div>
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={onEdit}>
-          <SetupGlyph icon="pencil" size={15} className="me-1.5" /> {tr('Edit')}
-        </Button>
+        </details>
       </CardContent>
     </Card>
   );
+}
+
+/** "2 adults, 1 child", with the right plural in every language. */
+function peopleLabel(adults: number, children: number): string {
+  const a = adults === 1 ? tr('1 adult') : tr('{0} adults', [adults]);
+  if (!children) return a;
+  return `${a}, ${children === 1 ? tr('1 child') : tr('{0} children', [children])}`;
 }
 
 /** On the Ramadan page: "Set up your Ramadan" until it's done, then the answers with Edit. */

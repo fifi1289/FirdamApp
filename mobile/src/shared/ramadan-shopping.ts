@@ -56,6 +56,8 @@ export interface RamadanItem {
   partner?: 'clothing';
   /** What the photo shows, when the name alone would bring a brand or be unclear. */
   scene?: string;
+  /** Bump when this item's photo is remade, so phones and browsers load the new one. */
+  photoVersion?: number;
   /** Food (photographed in a bowl) or an object; defaults to the category's. */
   food?: boolean;
 }
@@ -93,7 +95,7 @@ export const RAMADAN_CATEGORIES: RamadanCategory[] = [
       { name: 'Dried hibiscus', note: 'For karkadeh, bissap and zobo', query: 'dried hibiscus flowers' },
       { name: 'Tamarind concentrate', note: 'For tamarind drinks', query: 'tamarind concentrate' },
       { name: 'Basil seeds', note: 'For falooda and sweet drinks', query: 'sabja basil seeds edible' },
-      { name: 'Rose water', query: 'rose water food grade', scene: 'a small ornate glass sprinkler bottle of clear rose water next to scattered pink rose petals' },
+      { name: 'Rose water', query: 'rose water food grade', scene: 'a plain clear glass kitchen bottle of rose water beside a small bowl of creamy white milk pudding topped with chopped pistachios and a few pink rose petals', photoVersion: 4 },
       { name: 'Orange blossom water', query: 'orange blossom water' },
       { name: 'Coconut milk', note: 'For kolak and sweet soups', query: 'coconut milk' },
       { name: 'Palm sugar', note: 'Gula melaka, for kolak and cendol', query: 'palm sugar gula melaka' },
@@ -290,7 +292,7 @@ export function ramadanSlug(name: string): string {
 
 export function ramadanPhoto(item: RamadanItem): string {
   // Bump the version when photos are remade, so phones don't keep the old ones.
-  return `${RAMADAN_PHOTO_BASE}${ramadanSlug(item.name)}.webp?v=3`;
+  return `${RAMADAN_PHOTO_BASE}${ramadanSlug(item.name)}.webp?v=${item.photoVersion ?? 3}`;
 }
 
 /**

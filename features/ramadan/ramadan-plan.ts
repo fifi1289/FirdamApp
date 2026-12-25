@@ -30,6 +30,8 @@ export interface RamadanFlags {
   makeAhead: Set<string>;
   /** Checked as freezing well (unknown counts as no). */
   freezer: Set<string>;
+  /** Share (0–1) of a dish's work that can be done the evening before (chopping, soaking, marinating, a sauce). */
+  ahead: Map<string, number>;
 }
 
 export interface RamadanFamily {
@@ -53,6 +55,23 @@ export interface RamadanFamily {
   freezerDays?: Set<string>;
   /** How many different mains fit in the freezer for those days (each made in a big batch). */
   freezerMains?: number;
+  /** Evenings are free for a little prep: a dish counts only what is left to do on the day. */
+  eveningPrep?: boolean;
+}
+
+/** Most of the evening before that goes on getting tomorrow's iftar ready. */
+export const EVENING_PREP_MAX = 45;
+
+/**
+ * Minutes left to cook on the day once the steps that keep overnight are done the
+ * evening before: a tajine too long for one hour still fits when its marinade and
+ * chopping are done last night.
+ */
+export function dayOfMinutes(slot: RamadanSlot, r: RecipeRow, flags: RamadanFlags, family: RamadanFamily, batches = 1): number {
+  const full = courseMinutes(slot, r, family.portions ?? 4, batches);
+  if (!family.eveningPrep || slot === 'suhoor') return full;
+  const ahead = Math.min(Math.round(full * (flags.ahead.get(r.id) ?? 0)), EVENING_PREP_MAX);
+  return Math.max(5, full - ahead);
 }
 
 /** `again`: the slot is the second day of a dish cooked for two days (soup, dessert). */
@@ -223,8 +242,8 @@ export function ramadanPool(slot: RamadanSlot, recipes: RecipeRow[], flags: Rama
       main: family.budget * 0.6,
       dessert: family.budget * 0.5,
     };
-    const fits = group.filter((r) => courseMinutes(slot, r, family.portions) <= Math.max(10, share[slot as IftarCourse]));
-    group = fits.length >= 3 ? fits : [...group].sort((a, b) => courseMinutes(slot, a, family.portions) - courseMinutes(slot, b, family.portions)).slice(0, Math.max(3, fits.length));
+    const fits = group.filter((r) => dayOfMinutes(slot, r, flags, family) <= Math.max(10, share[slot as IftarCourse]));
+    group = fits.length >= 3 ? fits : [...group].sort((a, b) => dayOfMinutes(slot, a, flags, family) - dayOfMinutes(slot, b, flags, family)).slice(0, Math.max(3, fits.length));
   }
   return group;
 }
@@ -338,8 +357,19 @@ export function buildRamadanPlan(
     // no starter that day (the soup and the main are enough). Swapped dishes are kept.
     const budget = family.dayBudget?.[date] ?? family.budget;
     if (budget) {
-      const cooked = () =>
-        IFTAR_COURSES.reduce((sum, c) => sum + (day[c] && !day.again[c] && !(c === 'main' && day.frozen) ? courseMinutes(c, day[c]!, portions, TWO_DAY_SLOTS.includes(c) ? 2 : 1) : 0), 0);
+      // What is left on the day: the dishes' hands-on time, less what the evening before can
+      // take (at most EVENING_PREP_MAX minutes for the whole iftar; day 1 has no evening before).
+      const cooked = () => {
+        let full = 0;
+        let ahead = 0;
+        for (const c of IFTAR_COURSES) {
+          if (!day[c] || day.again[c] || (c === 'main' && day.frozen)) continue;
+          const m = courseMinutes(c, day[c]!, portions, TWO_DAY_SLOTS.includes(c) ? 2 : 1);
+          full += m;
+          ahead += Math.min(Math.round(m * (flags.ahead.get(day[c]!.id) ?? 0)), Math.max(0, m - 5));
+        }
+        return full - (family.eveningPrep && d > 0 ? Math.min(EVENING_PREP_MAX, ahead) : 0);
+      };
       // Not a dish already on the table today or yesterday.
       const used = new Set([
         ...IFTAR_COURSES.map((c) => day[c]?.id),
@@ -351,9 +381,11 @@ export function buildRamadanPlan(
         if (cooked() <= budget) break;
         if (!day[c] || day.again[c] || swaps[`${d + 1}:${c}`] || (c === 'main' && day.frozen)) continue;
         const batches = TWO_DAY_SLOTS.includes(c) ? 2 : 1;
-        const quickest = [...pools[c]].filter((r) => !used.has(r.id)).sort((a, b) => courseMinutes(c, a, portions, batches) - courseMinutes(c, b, portions, batches));
+        // Day 1 has no evening before it to prepare in.
+        const fam = { ...family, portions, eveningPrep: family.eveningPrep && d > 0 };
+        const quickest = [...pools[c]].filter((r) => !used.has(r.id)).sort((a, b) => dayOfMinutes(c, a, flags, fam, batches) - dayOfMinutes(c, b, flags, fam, batches));
         const quicker = quickest.slice(0, 8)[d % Math.min(8, quickest.length)];
-        if (quicker && courseMinutes(c, quicker, portions, batches) < courseMinutes(c, day[c]!, portions, batches)) {
+        if (quicker && dayOfMinutes(c, quicker, flags, fam, batches) < dayOfMinutes(c, day[c]!, flags, fam, batches)) {
           day[c] = quicker;
           if (batches === 2) pairOverride.set(`${Math.floor(d / 2)}:${c}`, quicker);
         }
@@ -406,7 +438,7 @@ export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number, suh
   };
 }
 
-type FlagRow = { recipe_id: string; suhoor: boolean | null; iftar: boolean | null; make_ahead: boolean | null; freezer?: boolean | null };
+type FlagRow = { recipe_id: string; suhoor: boolean | null; iftar: boolean | null; make_ahead: boolean | null; freezer?: boolean | null; ahead_share?: number | string | null };
 type RpcClient = { rpc: (fn: string) => { range: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }> } };
 
 /**
@@ -434,6 +466,7 @@ export function ramadanFlags(
     iftar: boolean | null;
     make_ahead: boolean | null;
     freezer?: boolean | null;
+    ahead_share?: number | string | null;
   }[]
 ): RamadanFlags {
   const f: RamadanFlags = {
@@ -441,12 +474,15 @@ export function ramadanFlags(
     iftar: new Set(),
     makeAhead: new Set(),
     freezer: new Set(),
+    ahead: new Map(),
   };
   for (const r of rows) {
     if (r.suhoor) f.suhoor.add(r.recipe_id);
     if (r.iftar) f.iftar.add(r.recipe_id);
     if (r.make_ahead) f.makeAhead.add(r.recipe_id);
     if (r.freezer) f.freezer.add(r.recipe_id);
+    const share = Number(r.ahead_share ?? 0);
+    if (share > 0) f.ahead.set(r.recipe_id, Math.min(1, share));
   }
   return f;
 }

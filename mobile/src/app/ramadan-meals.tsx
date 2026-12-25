@@ -140,6 +140,8 @@ export default function RamadanMeals() {
       }),
       freezerDays: ramadanFreezerDays(settings, dates),
       freezerMains: ramadanFreezerMains(settings, dates),
+      // Evenings free for a little prep: dishes count only what is left to do on the day.
+      eveningPrep: !settings.evenings.includes('work') && !settings.evenings.includes('visits'),
     }),
     [k.prefs, settings, dates, timesByDate]
   );

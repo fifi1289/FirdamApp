@@ -1,6 +1,6 @@
 import { fromStamp, toStamp } from '@/features/kitchen-setup/guests-core';
 import type { StoredStage } from '@/features/kitchen-setup/day-plan';
-import { IFTAR_COURSES, TWO_DAY_SLOTS, courseMinutes, readyMinutes, type IftarCourse, type RamadanDay, type RamadanSlot } from '@/features/ramadan/ramadan-plan';
+import { EVENING_PREP_MAX, IFTAR_COURSES, TWO_DAY_SLOTS, courseMinutes, readyMinutes, type IftarCourse, type RamadanDay, type RamadanSlot } from '@/features/ramadan/ramadan-plan';
 
 /**
  * Your Ramadan: the family's answers (cuisines, who is fasting, when they cook,
@@ -476,19 +476,35 @@ export function ramadanJobs(
         };
       });
 
-  // The short steps of a day's dishes that can wait overnight in the fridge (chopping,
-  // soaking, marinating, a sauce), done the evening before: about 20 minutes at most.
+  // The steps of a day's dishes that keep overnight in the fridge (chopping, soaking,
+  // marinating, a sauce), done the evening before. Always the short ones (about 20 minutes);
+  // more when the day's dishes don't fit the family's time, up to 45 minutes, so a tajine
+  // still fits in one hour on the day.
   const shortEvening = s.evenings.includes('work') || s.evenings.includes('visits');
-  const eveningPrep = (d: RamadanDay) => {
+  const budgetOf = (d: RamadanDay, mg: string) => {
+    const m = ramadanDayMinutes(s, [d.date], () => mg)[d.date] ?? s.kitchenMinutes;
+    return s.lastTen && d.day > 20 ? Math.min(m, 40) : m;
+  };
+  const eveningPrep = (d: RamadanDay, mg: string) => {
+    const dishes = dishesOf(d);
+    const over = dishes.reduce((a, x) => a + x.active, 0) - budgetOf(d, mg);
+    const cap = Math.min(EVENING_PREP_MAX, Math.max(20, over));
     const out: { x: Dish; steps: StoredStage[]; minutes: number }[] = [];
     let total = 0;
-    for (const x of dishesOf(d)) {
+    // The longest dishes first: they gain the most from being started the evening before.
+    for (const x of [...dishes].sort((a, b) => b.active - a.active)) {
+      const all = stages.get(x.r.id) ?? [];
+      const whole = all.reduce((a, st) => a + st.minutes, 0);
+      if (!whole) continue;
       const steps: StoredStage[] = [];
       let minutes = 0;
-      for (const st of stages.get(x.r.id) ?? []) {
-        if (st.aheadHours < 12 || st.minutes > 15 || st.minutes >= x.active || total + minutes + st.minutes > 20) continue;
+      // A step's share of the dish's hands-on time (its minutes include simmering and resting).
+      for (const st of all.filter((st) => st.aheadHours >= 12).sort((a, b) => a.minutes - b.minutes)) {
+        // At least 5 minutes stay for the day itself (warming, serving).
+        const saved = Math.min(Math.max(1, Math.round((x.active * st.minutes) / whole)), x.active - minutes - 5);
+        if (saved < 1 || total + minutes + saved > cap) continue;
         steps.push(st);
-        minutes += st.minutes;
+        minutes += saved;
       }
       if (steps.length) {
         out.push({ x, steps, minutes });
@@ -497,7 +513,7 @@ export function ramadanJobs(
     }
     return out;
   };
-  const preppedFor = (d: RamadanDay) => new Map(eveningPrep(d).map((p) => [p.x.r.id, p.minutes]));
+  const preppedFor = (d: RamadanDay, mg: string) => new Map(eveningPrep(d, mg).map((p) => [p.x.r.id, p.minutes]));
 
   // Iftar, backwards from 5 minutes before maghrib: hot dishes last, longest first further back.
   const placeIftar = (dishes: Dish[], end: Date): RamadanJob[] => {
@@ -528,12 +544,13 @@ export function ramadanJobs(
   const cookedBefore = (d: RamadanDay, mg: string) => {
     if (cooksEveningBefore(s, d.date, mg)) return true;
     if (homeStart === null || isWeekend(d.date)) return false;
-    return placeIftar(dishesOf(d), fromStamp(`${d.date}T${mg}`)).some((j) => hhmm(j.at.slice(11)) < homeStart);
+    const prep = d.day > 1 && !shortEvening ? preppedFor(d, mg) : undefined;
+    return placeIftar(dishesOf(d, prep), fromStamp(`${d.date}T${mg}`)).some((j) => hhmm(j.at.slice(11)) < homeStart);
   };
   const nightBefore = cookedBefore(day, times.maghrib);
   const tomorrowBefore = opts.tomorrow ? cookedBefore(opts.tomorrow, opts.tomorrowMaghrib ?? times.maghrib) : false;
   // Last night's short prep (from day 2 on, unless evenings are taken by work or visits).
-  const prepped = day.day > 1 && !shortEvening && !nightBefore ? preppedFor(day) : undefined;
+  const prepped = day.day > 1 && !shortEvening && !nightBefore ? preppedFor(day, times.maghrib) : undefined;
   if (!nightBefore) jobs.push(...placeIftar(dishesOf(day, prepped), maghrib));
   // Cooked last night: only warming before maghrib.
   else if (dishesOf(day).some((x) => HOT.includes(x.c))) jobs.push({ at: toStamp(addMin(maghrib, -20)), kind: 'iftar', label: 'Warm iftar cooked last night', minutes: 10 });
@@ -589,7 +606,7 @@ export function ramadanJobs(
     } else if (!shortEvening) {
       // Get tomorrow ready: the short steps that keep overnight in the fridge, so the
       // fasting day has less to do. Tomorrow's iftar jobs are shortened by the same minutes.
-      const prep = eveningPrep(opts.tomorrow);
+      const prep = eveningPrep(opts.tomorrow, opts.tomorrowMaghrib ?? times.maghrib);
       if (prep.length)
         tonight({
           kind: 'ahead',

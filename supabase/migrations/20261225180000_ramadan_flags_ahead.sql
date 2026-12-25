@@ -15,3 +15,6 @@ as $function$
   where r.is_active and (e.suhoor or e.iftar)
   order by e.recipe_id;
 $function$;
+
+revoke execute on function public.ramadan_recipe_flags() from public, anon;
+grant execute on function public.ramadan_recipe_flags() to authenticated;

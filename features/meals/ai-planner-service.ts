@@ -121,7 +121,7 @@ export async function requestAIPlan(
     | null;
 
   if (!res.ok) {
-    const message = json?.error ?? tr('AI planner request failed ({0}).', [res.status]);
+    const message = json?.error ?? tr('The meal plan could not be made ({0}).', [res.status]);
     throw new AIPlannerError(message, res.status, json?.details);
   }
 

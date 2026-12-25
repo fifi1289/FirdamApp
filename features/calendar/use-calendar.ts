@@ -63,7 +63,7 @@ export function useCalendarData(rangeStart: Date, rangeEnd: Date, fasting: Fasti
       if (cancelled) return;
       const map = new Map<string, HijriLabel>();
       for (const days of results) {
-        for (const d of days) {
+        for (const d of Array.isArray(days) ? days : []) {
           map.set(iso(parseGregorian(d.gregorian.date)), {
             day: Number(d.hijri.day),
             month: hijriMonthLabel(d.hijri),

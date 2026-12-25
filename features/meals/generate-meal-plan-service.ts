@@ -248,13 +248,13 @@ export async function requestAISwapMeal(input: {
   });
   const json = (await res.json().catch(() => null)) as { meal?: Record<string, unknown>; error?: string; translations?: unknown } | null;
   if (!res.ok || !json?.meal) {
-    throw new GenerateMealPlanError(json?.error ?? tr('The AI chef could not swap this meal ({0}).', [res.status]), res.status);
+    throw new GenerateMealPlanError(json?.error ?? tr('Firdam could not swap this meal ({0}).', [res.status]), res.status);
   }
   applyTranslations(json.translations);
   const meal = normalizeMeal({ ...json.meal, id: (json.meal.id as string | undefined) ?? newPlanId(), type: input.type });
   const allergies = input.preferences.allergies ?? [];
   if (allergies.length && conflictsWithAllergies(meal.ingredients.map((i) => i.name), allergies)) {
-    throw new GenerateMealPlanError('The AI chef suggested something with a family allergy. Please try again.', 422);
+    throw new GenerateMealPlanError('Firdam suggested something with a family allergy. Please try again.', 422);
   }
   return meal;
 }

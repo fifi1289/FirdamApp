@@ -104,7 +104,7 @@ export default function MealScreen() {
             {k.prefs?.allergies.length && mealConflicts(meal, k.prefs.allergies) ? (
               <Badge label={tr('Contains a family allergy — make a new plan or skip this meal')} tone="brick" />
             ) : (
-              <Badge label={tr('Written by the AI chef — check labels for allergens')} tone="amber" />
+              <Badge label={tr('A new recipe from Firdam — check labels for allergens')} tone="amber" />
             )}
           </View>
           <PlateSwitch ones={little.ones} stages={little.stages} plate={little.plate} onChange={little.setPlate} ingredients={meal.ingredients.map((i) => i.name)} />

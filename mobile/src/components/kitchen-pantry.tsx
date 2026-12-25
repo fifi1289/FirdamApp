@@ -191,7 +191,10 @@ export function PantryView() {
     }
   };
   const scanReceipt = () =>
-    showAlert(tr('Scan a receipt'), tr('Food on the receipt goes into your pantry. The free plan includes one scan a month.'), [
+    // Reading a receipt uses a paid service: Firdam Family only.
+    !k.paid
+      ? showAlert(tr('Scan receipts with Firdam Family'), tr('Firdam Family reads your receipts and puts the food in your pantry, up to 30 a month. On the free plan, add food with quick add.'))
+      : showAlert(tr('Scan a receipt'), tr('Food on the receipt goes into your pantry.'), [
       { text: 'Take a photo', onPress: () => scanWith('camera') },
       { text: 'Choose a photo', onPress: () => scanWith('library') },
       { text: 'Cancel', style: 'cancel' },

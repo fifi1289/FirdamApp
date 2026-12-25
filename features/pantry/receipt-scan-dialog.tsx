@@ -317,8 +317,8 @@ export function ReceiptScanDialog({ open, onOpenChange }: { open: boolean; onOpe
       <UpgradeDialog
         open={upgradeOpen}
         onOpenChange={setUpgradeOpen}
-        title={tr('More receipt scans with Firdam Family')}
-        description={tr('The free plan includes one receipt a month. Firdam Family scans up to 30.')}
+        title={tr('Scan receipts with Firdam Family')}
+        description={tr('Firdam Family reads your receipts and puts the food in your pantry, up to 30 a month. On the free plan, add food with quick add.')}
       />
     </>
   );

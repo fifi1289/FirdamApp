@@ -360,8 +360,8 @@ const FREE_COMPANION_MESSAGES_PER_MONTH = 0;
 const PAID_AI_PLANS_PER_MONTH = 8;
 // Receipt scans (paid plans only): about $0.01 each in OpenAI fees.
 const PAID_RECEIPT_SCANS_PER_MONTH = 30;
-// Free plan: one receipt a month to try it.
-const FREE_RECEIPT_SCANS_PER_MONTH = 1;
+// Reading a receipt or a photo uses a paid service: Firdam Family only.
+const FREE_RECEIPT_SCANS_PER_MONTH = 0;
 const PAID_COMPANION_MESSAGES_PER_DAY = 20;
 // Swapping one meal with the AI chef (about $0.0005 each). Separate from whole
 // AI plans so a swap never uses up a plan. Library swaps are always unlimited.
@@ -461,7 +461,7 @@ async function isAdminUser(userId: string): Promise<boolean> {
 // ── receipt-scan ──
 /**
  * Reads a shopping receipt photo and returns the food items on it, ready for
- * the family to check before they go into the pantry. Free plan: 1 a month.
+ * the family to check before they go into the pantry. Firdam Family only.
  *
  * POST { image: "data:image/jpeg;base64,…" }
  * → { items: [{ name, quantity, unit, category, staple }], store, date, total, currency, used, limit }
@@ -509,7 +509,7 @@ Deno.serve(async (req) => {
     const limit = plan === "free" ? FREE_RECEIPT_SCANS_PER_MONTH : PAID_RECEIPT_SCANS_PER_MONTH;
     const used = await countUsageThisMonth(user.id, "receipt_scan");
     if (plan === "free" && used >= limit) {
-      return json({ error: "You've used this month's free receipt scan. Quick add still works.", code: "limit_reached" }, 402);
+      return json({ error: "Scanning a receipt is part of Firdam Family. Quick add still works.", code: "limit_reached" }, 402);
     }
     if (used >= limit) {
       return json(

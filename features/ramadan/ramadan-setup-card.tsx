@@ -7,18 +7,25 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
-import type { RecipeRow } from '@/features/meals/plan-core';
+import { cuisineNames, type RecipeRow } from '@/features/meals/plan-core';
 import { IFTAR_COURSES, RAMADAN_SLOTS, type IftarCourse } from '@/features/ramadan/ramadan-plan';
+import { ALLERGY_CHOICES } from '@/features/kitchen-setup/setup-core';
 import {
+  ALLERGY_ICON,
   COOK_TIMES,
   COURSE_ICON,
   DEFAULT_RAMADAN,
+  EVENINGS,
+  FREEZERS,
+  HOME_FROM,
   KITCHEN_TIMES,
+  RAMADAN_DIETS,
   RAMADAN_HEALTH,
   SETUP_ICONS,
   healthNotes,
   ramadanSettingsRow,
   readRamadanSettings,
+  type FamilySafety,
   type RamadanSettings,
   type SetupIcon,
 } from '@/features/ramadan/ramadan-setup';
@@ -39,7 +46,11 @@ export function useRamadanSettings() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [settings, setSettings] = useState<RamadanSettings | null | undefined>(undefined);
   useEffect(() => {
-    const from = supabase.from as unknown as (t: string) => { select: (c: string) => { maybeSingle: () => Promise<{ data: Record<string, unknown> | null }> } };
+    const from = supabase.from as unknown as (t: string) => {
+      select: (c: string) => {
+        maybeSingle: () => Promise<{ data: Record<string, unknown> | null }>;
+      };
+    };
     from
       .call(supabase, 'ramadan_settings')
       .select('*')
@@ -50,7 +61,9 @@ export function useRamadanSettings() {
   const save = useCallback(
     async (next: RamadanSettings) => {
       setSettings(next);
-      const from = supabase.from as unknown as (t: string) => { upsert: (row: unknown) => Promise<{ error: { message: string } | null }> };
+      const from = supabase.from as unknown as (t: string) => {
+        upsert: (row: unknown) => Promise<{ error: { message: string } | null }>;
+      };
       const { error } = await from.call(supabase, 'ramadan_settings').upsert(ramadanSettingsRow(next));
       if (error) throw new Error(error.message);
     },
@@ -121,12 +134,12 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: string | null; count: number }[] {
   const by = new Map<string, { photo: string | null; count: number }>();
   for (const r of recipes) {
-    const c = r.cuisine?.name;
-    if (!c) continue;
-    const e = by.get(c) ?? { photo: null, count: 0 };
-    e.count++;
-    if (!e.photo && r.image_path) e.photo = r.image_path;
-    by.set(c, e);
+    for (const c of cuisineNames(r)) {
+      const e = by.get(c) ?? { photo: null, count: 0 };
+      e.count++;
+      if (!e.photo && r.image_path) e.photo = r.image_path;
+      by.set(c, e);
+    }
   }
   return Array.from(by, ([name, e]) => ({ name, ...e }))
     .filter((c) => c.count >= 5)
@@ -136,16 +149,25 @@ export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: st
 /** "Set up your Ramadan": every answer is a tap on a picture. */
 export function RamadanSetupForm({
   initial,
+  safety,
   cuisines,
   onSave,
   onCancel,
 }: {
   initial: RamadanSettings;
+  safety: FamilySafety;
   cuisines: { name: string; photo: string | null }[];
-  onSave: (s: RamadanSettings) => Promise<void>;
+  onSave: (s: RamadanSettings, safety: FamilySafety) => Promise<void>;
   onCancel?: () => void;
 }) {
   const [s, setS] = useState<RamadanSettings>(initial);
+  // Allergies first, always: shown from the family profile, and asked when there is none yet.
+  // "No allergies" must be tapped; it is never assumed.
+  const [allergies, setAllergies] = useState<string[]>(safety.allergies);
+  const [diets, setDiets] = useState<string[]>(safety.diets);
+  const [noAllergies, setNoAllergies] = useState(safety.answered && !safety.allergies.length);
+  const allergyAnswered = noAllergies || allergies.length > 0;
+  const otherAllergies = allergies.filter((a) => !ALLERGY_CHOICES.some((c) => c.key === a));
   const [all, setAll] = useState(false);
   const [saving, setSaving] = useState(false);
   const shown = all ? cuisines : cuisines.slice(0, 12);
@@ -159,6 +181,49 @@ export function RamadanSetupForm({
           <h2 className="text-xl font-bold text-foreground">{tr('Set up your Ramadan')}</h2>
           <p className="text-sm text-muted-foreground">{tr('Tap what fits your family. You can change it any time.')}</p>
         </div>
+
+        <section className="space-y-3 rounded-2xl border-2 border-primary/30 bg-primary/5 p-4">
+          <h3 className="flex items-center gap-2 font-semibold">
+            <SetupGlyph icon="shield" size={20} /> {tr('Allergies in your family')}
+          </h3>
+          <p className="text-xs text-muted-foreground">{tr('Every dish in your plan is checked against these. They are saved for Kitchen, Lunchbox and Guests too.')}</p>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            <Tile
+              on={noAllergies}
+              onClick={() => {
+                setNoAllergies(true);
+                setAllergies([]);
+              }}
+              icon="check"
+              label={tr('No allergies')}
+            />
+            {ALLERGY_CHOICES.map((c) => (
+              <Tile
+                key={c.key}
+                on={allergies.includes(c.key)}
+                onClick={() => {
+                  setNoAllergies(false);
+                  setAllergies(toggle(allergies, c.key));
+                }}
+                icon={ALLERGY_ICON[c.key] ?? 'shield'}
+                label={tr(c.label)}
+              />
+            ))}
+          </div>
+          {otherAllergies.length > 0 && <p className="text-xs text-muted-foreground">{tr('Also avoided: {0}', [otherAllergies.join(', ')])}</p>}
+          <h4 className="pt-1 text-sm font-semibold">{tr('Way of eating')}</h4>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <Tile
+              on={!diets.some((d) => RAMADAN_DIETS.some((x) => x.key === d))}
+              onClick={() => setDiets(diets.filter((d) => !RAMADAN_DIETS.some((x) => x.key === d)))}
+              icon="plate"
+              label={tr('A bit of everything')}
+            />
+            {RAMADAN_DIETS.map((d) => (
+              <Tile key={d.key} on={diets.includes(d.key)} onClick={() => setDiets(toggle(diets, d.key))} icon={d.icon} label={tr(d.label)} />
+            ))}
+          </div>
+        </section>
 
         <section className="space-y-3">
           <h3 className="font-semibold">{tr('Cuisines for suhoor and iftar')}</h3>
@@ -214,10 +279,58 @@ export function RamadanSetupForm({
           <h3 className="font-semibold">{tr('Time in the kitchen before iftar')}</h3>
           <div className="grid grid-cols-4 gap-2">
             {KITCHEN_TIMES.map((m) => (
-              <Tile key={m} on={s.kitchenMinutes === m} onClick={() => set('kitchenMinutes', m)} icon="alarm" label={m < 60 ? tr('{0} min', [m]) : m === 60 ? tr('1 hour') : m === 90 ? tr('1½ hours') : tr('2 hours')} />
+              <Tile
+                key={m}
+                on={s.kitchenMinutes === m}
+                onClick={() => set('kitchenMinutes', m)}
+                icon="alarm"
+                label={m < 60 ? tr('{0} min', [m]) : m === 60 ? tr('1 hour') : m === 90 ? tr('1½ hours') : tr('2 hours')}
+              />
             ))}
           </div>
           <p className="text-xs text-muted-foreground">{tr('Hands-on time. Soup and dessert are made for two days at a time.')}</p>
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="font-semibold">{tr('When is someone home to cook on weekdays?')}</h3>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {HOME_FROM.map((h) => (
+              <Tile key={h.key} on={s.homeFrom === h.key} onClick={() => set('homeFrom', h.key)} icon={h.icon} label={tr(h.label)} />
+            ))}
+          </div>
+          {s.homeFrom === 'maghrib' && <p className="text-xs text-muted-foreground">{tr('Iftar is cooked the evening before and warmed at maghrib.')}</p>}
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="font-semibold">{tr('What fills your evenings?')}</h3>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {EVENINGS.map((e) => (
+              <Tile key={e.key} on={s.evenings.includes(e.key)} onClick={() => set('evenings', toggle(s.evenings, e.key))} icon={e.icon} label={tr(e.label)} />
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{tr('Evening kitchen jobs only go in the time left free.')}</p>
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="font-semibold">{tr('Freezer space')}</h3>
+          <div className="grid grid-cols-3 gap-2">
+            {FREEZERS.map((f) => (
+              <Tile key={f.key} on={s.freezer === f.key} onClick={() => set('freezer', f.key)} icon={f.icon} label={tr(f.label)} sub={tr(f.sub)} />
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="font-semibold">{tr('The last ten nights')}</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Tile
+              on={s.lastTen}
+              onClick={() => set('lastTen', !s.lastTen)}
+              icon="star"
+              label={tr('Make them lighter')}
+              sub={s.freezer === 'none' ? tr('Short dishes, more time for worship') : tr('Freezer meals and short dishes, more time for worship')}
+            />
+          </div>
         </section>
 
         <section className="space-y-3">
@@ -230,7 +343,11 @@ export function RamadanSetupForm({
                 onClick={() => {
                   const next = toggle(s.courses, x.key as IftarCourse);
                   // Keep them in meal order, and at least one.
-                  if (next.length) set('courses', IFTAR_COURSES.filter((c) => next.includes(c)));
+                  if (next.length)
+                    set(
+                      'courses',
+                      IFTAR_COURSES.filter((c) => next.includes(c))
+                    );
                 }}
                 icon={COURSE_ICON[x.key]}
                 label={tr(x.label)}
@@ -273,11 +390,11 @@ export function RamadanSetupForm({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            disabled={saving || !s.cookTimes.length}
+            disabled={saving || !s.cookTimes.length || !allergyAnswered}
             onClick={async () => {
               setSaving(true);
               try {
-                await onSave(s);
+                await onSave(s, { allergies, diets, answered: true });
               } finally {
                 setSaving(false);
               }
@@ -292,6 +409,7 @@ export function RamadanSetupForm({
             </Button>
           )}
         </div>
+        {!allergyAnswered && <p className="text-sm font-medium text-destructive">{tr('Tap your family’s allergies, or “No allergies”, to continue.')}</p>}
       </CardContent>
     </Card>
   );
@@ -311,13 +429,28 @@ export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () =
           <p className="font-bold text-foreground">{tr('Your Ramadan')}</p>
           <div className="flex flex-wrap gap-1.5">
             {chip('bowlBig', s.iftarChildren ? tr('{0} adults, {1} children', [s.iftarAdults, s.iftarChildren]) : s.iftarAdults === 1 ? tr('1 adult') : tr('{0} adults', [s.iftarAdults]))}
-            {chip('plate', s.cuisines.length ? s.cuisines.slice(0, 3).map((c) => trn(c)).join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '') : tr('Surprise me'))}
+            {chip(
+              'plate',
+              s.cuisines.length
+                ? s.cuisines
+                    .slice(0, 3)
+                    .map((c) => trn(c))
+                    .join(', ') + (s.cuisines.length > 3 ? ` +${s.cuisines.length - 3}` : '')
+                : tr('Surprise me')
+            )}
             {s.cookTimes.map((k) => {
               const c = COOK_TIMES.find((x) => x.key === k)!;
               return chip(c.icon, tr(c.label));
             })}
             {chip('alarm', s.kitchenMinutes < 60 ? tr('{0} min', [s.kitchenMinutes]) : s.kitchenMinutes === 60 ? tr('1 hour') : s.kitchenMinutes === 90 ? tr('1½ hours') : tr('2 hours'))}
             {s.courses.map((k) => chip(COURSE_ICON[k], tr(RAMADAN_SLOTS.find((x) => x.key === k)!.label)))}
+            {s.homeFrom !== 'allday' && chip(HOME_FROM.find((h) => h.key === s.homeFrom)!.icon, tr(HOME_FROM.find((h) => h.key === s.homeFrom)!.label))}
+            {s.evenings.map((k) => {
+              const e = EVENINGS.find((x) => x.key === k)!;
+              return chip(e.icon, tr(e.label));
+            })}
+            {s.freezer !== 'small' && chip(FREEZERS.find((f) => f.key === s.freezer)!.icon, tr(FREEZERS.find((f) => f.key === s.freezer)!.label))}
+            {s.lastTen && chip('star', tr('Lighter last ten nights'))}
             {s.health.map((k) => {
               const h = RAMADAN_HEALTH.find((x) => x.key === k)!;
               return chip(h.icon, tr(h.label));

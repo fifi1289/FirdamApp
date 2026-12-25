@@ -95,8 +95,8 @@ const FREE_COMPANION_MESSAGES_PER_MONTH = 0;
 const PAID_AI_PLANS_PER_MONTH = 8;
 // Receipt scans (paid plans only): about $0.01 each in OpenAI fees.
 const PAID_RECEIPT_SCANS_PER_MONTH = 30;
-// Free plan: one receipt a month to try it.
-const FREE_RECEIPT_SCANS_PER_MONTH = 1;
+// Reading a receipt or a photo uses a paid service: Firdam Family only.
+const FREE_RECEIPT_SCANS_PER_MONTH = 0;
 const PAID_COMPANION_MESSAGES_PER_DAY = 20;
 // Swapping one meal with the AI chef (about $0.0005 each). Separate from whole
 // AI plans so a swap never uses up a plan. Library swaps are always unlimited.

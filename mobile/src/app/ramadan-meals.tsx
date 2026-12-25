@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -28,10 +28,26 @@ import {
   type RamadanSlot,
   type RamadanSwaps,
 } from '@/shared/ramadan-plan';
-import { COURSE_ICON, DEFAULT_RAMADAN, ramadanJobs, ramadanPortions, suhoorPortions, type RamadanJob, type RamadanSettings, type SetupIcon } from '@/shared/ramadan-setup';
+import {
+  COURSE_ICON,
+  DEFAULT_RAMADAN,
+  freezerBatches,
+  ramadanDayMinutes,
+  ramadanFreezerDays,
+  ramadanFreezerMains,
+  ramadanJobs,
+  ramadanPortions,
+  suhoorPortions,
+  type RamadanJob,
+  type RamadanSettings,
+  type SetupIcon,
+} from '@/shared/ramadan-setup';
 import type { StoredStage } from '@/shared/day-plan';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
 import { scheduleRamadanReminders } from '@/lib/ramadan-reminders';
+import { RamadanRecipes } from '@/components/ramadan-recipes';
+import { PantryReminder } from '@/components/pantry-reminder';
+import type { PantryLike } from '@/shared/pantry-engine';
 import { colors } from '@/theme';
 
 type Tab = 'today' | 'plan' | 'recipes' | 'shopping';
@@ -53,11 +69,16 @@ export default function RamadanMeals() {
   const [editing, setEditing] = useState(params.setup === '1');
   const [stages, setStages] = useState<Map<string, StoredStage[] | null>>(new Map());
   const [week, setWeek] = useState(0);
+  // The buttons answer at once; the new content follows a moment later.
+  const shownTab = useDeferredValue(tab);
+  const shownWeek = useDeferredValue(week);
   const [recipes, setRecipes] = useState<RecipeRow[] | null>(null);
   const [flags, setFlags] = useState<RamadanFlags | null>(null);
   const [seed, setSeed] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Has the family answered allergies yet (a family profile exists)? Until then, no plan.
+  const [answered, setAnswered] = useState<boolean | null>(null);
 
   useEffect(() => {
     loadRecipes()
@@ -69,6 +90,14 @@ export default function RamadanMeals() {
       .call(supabase, 'ramadan_recipe_flags')
       .then(({ data, error }) => (error ? setProblem(error.message) : setFlags(ramadanFlags((data ?? []) as Parameters<typeof ramadanFlags>[0]))))
       .catch(() => setProblem(tr('Please try again.')));
+    supabase
+      .from('meal_preferences')
+      .select('id')
+      .maybeSingle()
+      .then(
+        ({ data }) => setAnswered(!!data),
+        () => setAnswered(false)
+      );
     supabase.auth
       .getUser()
       .then(({ data }) => setSeed(data.user?.id ?? 'family'))
@@ -88,6 +117,12 @@ export default function RamadanMeals() {
       },
     [saved, k.prefs, k.household]
   );
+  // Fajr and maghrib for every day, worked out once (not on every tap).
+  const timesByDate = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof timesFor>['times'] | null>();
+    for (const iso of dates) m.set(iso, prayer?.place ? timesFor(prayer, prayer.place, new Date(`${iso}T12:00:00`)).times : null);
+    return m;
+  }, [dates, prayer]);
   const swaps: RamadanSwaps = settings.swaps;
   const family = useMemo(
     () => ({
@@ -100,10 +135,16 @@ export default function RamadanMeals() {
       budget: settings.kitchenMinutes,
       portions: ramadanPortions(settings),
       freshSuhoor: settings.cookTimes.includes('suhoor'),
+      dayBudget: ramadanDayMinutes(settings, dates, (d) => {
+        const t = timesByDate.get(d);
+        return t ? hhmm(t.maghrib) : null;
+      }),
+      freezerDays: ramadanFreezerDays(settings, dates),
+      freezerMains: ramadanFreezerMains(settings, dates),
     }),
-    [k.prefs, settings]
+    [k.prefs, settings, dates, timesByDate]
   );
-  const ready = !!(recipes && flags && seed && ramadan && saved !== undefined);
+  const ready = !!(recipes && flags && seed && ramadan && saved !== undefined && answered !== null);
   const plan = useMemo(
     () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${seed}:${ramadan!.year}`, swaps, settings.courses) : []),
     [ready, recipes, flags, family, dates, seed, ramadan, swaps, settings.courses]
@@ -126,15 +167,16 @@ export default function RamadanMeals() {
 
   // Today during Ramadan; before it starts, a look at day 1.
   const todayIso = isoOf(new Date());
-  const todayIndex = Math.max(0, plan.findIndex((d) => d.date === todayIso));
+  const todayIndex = Math.max(
+    0,
+    plan.findIndex((d) => d.date === todayIso)
+  );
   const today = plan[todayIndex];
   const preview = !!today && today.date !== todayIso;
-  const timesOn = (iso: string) => (prayer?.place ? timesFor(prayer, prayer.place, new Date(`${iso}T12:00:00`)).times : null);
+  const timesOn = (iso: string) => timesByDate.get(iso) ?? null;
 
   useEffect(() => {
-    const ids = [today, plan[todayIndex + 1]]
-      .flatMap((d) => (d ? (['suhoor', ...IFTAR_COURSES] as RamadanSlot[]).map((x) => d[x]?.id) : []))
-      .filter((x): x is string => !!x && !stages.has(x));
+    const ids = [today, plan[todayIndex + 1]].flatMap((d) => (d ? (['suhoor', ...IFTAR_COURSES] as RamadanSlot[]).map((x) => d[x]?.id) : [])).filter((x): x is string => !!x && !stages.has(x));
     if (!ids.length) return;
     (supabase.from as unknown as (t: string) => { select: (c: string) => { in: (k: string, v: string[]) => Promise<{ data: { recipe_id: string; stages: StoredStage[] | null }[] | null }> } })
       .call(supabase, 'recipe_stages')
@@ -150,6 +192,7 @@ export default function RamadanMeals() {
       .catch(() => {});
   }, [today, plan, todayIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const batches = useMemo(() => freezerBatches(plan, settings), [plan, settings]);
   const jobs: RamadanJob[] = useMemo(() => {
     if (!today) return [];
     const tomorrow = plan[todayIndex + 1] ?? null;
@@ -160,13 +203,17 @@ export default function RamadanMeals() {
       tomorrowMaghrib: t2 ? hhmm(t2.maghrib) : t ? hhmm(t.maghrib) : '18:00',
       weekAhead: plan.slice(todayIndex + 1, todayIndex + 8),
       makeAhead: flags?.makeAhead,
+      freezeMains: batches.get(today.date),
     });
-  }, [today, plan, todayIndex, stages, settings, prayer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [today, plan, todayIndex, stages, settings, timesByDate, batches]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Phone reminders for today's jobs, only once Ramadan has started.
   useEffect(() => {
     if (!saved || preview || !jobs.length) return;
-    scheduleRamadanReminders(jobs.filter((j) => j.kind !== 'maghrib' && j.kind !== 'fajr'), saved.reminders).catch(() => {});
+    scheduleRamadanReminders(
+      jobs.filter((j) => j.kind !== 'maghrib' && j.kind !== 'fajr'),
+      saved.reminders
+    ).catch(() => {});
   }, [jobs, saved, preview]);
 
   const addWeek = async (w: number) => {
@@ -175,7 +222,11 @@ export default function RamadanMeals() {
     setBusy(w);
     try {
       const needs = shoppingForPlan(ramadanDaysAsPlan(days, ramadanPortions(settings), suhoorPortions(settings)), k.pantry, days[0]!.date, k.items);
-      const added = await addShoppingItems(k.listId, needs.map((n) => ({ ...n, fromMealPlan: true })), k.items);
+      const added = await addShoppingItems(
+        k.listId,
+        needs.map((n) => ({ ...n, fromMealPlan: true })),
+        k.items
+      );
       await refreshShopping();
       showAlert(
         added ? tr('Updated {0} item{1}', [added, added === 1 ? '' : 's']) : tr('Nothing to add'),
@@ -202,13 +253,21 @@ export default function RamadanMeals() {
             {tr('Ramadan starts around {0}, depending on the moon sighting.', [dayLabel(ramadan.start)])}
           </T>
         ) : null}
-        {saved !== undefined && recipes && (editing || saved === null) ? (
+        {saved !== undefined && recipes && answered !== null && (editing || saved === null || !answered) ? (
           <RamadanSetupForm
             initial={settings}
+            safety={{ allergies: k.prefs?.allergies ?? [], diets: k.prefs?.dietaryPreferences ?? [], answered }}
             cuisines={ramadanCuisines(recipes.filter((r) => flags?.iftar.has(r.id) || flags?.suhoor.has(r.id)))}
             onCancel={saved ? () => setEditing(false) : undefined}
-            onSave={async (next) => {
+            onSave={async (next, safety) => {
               try {
+                // Allergies and diets go to the one family profile, for Kitchen, Lunchbox and Guests too.
+                const { error } = await supabase
+                  .from('meal_preferences')
+                  .upsert({ allergies: safety.allergies, dietary_preferences: safety.diets, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+                if (error) throw new Error(error.message);
+                setAnswered(true);
+                await k.refresh();
                 await save(next);
                 setEditing(false);
                 // Asks for permission once, when reminders are wanted.
@@ -221,213 +280,186 @@ export default function RamadanMeals() {
         ) : saved ? (
           <RamadanSummary s={saved} onEdit={() => setEditing(true)} />
         ) : null}
-        <Segmented
-          options={[
-            { key: 'today', label: 'Today' },
-            { key: 'plan', label: 'Plan' },
-            { key: 'recipes', label: 'Recipes' },
-            { key: 'shopping', label: 'Shopping' },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
+        {saved && answered ? (
+          <>
+            <Segmented
+              options={[
+                { key: 'today', label: 'Today' },
+                { key: 'plan', label: 'Plan' },
+                { key: 'recipes', label: 'Recipes' },
+                { key: 'shopping', label: 'Shopping' },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
 
-        {problem ? (
-          <T size={14} color={colors.brickText}>
-            {problem}
-          </T>
-        ) : !ready ? (
-          <View style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}>
-            <ActivityIndicator color={colors.walnut} />
-            <T size={14} color={colors.muted}>
-              {tr('Planning your month…')}
-            </T>
-          </View>
-        ) : tab === 'today' ? (
-          <>
-            {today ? (
-              <T size={14} color={colors.muted}>
-                {preview ? tr('Ramadan has not started yet. Here is day 1, {0}:', [dayLabel(today.date)]) : tr('Day {0} · {1}', [today.day, dayLabel(today.date)])}
+            {problem ? (
+              <T size={14} color={colors.brickText}>
+                {problem}
               </T>
-            ) : null}
-            {!prayer?.place ? (
-              <T size={13.5} color={colors.muted}>
-                {tr('Set your location in Prayer to time the jobs around fajr and maghrib.')}
-              </T>
-            ) : null}
-            {jobs.map((j, i) => {
-              const marker = j.kind === 'maghrib' || j.kind === 'fajr';
-              const icon: SetupIcon = j.kind === 'maghrib' ? 'moon' : j.kind === 'fajr' ? 'sun' : j.kind === 'suhoor' ? 'egg' : j.kind === 'batch' ? 'calendar' : j.kind === 'ahead' ? 'moon' : 'utensils';
-              const [y, m, d] = j.at.slice(0, 10).split('-').map(Number);
-              const [h, min] = j.at.slice(11).split(':').map(Number);
-              return (
-                <Pressable
-                  key={i}
-                  accessibilityRole={j.recipeId ? 'button' : 'text'}
-                  disabled={!j.recipeId}
-                  onPress={() => j.recipeId && router.push(`/recipe/${j.recipeId}`)}
-                  style={[styles.job, marker && styles.jobMark]}
-                >
-                  <T size={13.5} weight="bold" style={{ width: 62 }}>
-                    {formatTime(new Date(y!, m! - 1, d!, h!, min!))}
-                  </T>
-                  <View style={[styles.jobIcon, marker && { backgroundColor: colors.espresso }]}>
-                    <SetupGlyph icon={icon} size={20} color={marker ? colors.white : colors.espresso} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <T size={14.5} weight="semibold">
-                      {tr(j.label)}
-                    </T>
-                    {j.dishName ? (
-                      <T size={13} color={j.recipeId ? colors.walnut : colors.muted} numberOfLines={1}>
-                        {tr(j.dishName)}
-                      </T>
-                    ) : null}
-                  </View>
-                  {j.minutes > 0 ? (
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <T size={12.5} weight="bold">
-                        {tr('{0} min', [j.minutes])}
-                      </T>
-                      {j.readyIn ? (
-                        <T size={11.5} color={colors.muted}>
-                          {tr('ready in {0} min', [j.readyIn])}
-                        </T>
-                      ) : null}
-                    </View>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </>
-        ) : tab === 'plan' ? (
-          <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {weeks.map((_, i) => (
-                <Chip key={i} label={tr('Week {0}', [i + 1])} selected={week === i} onPress={() => setWeek(i)} />
-              ))}
-            </ScrollView>
-            {!prayer?.place ? (
-              <T size={13.5} color={colors.muted}>
-                {tr('Set your location in Prayer to see fajr and maghrib for each day.')}
-              </T>
-            ) : null}
-            {(weeks[week] ?? []).map((d) => {
-              const t = timesOn(d.date);
-              return (
-                <Card key={d.date} style={{ gap: 2 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-                    <T size={15.5} weight="extrabold">
-                      {tr('Day {0}', [d.day])} <T size={14} color={colors.muted}>· {dayLabel(d.date)}</T>
-                    </T>
-                    {t ? (
-                      <T size={12} color={colors.muted}>
-                        {tr('Fajr {0} · Maghrib {1}', [formatTime(t.fajr), formatTime(t.maghrib)])}
-                      </T>
-                    ) : null}
-                  </View>
-                  {RAMADAN_SLOTS.map(({ key, label }, i) => {
-                    const r = d[key];
-                    if (!r) return null;
-                    return (
-                      <View key={key} style={[styles.row, i < RAMADAN_SLOTS.length - 1 && styles.line]}>
-                        <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                          <Photo uri={r.image_path} size={50} radius={12} />
-                          <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                              <SetupGlyph icon={COURSE_ICON[key]} size={13} color={colors.muted} />
-                              <T size={12.5} color={colors.muted}>
-                                {tr(label)} · {d.again[key] ? tr('made yesterday') : tr('{0} min', [minutesOf(r)])}
-                              </T>
-                            </View>
-                            <T size={15} weight="semibold" numberOfLines={1}>
-                              {tr(r.name)}
-                            </T>
-                          </View>
-                        </Pressable>
-                        <Pressable accessibilityRole="button" accessibilityLabel={tr('Swap {0}', [tr(label)])} hitSlop={8} onPress={() => swap(d.day, key)} style={{ padding: 6 }}>
-                          <Icon name="swap" size={20} color={colors.muted} />
-                        </Pressable>
-                      </View>
-                    );
-                  })}
-                </Card>
-              );
-            })}
-          </>
-        ) : tab === 'recipes' ? (
-          pools &&
-          (['suhoor', ...settings.courses] as RamadanSlot[]).map((slot) => (
-            <View key={slot} style={{ gap: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={styles.jobIcon}>
-                  <SetupGlyph icon={COURSE_ICON[slot]} size={18} />
-                </View>
-                <T size={17} weight="extrabold">
-                  {tr(RAMADAN_SLOTS.find((x) => x.key === slot)!.label)}{' '}
+            ) : !ready ? (
+              <View style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}>
+                <ActivityIndicator color={colors.walnut} />
+                <T size={14} color={colors.muted}>
+                  {tr('Planning your month…')}
+                </T>
+              </View>
+            ) : shownTab === 'today' ? (
+              <>
+                {today ? (
                   <T size={14} color={colors.muted}>
-                    ({pools[slot].length})
+                    {preview ? tr('Ramadan has not started yet. Here is day 1, {0}:', [dayLabel(today.date)]) : tr('Day {0} · {1}', [today.day, dayLabel(today.date)])}
                   </T>
+                ) : null}
+                {!prayer?.place ? (
+                  <T size={13.5} color={colors.muted}>
+                    {tr('Set your location in Prayer to time the jobs around fajr and maghrib.')}
+                  </T>
+                ) : null}
+                {jobs.map((j, i) => {
+                  const marker = j.kind === 'maghrib' || j.kind === 'fajr';
+                  const icon: SetupIcon =
+                    j.kind === 'maghrib' ? 'moon' : j.kind === 'fajr' ? 'sun' : j.kind === 'suhoor' ? 'egg' : j.kind === 'batch' ? 'calendar' : j.kind === 'ahead' ? 'moon' : 'utensils';
+                  const [y, m, d] = j.at.slice(0, 10).split('-').map(Number);
+                  const [h, min] = j.at.slice(11).split(':').map(Number);
+                  return (
+                    <Pressable
+                      key={i}
+                      accessibilityRole={j.recipeId ? 'button' : 'text'}
+                      disabled={!j.recipeId}
+                      onPress={() => j.recipeId && router.push(`/recipe/${j.recipeId}`)}
+                      style={[styles.job, marker && styles.jobMark]}
+                    >
+                      <T size={13.5} weight="bold" style={{ width: 62 }}>
+                        {formatTime(new Date(y!, m! - 1, d!, h!, min!))}
+                      </T>
+                      <View style={[styles.jobIcon, marker && { backgroundColor: colors.espresso }]}>
+                        <SetupGlyph icon={icon} size={20} color={marker ? colors.white : colors.espresso} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <T size={14.5} weight="semibold">
+                          {tr(j.label)}
+                        </T>
+                        {j.dishName ? (
+                          <T size={13} color={j.recipeId ? colors.walnut : colors.muted} numberOfLines={1}>
+                            {tr(j.dishName)}
+                          </T>
+                        ) : null}
+                      </View>
+                      {j.minutes > 0 ? (
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <T size={12.5} weight="bold">
+                            {tr('{0} min', [j.minutes])}
+                          </T>
+                          {j.readyIn ? (
+                            <T size={11.5} color={colors.muted}>
+                              {tr('ready in {0} min', [j.readyIn])}
+                            </T>
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </>
+            ) : shownTab === 'plan' ? (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {weeks.map((_, i) => (
+                    <Chip key={i} label={tr('Week {0}', [i + 1])} selected={week === i} onPress={() => setWeek(i)} />
+                  ))}
+                </ScrollView>
+                {!prayer?.place ? (
+                  <T size={13.5} color={colors.muted}>
+                    {tr('Set your location in Prayer to see fajr and maghrib for each day.')}
+                  </T>
+                ) : null}
+                {(weeks[shownWeek] ?? []).map((d) => {
+                  const t = timesOn(d.date);
+                  return (
+                    <Card key={d.date} style={{ gap: 2 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
+                        <T size={15.5} weight="extrabold">
+                          {tr('Day {0}', [d.day])}{' '}
+                          <T size={14} color={colors.muted}>
+                            · {dayLabel(d.date)}
+                          </T>
+                        </T>
+                        {t ? (
+                          <T size={12} color={colors.muted}>
+                            {tr('Fajr {0} · Maghrib {1}', [formatTime(t.fajr), formatTime(t.maghrib)])}
+                          </T>
+                        ) : null}
+                      </View>
+                      {RAMADAN_SLOTS.map(({ key, label }, i) => {
+                        const r = d[key];
+                        if (!r) return null;
+                        return (
+                          <View key={key} style={[styles.row, i < RAMADAN_SLOTS.length - 1 && styles.line]}>
+                            <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                              <Photo uri={r.image_path} size={50} radius={12} />
+                              <View style={{ flex: 1 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                  <SetupGlyph icon={COURSE_ICON[key]} size={13} color={colors.muted} />
+                                  <T size={12.5} color={colors.muted}>
+                                    {tr(label)} · {d.again[key] ? tr('made yesterday') : tr('{0} min', [minutesOf(r)])}
+                                  </T>
+                                </View>
+                                <T size={15} weight="semibold" numberOfLines={1}>
+                                  {tr(r.name)}
+                                </T>
+                              </View>
+                            </Pressable>
+                            <Pressable accessibilityRole="button" accessibilityLabel={tr('Swap {0}', [tr(label)])} hitSlop={8} onPress={() => swap(d.day, key)} style={{ padding: 6 }}>
+                              <Icon name="swap" size={20} color={colors.muted} />
+                            </Pressable>
+                          </View>
+                        );
+                      })}
+                    </Card>
+                  );
+                })}
+              </>
+            ) : shownTab === 'recipes' ? (
+              recipes && flags ? (
+                <RamadanRecipes recipes={recipes} flags={flags} family={family} pantry={k.pantry as unknown as PantryLike[]} />
+              ) : null
+            ) : (
+              <>
+                <PantryReminder count={k.pantry.length} paid={k.paid} />
+                <T size={14} color={colors.muted} style={{ lineHeight: 20 }}>
+                  {tr('Add what each week of your plan needs to your shopping list. Your pantry is counted first.')}
                 </T>
-              </View>
-              {/* Only the photos on screen are loaded, so the tab opens at once. */}
-              <FlatList
-                horizontal
-                data={pools[slot].slice(0, 20)}
-                keyExtractor={(r) => r.id}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 10 }}
-                initialNumToRender={3}
-                maxToRenderPerBatch={3}
-                windowSize={3}
-                renderItem={({ item: r }) => (
-                  <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={styles.recipe}>
-                    <Photo uri={r.image_path} height={110} radius={14} />
-                    <T size={14} weight="semibold" numberOfLines={2}>
-                      {tr(r.name)}
+                {weeks.map((w, i) => (
+                  <Card key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <T size={15.5} weight="extrabold">
+                        {tr('Week {0}', [i + 1])}
+                      </T>
+                      <T size={12.5} color={colors.muted}>
+                        {dayLabel(w[0]!.date)} – {dayLabel(w[w.length - 1]!.date)}
+                      </T>
+                    </View>
+                    <Button label={tr('Add to Shopping')} variant="secondary" onPress={() => addWeek(i)} busy={busy === i} style={{ height: 42 }} />
+                  </Card>
+                ))}
+                <Pressable accessibilityRole="button" onPress={() => router.push('/ramadan-shopping')} style={styles.linkCard}>
+                  <View style={{ flex: 1 }}>
+                    <T weight="bold" size={15.5}>
+                      {tr('Ramadan shopping')}
                     </T>
-                    <T size={12} color={colors.muted}>
-                      {r.cuisine?.name ? `${tr(r.cuisine.name)} · ` : ''}
-                      {tr('{0} min', [minutesOf(r)])}
+                    <T size={13} color={colors.muted}>
+                      {tr('Dates, drinks, Quran, prayer mats, decorations and Eid gifts')}
                     </T>
-                  </Pressable>
-                )}
-              />
-            </View>
-          ))
-        ) : (
-          <>
-            <T size={14} color={colors.muted} style={{ lineHeight: 20 }}>
-              {tr('Add what each week of your plan needs to your shopping list. Your pantry is counted first.')}
-            </T>
-            {weeks.map((w, i) => (
-              <Card key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <T size={15.5} weight="extrabold">
-                    {tr('Week {0}', [i + 1])}
+                  </View>
+                  <T size={20} weight="bold" color={colors.muted}>
+                    ›
                   </T>
-                  <T size={12.5} color={colors.muted}>
-                    {dayLabel(w[0]!.date)} – {dayLabel(w[w.length - 1]!.date)}
-                  </T>
-                </View>
-                <Button label={tr('Add to Shopping')} variant="secondary" onPress={() => addWeek(i)} busy={busy === i} style={{ height: 42 }} />
-              </Card>
-            ))}
-            <Pressable accessibilityRole="button" onPress={() => router.push('/ramadan-shopping')} style={styles.linkCard}>
-              <View style={{ flex: 1 }}>
-                <T weight="bold" size={15.5}>
-                  {tr('Ramadan shopping')}
-                </T>
-                <T size={13} color={colors.muted}>
-                  {tr('Dates, drinks, Quran, prayer mats, decorations and Eid gifts')}
-                </T>
-              </View>
-              <T size={20} weight="bold" color={colors.muted}>
-                ›
-              </T>
-            </Pressable>
+                </Pressable>
+              </>
+            )}
           </>
-        )}
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

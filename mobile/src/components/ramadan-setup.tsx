@@ -12,6 +12,7 @@ import { IFTAR_COURSES, RAMADAN_SLOTS, type IftarCourse } from '@/shared/ramadan
 import { ALLERGY_CHOICES } from '@/shared/setup-core';
 import {
   ALLERGY_ICON,
+  BUSY_KINDS,
   COOK_TIMES,
   COURSE_ICON,
   EVENINGS,
@@ -24,11 +25,16 @@ import {
   healthNotes,
   ramadanSettingsRow,
   readRamadanSettings,
+  startingWeek,
+  weekGroups,
+  type BusyKind,
+  type BusyTime,
   type FamilySafety,
   type RamadanSettings,
   type SetupIcon,
 } from '@/shared/ramadan-setup';
 import { colors } from '@/theme';
+import { formatTime } from '@/lib/prayer';
 
 export function SetupGlyph({ icon, size = 24, color = colors.espresso }: { icon: SetupIcon; size?: number; color?: string }) {
   return (
@@ -166,6 +172,105 @@ function Counter({ icon, label, value, onChange, min = 0 }: { icon: SetupIcon; l
 }
 
 const toggle = <X,>(list: X[], v: X) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+const WEEK_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const showTime = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  const d = new Date();
+  d.setHours(h ?? 0, m ?? 0, 0, 0);
+  return formatTime(d);
+};
+const stepTime = (t: string, by: number) => {
+  const [h, m] = t.split(':').map(Number);
+  const v = Math.min(23 * 60 + 30, Math.max(4 * 60, (h ?? 0) * 60 + (m ?? 0) + by));
+  return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
+};
+const daysLabel = (days: number[]) => {
+  const run = days.length > 2 && days.every((d, i) => i === 0 || d === days[i - 1]! + 1);
+  return run ? `${tr(WEEK_SHORT[days[0]!]!)}–${tr(WEEK_SHORT[days[days.length - 1]!]!)}` : days.map((d) => tr(WEEK_SHORT[d]!)).join(', ');
+};
+
+function TimeStepper({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <T size={13} color={colors.muted}>
+        {label}
+      </T>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Earlier')} onPress={() => onChange(stepTime(value, -30))} style={styles.step} hitSlop={4}>
+        <T weight="bold">−</T>
+      </Pressable>
+      <T weight="bold" style={{ minWidth: 64, textAlign: 'center' }}>
+        {showTime(value)}
+      </T>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Later')} onPress={() => onChange(stepTime(value, 30))} style={styles.step} hitSlop={4}>
+        <T weight="bold">+</T>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Optional: the busy times of each day of the week (work, school run, a class…). */
+function WeekEditor({ week, onChange }: { week: BusyTime[][]; onChange: (w: BusyTime[][] | null) => void }) {
+  const [day, setDay] = useState(1);
+  const [kind, setKind] = useState<BusyKind>('work');
+  const [from, setFrom] = useState('09:00');
+  const [to, setTo] = useState('17:00');
+  const setDayTimes = (d: number, list: BusyTime[]) => onChange(week.map((x, i) => (i === d ? [...list].sort((a, b) => a.from.localeCompare(b.from)) : x)));
+  return (
+    <View style={{ gap: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {WEEK_SHORT.map((label, d) => (
+          <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: day === d }} onPress={() => setDay(d)} style={[styles.dayChip, day === d && { backgroundColor: colors.espresso }]}>
+            <T size={13} weight="bold" color={day === d ? colors.white : colors.espresso}>
+              {tr(label)}
+              {week[d]!.length ? ` ·${week[d]!.length}` : ''}
+            </T>
+          </Pressable>
+        ))}
+      </View>
+      {week[day]!.length ? (
+        week[day]!.map((b, i) => {
+          const k = BUSY_KINDS.find((x) => x.key === b.kind)!;
+          return (
+            <View key={`${b.from}-${i}`} style={[styles.chip, { justifyContent: 'space-between', paddingVertical: 8 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                <SetupGlyph icon={k.icon} size={16} />
+                <T size={13} weight="semibold">
+                  {tr(k.label)}
+                </T>
+              </View>
+              <T size={13} color={colors.muted}>
+                {showTime(b.from)} – {showTime(b.to)}
+              </T>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Remove')} onPress={() => setDayTimes(day, week[day]!.filter((_, j) => j !== i))} hitSlop={8} style={{ paddingHorizontal: 8 }}>
+                <T weight="bold">−</T>
+              </Pressable>
+            </View>
+          );
+        })
+      ) : (
+        <T size={13} color={colors.muted}>
+          {tr('Free all day.')}
+        </T>
+      )}
+      <View style={styles.grid}>
+        {BUSY_KINDS.map((k) => (
+          <Tile key={k.key} on={kind === k.key} onPress={() => setKind(k.key)} icon={k.icon} label={tr(k.label)} />
+        ))}
+      </View>
+      <TimeStepper label={tr('From')} value={from} onChange={setFrom} />
+      <TimeStepper label={tr('To')} value={to} onChange={setTo} />
+      <Button label={tr('Add')} disabled={to <= from} onPress={() => setDayTimes(day, [...week[day]!, { kind, from, to }])} />
+      <Button label={tr('Copy this day to Monday–Friday')} variant="secondary" onPress={() => onChange(week.map((x, i) => (i >= 1 && i <= 5 ? week[day]!.map((b) => ({ ...b })) : x)))} />
+      <Pressable accessibilityRole="button" onPress={() => onChange(null)} style={{ alignSelf: 'center', padding: 6 }}>
+        <T size={13} color={colors.muted}>
+          {tr('Stop using the week')}
+        </T>
+      </Pressable>
+    </View>
+  );
+}
+
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -345,6 +450,17 @@ export function RamadanSetupForm({
         ) : null}
       </Section>
 
+      <Section title={tr('Your week, day by day (optional)')}>
+        <T size={12.5} color={colors.muted}>
+          {tr('Add the times you are busy (work, school run, a class…). The plan keeps the kitchen out of them.')}
+        </T>
+        {s.week ? (
+          <WeekEditor week={s.week} onChange={(w) => set('week', w)} />
+        ) : (
+          <Button label={tr('Set times for each day')} variant="secondary" onPress={() => set('week', startingWeek(s))} />
+        )}
+      </Section>
+
       <Section title={tr('What fills your evenings?')}>
         <View style={styles.grid}>
           {EVENINGS.map((e) => (
@@ -489,7 +605,14 @@ export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () =
     {
       title: 'Your days',
       chips: [
-        ...(s.homeFrom !== 'allday' ? [HOME_FROM.find((h) => h.key === s.homeFrom)!].map((h) => ({ icon: h.icon, label: tr(h.label) })) : []),
+        ...(s.week
+          ? weekGroups(s.week).map((g) => {
+              const k = BUSY_KINDS.find((x) => x.key === g.kind)!;
+              return { icon: k.icon, label: `${tr(k.label)} · ${daysLabel(g.days)} · ${showTime(g.from)}–${showTime(g.to)}` };
+            })
+          : s.homeFrom !== 'allday'
+            ? [HOME_FROM.find((h) => h.key === s.homeFrom)!].map((h) => ({ icon: h.icon, label: tr(h.label) }))
+            : []),
         ...s.cookTimes.map((k) => {
           const c = COOK_TIMES.find((x) => x.key === k)!;
           return { icon: c.icon, label: tr(c.label) };
@@ -569,4 +692,5 @@ const styles = StyleSheet.create({
   notes: { backgroundColor: colors.tint, borderRadius: 14, padding: 12, gap: 4 },
   edit: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.tint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  dayChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.tint },
 });

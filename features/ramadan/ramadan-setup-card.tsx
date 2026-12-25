@@ -12,6 +12,7 @@ import { IFTAR_COURSES, RAMADAN_SLOTS, type IftarCourse } from '@/features/ramad
 import { ALLERGY_CHOICES } from '@/features/kitchen-setup/setup-core';
 import {
   ALLERGY_ICON,
+  BUSY_KINDS,
   COOK_TIMES,
   COURSE_ICON,
   DEFAULT_RAMADAN,
@@ -25,11 +26,16 @@ import {
   healthNotes,
   ramadanSettingsRow,
   readRamadanSettings,
+  startingWeek,
+  weekGroups,
+  type BusyKind,
+  type BusyTime,
   type FamilySafety,
   type RamadanSettings,
   type SetupIcon,
 } from '@/features/ramadan/ramadan-setup';
-import { tr, trn } from '@/lib/i18n';
+import { getLang, tr, trn } from '@/lib/i18n';
+import { format12h } from '@/lib/prayer/prayer';
 
 export function SetupGlyph({ icon, size = 24, className }: { icon: SetupIcon; size?: number; className?: string }) {
   return (
@@ -129,6 +135,107 @@ function Counter({ icon, label, value, onChange, min = 0 }: { icon: SetupIcon; l
 }
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+const WEEK_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** Times every half hour, for the busy-time pickers. */
+const HALF_HOURS = Array.from({ length: 40 }, (_, i) => {
+  const m = 4 * 60 + i * 30;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+});
+const showTime = (t: string) => (getLang() === 'en' ? format12h(t) : t);
+/** "Mon–Fri", "Tue, Thu". */
+const daysLabel = (days: number[]) => {
+  const run = days.length > 2 && days.every((d, i) => i === 0 || d === days[i - 1]! + 1);
+  return run ? `${tr(WEEK_SHORT[days[0]!]!)}–${tr(WEEK_SHORT[days[days.length - 1]!]!)}` : days.map((d) => tr(WEEK_SHORT[d]!)).join(', ');
+};
+
+/** Optional: the busy times of each day of the week (work, school run, a class…). */
+function WeekEditor({ week, onChange }: { week: BusyTime[][]; onChange: (w: BusyTime[][] | null) => void }) {
+  const [day, setDay] = useState(1);
+  const [kind, setKind] = useState<BusyKind>('work');
+  const [from, setFrom] = useState('09:00');
+  const [to, setTo] = useState('17:00');
+  const setDayTimes = (d: number, list: BusyTime[]) => onChange(week.map((x, i) => (i === d ? [...list].sort((a, b) => a.from.localeCompare(b.from)) : x)));
+  return (
+    <div className="space-y-3 rounded-2xl border p-3">
+      <div className="flex flex-wrap gap-1.5" role="tablist">
+        {WEEK_SHORT.map((label, d) => (
+          <button
+            key={label}
+            type="button"
+            role="tab"
+            aria-selected={day === d}
+            onClick={() => setDay(d)}
+            className={cn('rounded-full px-3 py-1.5 text-sm font-semibold', day === d ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground')}
+          >
+            {tr(label)}
+            {week[d]!.length ? <span className="ms-1 opacity-70">·{week[d]!.length}</span> : null}
+          </button>
+        ))}
+      </div>
+      {week[day]!.length ? (
+        <ul className="space-y-1.5">
+          {week[day]!.map((b, i) => {
+            const k = BUSY_KINDS.find((x) => x.key === b.kind)!;
+            return (
+              <li key={`${b.from}-${i}`} className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
+                <SetupGlyph icon={k.icon} size={16} />
+                <span className="flex-1 font-semibold">{tr(k.label)}</span>
+                <span className="text-muted-foreground">
+                  {showTime(b.from)} – {showTime(b.to)}
+                </span>
+                <button type="button" aria-label={tr('Remove')} onClick={() => setDayTimes(day, week[day]!.filter((_, j) => j !== i))} className="rounded-full p-1 hover:bg-background">
+                  <Minus className="h-4 w-4" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">{tr('Free all day.')}</p>
+      )}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {BUSY_KINDS.map((k) => (
+          <Tile key={k.key} on={kind === k.key} onClick={() => setKind(k.key)} icon={k.icon} label={tr(k.label)} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label className="flex items-center gap-1.5">
+          {tr('From')}
+          <select value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border bg-background px-2 py-1.5">
+            {HALF_HOURS.map((t) => (
+              <option key={t} value={t}>
+                {showTime(t)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1.5">
+          {tr('To')}
+          <select value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border bg-background px-2 py-1.5">
+            {HALF_HOURS.map((t) => (
+              <option key={t} value={t}>
+                {showTime(t)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="button" size="sm" disabled={to <= from} onClick={() => setDayTimes(day, [...week[day]!, { kind, from, to }])}>
+          <Plus className="me-1 h-4 w-4" /> {tr('Add')}
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => onChange(week.map((x, i) => (i >= 1 && i <= 5 ? week[day]!.map((b) => ({ ...b })) : x)))}>
+          {tr('Copy this day to Monday–Friday')}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+          {tr('Stop using the week')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 
 /** The cuisines that have Ramadan dishes, most dishes first, each with one of its photos. */
 export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: string | null; count: number }[] {
@@ -302,6 +409,18 @@ export function RamadanSetupForm({
         </section>
 
         <section className="space-y-3">
+          <h3 className="font-semibold">{tr('Your week, day by day (optional)')}</h3>
+          <p className="text-xs text-muted-foreground">{tr('Add the times you are busy (work, school run, a class…). The plan keeps the kitchen out of them.')}</p>
+          {s.week ? (
+            <WeekEditor week={s.week} onChange={(w) => set('week', w)} />
+          ) : (
+            <Button type="button" variant="outline" onClick={() => set('week', startingWeek(s))}>
+              <SetupGlyph icon="calendar" size={16} className="me-1.5" /> {tr('Set times for each day')}
+            </Button>
+          )}
+        </section>
+
+        <section className="space-y-3">
           <h3 className="font-semibold">{tr('What fills your evenings?')}</h3>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {EVENINGS.map((e) => (
@@ -471,7 +590,11 @@ export function RamadanSummary({ s, onEdit }: { s: RamadanSettings; onEdit: () =
               }),
             ])}
             {group('Your days', [
-              s.homeFrom !== 'allday' ? chip(HOME_FROM.find((h) => h.key === s.homeFrom)!.icon, tr(HOME_FROM.find((h) => h.key === s.homeFrom)!.label)) : null,
+              ...(s.week
+                ? weekGroups(s.week).map((g) =>
+                    chip(BUSY_KINDS.find((k) => k.key === g.kind)!.icon, `${tr(BUSY_KINDS.find((k) => k.key === g.kind)!.label)} · ${daysLabel(g.days)} · ${showTime(g.from)}–${showTime(g.to)}`)
+                  )
+                : [s.homeFrom !== 'allday' ? chip(HOME_FROM.find((h) => h.key === s.homeFrom)!.icon, tr(HOME_FROM.find((h) => h.key === s.homeFrom)!.label)) : null]),
               ...s.cookTimes.map((k) => {
                 const c = COOK_TIMES.find((x) => x.key === k)!;
                 return chip(c.icon, tr(c.label));

@@ -5030,4 +5030,13 @@ export const AR: Record<string, string> = {
   'Sized for your Ramadan': 'الكميات حسب رمضانك',
   '{0} portions · recipe serves {1}': '{0} حصص · الوصفة تكفي {1}',
   'Check you have everything for tomorrow': 'تأكد من توفر كل ما تحتاجه لغد',
+  'School run': 'توصيل المدرسة',
+  'A class or lesson': 'درس أو حصة',
+  'At the mosque': 'في المسجد',
+  'Free all day.': 'متفرّغ طوال اليوم.',
+  'Copy this day to Monday–Friday': 'نسخ هذا اليوم من الإثنين إلى الجمعة',
+  'Stop using the week': 'التوقف عن استخدام الأسبوع',
+  'Your week, day by day (optional)': 'أسبوعك، يومًا بيوم (اختياري)',
+  'Add the times you are busy (work, school run, a class…). The plan keeps the kitchen out of them.': 'أضف أوقات انشغالك (العمل، توصيل المدرسة، درس…). لا تضع الخطة أي عمل في المطبخ خلالها.',
+  'Set times for each day': 'تحديد الأوقات لكل يوم',
 };

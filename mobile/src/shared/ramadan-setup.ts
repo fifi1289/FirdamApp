@@ -14,6 +14,20 @@ export type CookTime = 'afternoon' | 'night' | 'suhoor' | 'weekend';
 export type RamadanHealth = 'diabetes' | 'blood-pressure' | 'pregnant';
 /** When someone is home to cook on weekdays. */
 export type HomeFrom = 'allday' | 'noon' | 'three' | 'five' | 'maghrib' | 'shifts';
+/** Something that keeps the cook out of the kitchen at a set time. */
+export type BusyKind = 'work' | 'school' | 'class' | 'children' | 'mosque' | 'other';
+/** A busy time on one day of the week, "HH:MM" to "HH:MM". */
+export type BusyTime = { kind: BusyKind; from: string; to: string };
+export const BUSY_KINDS: { key: BusyKind; label: string; icon: SetupIcon }[] = [
+  { key: 'work', label: 'Work', icon: 'briefcase' },
+  { key: 'school', label: 'School run', icon: 'backpack' },
+  { key: 'class', label: 'A class or lesson', icon: 'book' },
+  { key: 'children', label: "Children's activities", icon: 'star' },
+  { key: 'mosque', label: 'At the mosque', icon: 'dome' },
+  { key: 'other', label: 'Something else', icon: 'alarm' },
+];
+/** Days of the week, Sunday first (as Date.getDay()). */
+export const WEEK_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 /** What fills the evenings after iftar. */
 export type Evening = 'taraweeh-mosque' | 'taraweeh-home' | 'quran' | 'children' | 'visits' | 'work';
 export type Freezer = 'none' | 'small' | 'full';
@@ -38,6 +52,8 @@ export interface RamadanSettings {
   freezer: Freezer;
   /** The last ten nights lighter: freezer meals and short dishes, more time for worship. */
   lastTen: boolean;
+  /** Optional busy times for each day of the week, Sunday first (null: from homeFrom and evenings). */
+  week: BusyTime[][] | null;
   /** "day:slot" → recipe id swapped in. */
   swaps: Record<string, string>;
 }
@@ -59,6 +75,7 @@ export const DEFAULT_RAMADAN: RamadanSettings = {
   freezer: 'small',
   lastTen: false,
   swaps: {},
+  week: null,
 };
 
 export const KITCHEN_TIMES = [45, 60, 90, 120] as const;
@@ -83,8 +100,41 @@ export function readRamadanSettings(row: Partial<Record<string, unknown>> | null
     evenings: arr<Evening>(row.evenings, []).filter((e) => EVENINGS.some((x) => x.key === e)),
     freezer: row.freezer === 'none' || row.freezer === 'full' ? row.freezer : 'small',
     lastTen: row.last_ten === true,
+    week: readWeek(row.week),
     swaps: (row.swaps && typeof row.swaps === 'object' ? row.swaps : {}) as Record<string, string>,
   };
+}
+
+/** A saved week: seven days of valid busy times, or null. */
+function readWeek(v: unknown): BusyTime[][] | null {
+  if (!Array.isArray(v) || v.length !== 7) return null;
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  return v.map((day) =>
+    (Array.isArray(day) ? day : [])
+      .filter((b): b is BusyTime => !!b && typeof b === 'object' && BUSY_KINDS.some((k) => k.key === (b as BusyTime).kind) && time.test((b as BusyTime).from) && time.test((b as BusyTime).to) && (b as BusyTime).to > (b as BusyTime).from)
+      .map((b) => ({ kind: b.kind, from: b.from, to: b.to }))
+  );
+}
+
+/** The same busy time on several days, grouped for the summary ("Work · Mon–Fri · 8:30–4:00"). */
+export function weekGroups(week: BusyTime[][]): { kind: BusyKind; from: string; to: string; days: number[] }[] {
+  const out = new Map<string, { kind: BusyKind; from: string; to: string; days: number[] }>();
+  week.forEach((list, d) => {
+    for (const b of list) {
+      const key = `${b.kind}|${b.from}|${b.to}`;
+      const g = out.get(key) ?? { ...b, days: [] };
+      g.days.push(d);
+      out.set(key, g);
+    }
+  });
+  return Array.from(out.values());
+}
+
+/** A first week from the quick answer (home from 5 pm → work until 5 on weekdays), to adjust. */
+export function startingWeek(s: Pick<RamadanSettings, 'homeFrom'>): BusyTime[][] {
+  const home = HOME_START[s.homeFrom];
+  const until = home === null ? null : `${String(Math.floor(home / 60)).padStart(2, '0')}:${String(home % 60).padStart(2, '0')}`;
+  return WEEK_DAYS.map((_, d) => (until && d >= 1 && d <= 5 ? [{ kind: 'work' as BusyKind, from: '08:30', to: until }] : []));
 }
 
 /** Settings → the row to save. */
@@ -105,6 +155,7 @@ export function ramadanSettingsRow(s: RamadanSettings) {
     evenings: s.evenings,
     freezer: s.freezer,
     last_ten: s.lastTen,
+    week: s.week,
     swaps: s.swaps,
     updated_at: new Date().toISOString(),
   };
@@ -323,8 +374,8 @@ export function ramadanDayMinutes(s: RamadanSettings, dates: string[], maghribOf
     const mg = maghribOf(date);
     // Too little time between home and maghrib: that day's iftar is cooked the evening before.
     if (!cooksEveningBefore(s, date, mg)) {
-      const start = HOME_START[s.homeFrom];
-      if (start !== null && mg && !isWeekend(date)) m = Math.min(m, hhmm(mg) - start - 10);
+      const start = homeStartOn(s, date, mg);
+      if (start !== null && mg) m = Math.min(m, hhmm(mg) - start - 10);
     }
     if (s.lastTen && i >= 20) m = Math.min(m, 40);
     out[date] = Math.max(20, m);
@@ -332,11 +383,31 @@ export function ramadanDayMinutes(s: RamadanSettings, dates: string[], maghribOf
   return out;
 }
 
+/** The busy times of a date, in minutes of the day (null when the family didn't enter a week). */
+export function busyOn(s: Pick<RamadanSettings, 'week'>, date: string): { from: number; to: number; kind: BusyKind }[] | null {
+  if (!s.week) return null;
+  return (s.week[new Date(`${date}T12:00:00`).getDay()] ?? []).map((b) => ({ from: hhmm(b.from), to: hhmm(b.to), kind: b.kind })).filter((b) => b.to > b.from);
+}
+
+/**
+ * When the cook is free to start iftar on a date: after the last busy time that starts
+ * before maghrib (null: free all afternoon). From the week when entered, otherwise from
+ * the quick answer on weekdays.
+ */
+function homeStartOn(s: RamadanSettings, date: string, maghrib: string | null | undefined): number | null {
+  const busy = busyOn(s, date);
+  if (!busy) return isWeekend(date) ? null : HOME_START[s.homeFrom];
+  const mg = maghrib ? hhmm(maghrib) : 18 * 60;
+  const before = busy.filter((b) => b.from < mg - 10);
+  return before.length ? Math.max(...before.map((b) => b.to)) : null;
+}
+
 /** Iftar of this date is cooked the evening before: the family chose it, or is home too close to maghrib. */
 export function cooksEveningBefore(s: RamadanSettings, date: string, maghrib: string | null | undefined): boolean {
-  if ((s.cookTimes.includes('night') && !s.cookTimes.includes('afternoon')) || s.homeFrom === 'maghrib') return true;
-  const start = HOME_START[s.homeFrom];
-  return start !== null && !!maghrib && !isWeekend(date) && hhmm(maghrib) - start - 10 < 35;
+  if (s.cookTimes.includes('night') && !s.cookTimes.includes('afternoon')) return true;
+  if (!s.week && s.homeFrom === 'maghrib') return true;
+  const start = homeStartOn(s, date, maghrib);
+  return start !== null && !!maghrib && hhmm(maghrib) - start - 10 < 35;
 }
 
 /** The last ten nights' dates, when the family wants them lighter and has a freezer. */
@@ -541,10 +612,10 @@ export function ramadanJobs(
 
   // Home only at maghrib, or too late for the dishes to be ready (simmering included):
   // that iftar is cooked the evening before.
-  const homeStart = HOME_START[s.homeFrom];
   const cookedBefore = (d: RamadanDay, mg: string) => {
     if (cooksEveningBefore(s, d.date, mg)) return true;
-    if (homeStart === null || isWeekend(d.date)) return false;
+    const homeStart = homeStartOn(s, d.date, mg);
+    if (homeStart === null) return false;
     const prep = d.day > 1 && !shortEvening ? preppedFor(d, mg) : undefined;
     return placeIftar(dishesOf(d, prep), fromStamp(`${d.date}T${mg}`)).some((j) => hhmm(j.at.slice(11)) < homeStart);
   };
@@ -552,14 +623,23 @@ export function ramadanJobs(
   const tomorrowBefore = opts.tomorrow ? cookedBefore(opts.tomorrow, opts.tomorrowMaghrib ?? times.maghrib) : false;
   // Last night's short prep (from day 2 on, unless evenings are taken by work or visits).
   const prepped = day.day > 1 && !shortEvening && !nightBefore ? preppedFor(day, times.maghrib) : undefined;
+  // Warming and serving: before maghrib, but never before the cook is home (busy until close
+  // to maghrib: just after it, once the fast is broken with dates).
+  const homeToday = homeStartOn(s, day.date, times.maghrib);
+  const warmAt = (before: number) => {
+    const at = addMin(maghrib, -before);
+    if (homeToday === null) return at;
+    const home = fromStamp(`${day.date}T${String(Math.floor(homeToday / 60)).padStart(2, '0')}:${String(homeToday % 60).padStart(2, '0')}`);
+    return home > at ? home : at;
+  };
   if (!nightBefore) jobs.push(...placeIftar(dishesOf(day, prepped), maghrib));
   // Cooked last night: only warming before maghrib.
-  else if (dishesOf(day).some((x) => HOT.includes(x.c))) jobs.push({ at: toStamp(addMin(maghrib, -20)), kind: 'iftar', label: 'Warm iftar cooked last night', minutes: 10 });
+  else if (dishesOf(day).some((x) => HOT.includes(x.c))) jobs.push({ at: toStamp(warmAt(20)), kind: 'iftar', label: 'Warm iftar cooked last night', minutes: 10 });
   // Leftovers from yesterday's batch: nothing to cook, just to warm.
   for (const c of s.courses)
     if (day[c] && day.again[c])
       jobs.push({
-        at: toStamp(addMin(maghrib, -20)),
+        at: toStamp(warmAt(20)),
         kind: 'iftar',
         label: c === 'soup' ? "Warm yesterday's soup" : "Serve yesterday's dessert",
         dishName: day[c]!.name,
@@ -568,7 +648,7 @@ export function ramadanJobs(
       });
   if (day.frozen && day.main && s.courses.includes('main'))
     jobs.push({
-      at: toStamp(addMin(maghrib, -30)),
+      at: toStamp(warmAt(30)),
       kind: 'iftar',
       label: 'Warm the main from the freezer',
       dishName: day.main.name,
@@ -587,8 +667,17 @@ export function ramadanJobs(
   const busy = (s.evenings.includes('taraweeh-mosque') ? 90 : 0) + (s.evenings.includes('quran') ? 45 : 0);
   let evening = addMin(maghrib, Math.min(210, 90 + busy));
   // Out for work or visits: only what can't wait (tomorrow's suhoor, a dish to defrost).
+  // Busy times entered for this evening (a class, the mosque): jobs go around them.
+  const busyTonight = busyOn(s, day.date) ?? [];
+  const clockOf = (d: Date) => d.getHours() * 60 + d.getMinutes() + (toStamp(d).slice(0, 10) > day.date ? 24 * 60 : 0);
   const tonight = (j: Omit<RamadanJob, 'at'>) => {
     evening = quarterUp(evening);
+    for (let k = 0; k < 6; k++) {
+      const start = clockOf(evening);
+      const clash = busyTonight.find((b) => start < b.to && start + j.minutes > b.from);
+      if (!clash) break;
+      evening = quarterUp(addMin(evening, clash.to - start));
+    }
     jobs.push({ ...j, at: toStamp(evening) });
     evening = addMin(evening, j.minutes + 10);
   };
@@ -670,6 +759,9 @@ export function ramadanJobs(
   // Weekend batch, on Saturday late morning: the coming week's soups to freeze (with
   // freezer space), then mains for the last ten nights.
   let at = fromStamp(`${day.date}T11:00`);
+  // Not during a busy time entered for Saturday morning: after it.
+  const morning = (busyOn(s, day.date) ?? []).find((b) => b.from < 13 * 60 && b.to > 11 * 60);
+  if (morning) at = quarterUp(fromStamp(`${day.date}T${String(Math.floor(morning.to / 60)).padStart(2, '0')}:${String(morning.to % 60).padStart(2, '0')}`));
   if (s.cookTimes.includes('weekend') && s.freezer !== 'none' && new Date(`${day.date}T12:00:00`).getDay() === 6 && opts.weekAhead?.length) {
     const soups = Array.from(new Map(opts.weekAhead.flatMap((d) => (d.soup && !d.again.soup ? [[d.soup.id, d.soup] as const] : []))).values()).slice(0, 2);
     for (const r of soups) {

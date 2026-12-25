@@ -4949,4 +4949,13 @@ export const FR: Record<string, string> = {
   'Sized for your Ramadan': 'Quantités pour votre Ramadan',
   '{0} portions · recipe serves {1}': '{0} portions · la recette est pour {1}',
   'Check you have everything for tomorrow': 'Vérifiez que vous avez tout pour demain',
+  'School run': 'Trajet de l’école',
+  'A class or lesson': 'Un cours',
+  'At the mosque': 'À la mosquée',
+  'Free all day.': 'Libre toute la journée.',
+  'Copy this day to Monday–Friday': 'Copier ce jour du lundi au vendredi',
+  'Stop using the week': 'Ne plus utiliser la semaine',
+  'Your week, day by day (optional)': 'Votre semaine, jour par jour (facultatif)',
+  'Add the times you are busy (work, school run, a class…). The plan keeps the kitchen out of them.': 'Ajoutez vos moments occupés (travail, trajet de l’école, un cours…). Le plan n’y place aucune tâche en cuisine.',
+  'Set times for each day': 'Indiquer les horaires de chaque jour',
 };

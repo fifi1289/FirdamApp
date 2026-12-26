@@ -2,7 +2,7 @@
  * AI food photos for recipes: one prompt style for the whole library, stored in
  * the public `recipe-images` bucket and saved on recipes.image_path.
  *
- * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1.5),
+ * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-2.6-flare),
  * IMAGE_QUALITY (low | medium | high, default low).
  */
 
@@ -15,7 +15,7 @@ function secret(name: string): string | undefined {
 }
 
 export function imageModel(): { model: string; quality: string } {
-  return { model: secret("IMAGE_MODEL") ?? "gpt-image-1.5", quality: secret("IMAGE_QUALITY") ?? "low" };
+  return { model: secret("IMAGE_MODEL") ?? "gpt-image-2.6-flare", quality: secret("IMAGE_QUALITY") ?? "low" };
 }
 
 export function buildImagePrompt(r: { name: string; cuisine?: string | null; details?: string | null }): string {
@@ -36,26 +36,47 @@ export function imageSlug(s: string) {
   return s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 }
 
-export async function generateFoodImage(apiKey: string, prompt: string, model: string, quality: string): Promise<ArrayBuffer> {
-  const res = await fetch("https://api.openai.com/v1/images/generations", {
+// Tried in order when a model is retired; the first that works is kept.
+const FALLBACK_MODELS = ["gpt-image-2.6-flare", "gpt-image-2.5-flare", "gpt-image-2.6-sunburst", "gpt-image-2.5-sunburst", "gpt-image-1.5", "gpt-image-1"];
+let workingModel: string | null = null;
+
+async function requestImage(apiKey: string, prompt: string, model: string, quality: string): Promise<Response> {
+  return await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     // gpt-image models can return compressed WebP directly (much smaller files).
     body: JSON.stringify({ model, prompt, size: IMAGE_SIZE, quality, n: 1, output_format: "webp", output_compression: 60 }),
   });
-  if (!res.ok) {
-    const text = await res.text();
-    console.error(`OpenAI images ${res.status}: ${text.slice(0, 500)}`);
+}
+
+export async function generateFoodImage(apiKey: string, prompt: string, model: string, quality: string): Promise<ArrayBuffer> {
+  const models = workingModel ? [workingModel] : [model, ...FALLBACK_MODELS.filter((m) => m !== model)];
+  let res: Response | null = null;
+  let text = "";
+  for (const m of models) {
+    res = await requestImage(apiKey, prompt, m, quality);
+    if (res.ok) {
+      workingModel = m;
+      break;
+    }
+    text = await res.text();
+    // A retired or unknown model: try the next one. Anything else is a real error.
+    if (!(res.status === 400 || res.status === 404) || !/does not exist|model_not_found|invalid model|not supported/i.test(text)) break;
+    console.error(`Image model ${m} unavailable, trying the next one.`);
+  }
+  if (!res || !res.ok) {
+    const status = res?.status ?? 0;
+    console.error(`OpenAI images ${status}: ${text.slice(0, 500)}`);
     const err = new Error(
-      res.status === 429 && /quota|billing/i.test(text)
+      status === 429 && /quota|billing/i.test(text)
         ? "The OpenAI account is out of credit."
-        : res.status === 429
+        : status === 429
           ? "OpenAI rate limit — waiting a moment."
-          : res.status === 400 && /safety|moderation/i.test(text)
+          : status === 400 && /safety|moderation/i.test(text)
             ? "OpenAI declined this prompt."
-            : `OpenAI error ${res.status}.`,
+            : `OpenAI error ${status}.`,
     ) as Error & { status?: number };
-    err.status = res.status;
+    err.status = status;
     throw err;
   }
   const data = (await res.json()) as { data?: { b64_json?: string }[] };

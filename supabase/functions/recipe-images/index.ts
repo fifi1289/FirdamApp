@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
     const user = await getUser(req);
     if (!user || !(await isAdminUser(user.id))) return json({ error: "Admins only." }, 403);
 
-    const model = env("IMAGE_MODEL") ?? "gpt-image-1.5";
+    const model = env("IMAGE_MODEL") ?? "gpt-image-2.6-flare";
     const quality = env("IMAGE_QUALITY") ?? "low";
     const costPerImage = PRICES[model]?.[quality] ?? null;
 

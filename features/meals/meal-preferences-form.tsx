@@ -23,6 +23,7 @@ import {
   getStartOfWeek,
 } from '@/features/meals/meal-plan-generator';
 import { tr, trn } from '@/lib/i18n';
+import { CuisinePicker } from '@/features/kitchen-setup/cuisine-picker';
 
 interface MealPreferencesFormProps {
   initial: MealPreferencesState;
@@ -445,26 +446,14 @@ const customAllergies = allergies.filter(
                         )}
                       </div>
                   
-                      <div className="flex flex-wrap gap-1.5">
-                        {availableCuisines.map((cuisine) => {
-                          const isSelected = selected.includes(cuisine);
-                          return (
-                            <button
-                              key={cuisine}
-                              type="button"
-                              onClick={() => toggleCuisine(meal.key, cuisine)}
-                              className={cn(
-                                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                                isSelected
-                                  ? 'border-primary bg-primary text-primary-foreground'
-                                  : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'
-                              )}
-                            >
-                              {trn(cuisine)}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <CuisinePicker
+                        compact
+                        single={!paid}
+                        suggest={6}
+                        options={availableCuisines.map((c) => ({ key: c }))}
+                        picked={selected}
+                        onToggle={(c) => toggleCuisine(meal.key, c)}
+                      />
                     </div>
                   );
                 })}

@@ -3359,4 +3359,7 @@ export const AR: Record<string, string> = {
   'Starts on the first night of Ramadan: tick each night you cook your planned iftar.': 'يبدأ في أول ليلة من رمضان: ضع علامة كل ليلة تطبخ فيها الإفطار المخطَّط.',
   'Done for tonight': 'تمّ لهذه الليلة',
   'We cooked tonight’s iftar': 'طبخنا إفطار الليلة',
+  'Search a country or cuisine': 'ابحث عن بلد أو مطبخ',
+  'No cuisine found. Try the country name.': 'لم يُعثر على مطبخ. جرّب اسم البلد.',
+  'Add a cuisine': 'أضف مطبخًا',
 };

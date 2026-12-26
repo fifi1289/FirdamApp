@@ -14,6 +14,7 @@ import { CUISINE_CHOICES, dislikedIngredient, type Choice } from '@/shared/setup
 import { GUIDE_MEALS, GUIDE_MEAL_LABEL, HAVE_CHOICES, assumedStaple, countUses, guideMealOf, isBrunch, pickIdeas, type GuideCandidate, type GuideMeal } from '@/shared/cook-guide';
 import { formatAmount, isBasic } from '@/shared/pantry-units';
 import { colors, radius } from '@/theme';
+import { CuisinePicker } from '@/components/cuisine-picker';
 
 type Step = 'meals' | 'have' | 'cuisines' | 'ideas';
 const STEPS: Step[] = ['meals', 'have', 'cuisines', 'ideas'];
@@ -182,7 +183,7 @@ export default function CookGuideScreen() {
         )}
 
         {step === 'cuisines' &&
-          (!recipes ? <ActivityIndicator color={colors.walnut} /> : <Chips choices={cuisineChoices} picked={cuisines} onToggle={(key) => setCuisines(toggle(cuisines, key))} />)}
+          (!recipes ? <ActivityIndicator color={colors.walnut} /> : <CuisinePicker options={cuisineChoices} picked={cuisines} onToggle={(key) => setCuisines(toggle(cuisines, key))} />)}
 
         {step === 'ideas' &&
           (!recipes ? (

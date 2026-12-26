@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { tr } from '@/lib/i18n';
 import type { RecipeRow } from '@/lib/kitchen';
 import { cuisineNames } from '@/shared/plan-core';
+import { CuisinePicker } from '@/components/cuisine-picker';
 import { IFTAR_COURSES, RAMADAN_SLOTS, type IftarCourse } from '@/shared/ramadan-plan';
 import { ALLERGY_CHOICES } from '@/shared/setup-core';
 import {
@@ -305,11 +306,10 @@ export function RamadanSetupForm({
   const [noAllergies, setNoAllergies] = useState(safety.answered && !safety.allergies.length);
   const allergyAnswered = noAllergies || allergies.length > 0;
   const otherAllergies = allergies.filter((a) => !ALLERGY_CHOICES.some((c) => c.key === a));
-  const [all, setAll] = useState(false);
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof RamadanSettings>(k: K, v: RamadanSettings[K]) => setS((p) => ({ ...p, [k]: v }));
   const notes = healthNotes(s.health);
-  const shown = all ? cuisines : cuisines.slice(0, 11);
+  const photos = new Map(cuisines.map((c) => [c.name, c.photo]));
 
   return (
     <Card style={{ gap: 22 }}>
@@ -377,19 +377,15 @@ export function RamadanSetupForm({
       </View>
 
       <Section title={tr('Cuisines for suhoor and iftar')}>
-        <View style={styles.grid}>
-          <Tile on={!s.cuisines.length} onPress={() => set('cuisines', [])} icon="sun" label={tr('Surprise me')} />
-          {shown.map((c) => (
-            <Tile key={c.name} on={s.cuisines.includes(c.name)} onPress={() => set('cuisines', toggle(s.cuisines, c.name))} photo={c.photo} label={tr(c.name)} />
-          ))}
-        </View>
-        {cuisines.length > 11 ? (
-          <Pressable accessibilityRole="button" onPress={() => setAll((a) => !a)}>
-            <T size={14} weight="bold" color={colors.walnut}>
-              {all ? tr('Fewer cuisines') : tr('All {0} cuisines', [cuisines.length])}
-            </T>
-          </Pressable>
-        ) : null}
+        <CuisinePicker
+          options={cuisines.map((c) => ({ key: c.name }))}
+          picked={s.cuisines}
+          onToggle={(name) => set('cuisines', toggle(s.cuisines, name))}
+          suggest={8}
+          listStyle={styles.grid}
+          first={<Tile on={!s.cuisines.length} onPress={() => set('cuisines', [])} icon="sun" label={tr('Surprise me')} />}
+          renderItem={(o, on, flip) => <Tile on={on} onPress={flip} photo={photos.get(o.key) ?? null} label={tr(o.key)} />}
+        />
       </Section>
 
       <Section title={tr('How many are you cooking for at iftar')}>

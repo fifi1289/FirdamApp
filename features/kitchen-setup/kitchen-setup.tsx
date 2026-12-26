@@ -38,6 +38,7 @@ import {
 import { getLang, tr } from '@/lib/i18n';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
+import { CuisinePicker } from '@/features/kitchen-setup/cuisine-picker';
 
 type Db = { from: (t: string) => any };
 
@@ -188,7 +189,7 @@ export function KitchenSetup() {
           </>
         )}
 
-        {step === 'cuisines' && <Chips choices={CUISINE_CHOICES} picked={p.cuisines} onToggle={(k) => set({ cuisines: toggle(p.cuisines, k) })} />}
+        {step === 'cuisines' && <CuisinePicker options={CUISINE_CHOICES} suggest={10} picked={p.cuisines} onToggle={(k) => set({ cuisines: toggle(p.cuisines, k) })} />}
 
         {step === 'diets' && (
           <Tiles

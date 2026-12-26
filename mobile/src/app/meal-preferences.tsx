@@ -11,6 +11,7 @@ import { MEAL_TYPES } from '@/shared/meals-config';
 import { colors } from '@/theme';
 import { showAlert } from '@/components/firdam-alert';
 import { tr } from '@/lib/i18n';
+import { CuisinePicker } from '@/components/cuisine-picker';
 
 function toggleIn(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
@@ -122,16 +123,14 @@ export default function MealPreferences() {
                 <T size={13} weight="bold" color={colors.walnut}>
                   {tr(MEAL_TYPES.find((m) => m.key === type)?.label ?? type).toUpperCase()}
                 </T>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                  {cuisines.map((c) => (
-                    <Chip
-                      key={c}
-                      label={c}
-                      selected={chosen.includes(c)}
-                      onPress={() => setPrefs({ ...prefs, cuisinePreferences: { ...(prefs.cuisinePreferences ?? {}), [type]: paid ? toggleIn(chosen, c) : chosen[0] === c ? [] : [c] } })}
-                    />
-                  ))}
-                </ScrollView>
+                <CuisinePicker
+                  compact
+                  single={!paid}
+                  suggest={6}
+                  options={cuisines.map((c) => ({ key: c }))}
+                  picked={chosen}
+                  onToggle={(c) => setPrefs({ ...prefs, cuisinePreferences: { ...(prefs.cuisinePreferences ?? {}), [type]: paid ? toggleIn(chosen, c) : chosen[0] === c ? [] : [c] } })}
+                />
               </View>
             );
           })}

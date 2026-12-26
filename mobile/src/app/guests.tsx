@@ -35,6 +35,7 @@ import {
 import { checkNeeds, Ledger } from '@/shared/pantry-engine';
 import { ALLERGY_CHOICES, CUISINE_CHOICES, formatTime, shiftTime, type Choice } from '@/shared/setup-core';
 import { colors, radius } from '@/theme';
+import { CuisinePicker } from '@/components/cuisine-picker';
 
 type Step = 'list' | 'when' | 'who' | 'menu' | 'plan';
 const STEPS: Step[] = ['when', 'who', 'menu', 'plan'];
@@ -380,7 +381,7 @@ export default function GuestsScreen() {
           <>
             <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(key) => set((cur) => ({ courses: toggle(cur.courses, key as Course) }))} />
             <Label>{tr('Cuisine (optional)')}</Label>
-            {!recipes ? <ActivityIndicator color={colors.walnut} /> : <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(key) => set((cur) => ({ cuisines: toggle(cur.cuisines, key) }))} />}
+            {!recipes ? <ActivityIndicator color={colors.walnut} /> : <CuisinePicker options={cuisineChoices} picked={e.cuisines} onToggle={(key) => set((cur) => ({ cuisines: toggle(cur.cuisines, key) }))} />}
             <T size={13} color={colors.muted}>{tr('Pick none and we’ll start from the cuisines you love.')}</T>
           </>
         )}

@@ -37,6 +37,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { useHousehold } from '@/lib/pantry/portions';
 import { getLang, tr, trn } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { CuisinePicker } from '@/features/kitchen-setup/cuisine-picker';
 
 type Step = 'when' | 'who' | 'menu' | 'plan';
 const STEPS: Step[] = ['when', 'who', 'menu', 'plan'];
@@ -452,7 +453,7 @@ export function GuestsPlanner() {
         <Chips choices={COURSES.map((c) => ({ key: c.key, label: c.label }))} picked={e.courses} onToggle={(k) => set((cur) => ({ courses: toggle(cur.courses, k as Course) }))} />
         <div className="space-y-2">
           <p className="text-sm font-bold text-muted-foreground">{tr('Cuisine (optional)')}</p>
-          <Chips choices={cuisineChoices} picked={e.cuisines} onToggle={(k) => set((cur) => ({ cuisines: toggle(cur.cuisines, k) }))} />
+          <CuisinePicker options={cuisineChoices} picked={e.cuisines} onToggle={(k) => set((cur) => ({ cuisines: toggle(cur.cuisines, k) }))} />
           <p className="text-xs text-muted-foreground">{tr('Pick none and we’ll start from the cuisines you love.')}</p>
         </div>
         <Button className="h-12 w-full" disabled={!e.courses.length} onClick={() => (setRounds({}), setStep('plan'))}>

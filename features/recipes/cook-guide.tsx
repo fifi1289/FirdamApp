@@ -34,6 +34,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import type { PantryItem } from '@/types/database';
 import { tr, trn } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { CuisinePicker } from '@/features/kitchen-setup/cuisine-picker';
 
 type Step = 'meals' | 'have' | 'cuisines' | 'ideas';
 const STEPS: Step[] = ['meals', 'have', 'cuisines', 'ideas'];
@@ -258,7 +259,7 @@ export function CookGuide({ recipes }: { recipes: RecipeSummary[] }) {
         {!needs ? (
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-label={tr('Loading')} />
         ) : (
-          <Chips choices={cuisineChoices} picked={cuisines} onToggle={(k) => setCuisines(toggle(cuisines, k))} />
+          <CuisinePicker options={cuisineChoices} picked={cuisines} onToggle={(k) => setCuisines(toggle(cuisines, k))} />
         )}
         <Button className="h-12 w-full" disabled={!cuisines.length} onClick={() => setStep('ideas')}>
           {tr('Show my ideas')}

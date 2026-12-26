@@ -3300,4 +3300,7 @@ export const FR: Record<string, string> = {
   'Starts on the first night of Ramadan: tick each night you cook your planned iftar.': 'Commence le premier soir du Ramadan : cochez chaque soir où vous cuisinez l’iftar prévu.',
   'Done for tonight': 'Fait pour ce soir',
   'We cooked tonight’s iftar': 'Nous avons cuisiné l’iftar de ce soir',
+  'Search a country or cuisine': 'Rechercher un pays ou une cuisine',
+  'No cuisine found. Try the country name.': 'Aucune cuisine trouvée. Essayez le nom du pays.',
+  'Add a cuisine': 'Ajouter une cuisine',
 };

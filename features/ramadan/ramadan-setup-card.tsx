@@ -37,6 +37,7 @@ import {
 import { loadRamadanShare } from '@/features/ramadan/ramadan-share';
 import { getLang, tr, trn } from '@/lib/i18n';
 import { format12h } from '@/lib/prayer/prayer';
+import { CuisinePicker } from '@/features/kitchen-setup/cuisine-picker';
 
 export function SetupGlyph({ icon, size = 24, className }: { icon: SetupIcon; size?: number; className?: string }) {
   return (
@@ -276,9 +277,8 @@ export function RamadanSetupForm({
   const [noAllergies, setNoAllergies] = useState(safety.answered && !safety.allergies.length);
   const allergyAnswered = noAllergies || allergies.length > 0;
   const otherAllergies = allergies.filter((a) => !ALLERGY_CHOICES.some((c) => c.key === a));
-  const [all, setAll] = useState(false);
   const [saving, setSaving] = useState(false);
-  const shown = all ? cuisines : cuisines.slice(0, 12);
+  const photos = new Map(cuisines.map((c) => [c.name, c.photo]));
   const set = <K extends keyof RamadanSettings>(k: K, v: RamadanSettings[K]) => setS((p) => ({ ...p, [k]: v }));
   const notes = healthNotes(s.health);
 
@@ -335,17 +335,15 @@ export function RamadanSetupForm({
 
         <section className="space-y-3">
           <h3 className="font-semibold">{tr('Cuisines for suhoor and iftar')}</h3>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-            <Tile on={!s.cuisines.length} onClick={() => set('cuisines', [])} icon="sun" label={tr('Surprise me')} sub={tr('A mix from everywhere')} />
-            {shown.map((c) => (
-              <Tile key={c.name} on={s.cuisines.includes(c.name)} onClick={() => set('cuisines', toggle(s.cuisines, c.name))} photo={c.photo} label={trn(c.name)} />
-            ))}
-          </div>
-          {cuisines.length > 12 && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAll((a) => !a)}>
-              {all ? tr('Fewer cuisines') : tr('All {0} cuisines', [cuisines.length])}
-            </Button>
-          )}
+          <CuisinePicker
+            options={cuisines.map((c) => ({ key: c.name }))}
+            picked={s.cuisines}
+            onToggle={(name) => set('cuisines', toggle(s.cuisines, name))}
+            suggest={11}
+            listClassName="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
+            first={<Tile on={!s.cuisines.length} onClick={() => set('cuisines', [])} icon="sun" label={tr('Surprise me')} sub={tr('A mix from everywhere')} />}
+            renderItem={(o, on, flip) => <Tile on={on} onClick={flip} photo={photos.get(o.key) ?? null} label={trn(o.key)} />}
+          />
         </section>
 
         <section className="space-y-3">

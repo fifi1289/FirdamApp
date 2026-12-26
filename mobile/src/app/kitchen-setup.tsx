@@ -40,6 +40,7 @@ import {
   type KitchenProfile,
 } from '@/shared/setup-core';
 import { colors, radius } from '@/theme';
+import { CuisinePicker } from '@/components/cuisine-picker';
 
 const TITLES: Record<(typeof SETUP_STEPS)[number], [string, string]> = {
   family: ['Who is eating at home?', 'Count everyone you usually cook for.'],
@@ -173,7 +174,7 @@ export default function KitchenSetup() {
           </>
         )}
 
-        {step === 'cuisines' && <Chips choices={CUISINE_CHOICES} picked={p.cuisines} onToggle={(k) => set({ cuisines: toggle(p.cuisines, k) })} />}
+        {step === 'cuisines' && <CuisinePicker options={CUISINE_CHOICES} suggest={10} picked={p.cuisines} onToggle={(k) => set({ cuisines: toggle(p.cuisines, k) })} />}
 
         {step === 'diets' && (
           <Tiles

@@ -33,6 +33,7 @@ import {
   type MealIngredient,
   type MockMeal,
   type RecipeRow,
+  serverMessage,
 } from '@/shared/plan-core';
 import { addTranslations, getLang, tr } from '@/lib/i18n';
 
@@ -331,7 +332,7 @@ export async function buildAIPlan(prefs: MealPreferencesState, portions: number,
     | { days?: { dayIndex: number; dayName: string; date: string; meals: Record<string, unknown>[] }[]; error?: string; translations?: unknown }
     | null;
   if (!res.ok || !json?.days?.length) {
-    throw new AIPlanError(json?.error ?? tr('Firdam could not make a plan ({0}).', [res.status]), res.status);
+    throw new AIPlanError(tr(serverMessage(json?.error, 'Firdam could not make a plan ({0}).'), [res.status]), res.status);
   }
   applyTranslations(json.translations);
   const plan = normalizePlan({
@@ -369,7 +370,7 @@ export async function aiSwapMeal(prefs: MealPreferencesState, portions: number, 
     }),
   });
   const json = (await res.json().catch(() => null)) as { meal?: Record<string, unknown>; error?: string; translations?: unknown } | null;
-  if (!res.ok || !json?.meal) throw new AIPlanError(json?.error ?? tr('Firdam could not swap this meal ({0}).', [res.status]), res.status);
+  if (!res.ok || !json?.meal) throw new AIPlanError(tr(serverMessage(json?.error, 'Firdam could not swap this meal ({0}).'), [res.status]), res.status);
   applyTranslations(json.translations);
   // The server saves the dish in the recipe library and returns its id.
   const meal = normalizeMeal({ ...json.meal, id: (json.meal.id as string | undefined) ?? newPlanId(), type });

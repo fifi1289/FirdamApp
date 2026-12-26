@@ -3281,4 +3281,7 @@ export const FR: Record<string, string> = {
   'Ask Firdam': 'Demandez à Firdam',
   'An assistant that knows your family’s week, meals, pantry and budget — and can add tasks, events and shopping for you. Included with Firdam Family.': 'Un assistant qui connaît la semaine, les repas, le garde-manger et le budget de votre famille — et peut ajouter des tâches, des événements et des courses pour vous. Inclus avec Firdam Family.',
   'Personal meal plans from your pantry — 8 a month': 'Plans de repas personnalisés à partir de votre garde-manger — 8 par mois',
+  'No new swaps left this month': 'Plus de nouveaux remplacements ce mois-ci',
+  'Please sign in to continue.': 'Veuillez vous connecter pour continuer.',
+  'Firdam could not make a plan.': 'Firdam n’a pas pu préparer de plan.',
 };

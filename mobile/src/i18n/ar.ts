@@ -3339,4 +3339,7 @@ export const AR: Record<string, string> = {
   'Ask Firdam': 'اسأل فردام',
   'An assistant that knows your family’s week, meals, pantry and budget — and can add tasks, events and shopping for you. Included with Firdam Family.': 'مساعد يعرف أسبوع عائلتك ووجباتها ومخزونها وميزانيتها — ويمكنه إضافة المهام والمواعيد والمشتريات نيابةً عنك. مُضمَّن في Firdam Family.',
   'Personal meal plans from your pantry — 8 a month': 'خطط وجبات مخصّصة من مخزونك — 8 شهريًا',
+  'No new swaps left this month': 'لا توجد استبدالات جديدة متبقية هذا الشهر',
+  'Please sign in to continue.': 'يُرجى تسجيل الدخول للمتابعة.',
+  'Firdam could not make a plan.': 'تعذّر على فردام إعداد خطة.',
 };

@@ -1,3 +1,4 @@
+import { serverMessage } from '@/shared/plan-core';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 import { tr } from './i18n';
 import { supabase } from './supabase';
@@ -41,7 +42,7 @@ export async function makeLunchboxPlan(input: {
   const json = (await res.json().catch(() => null)) as
     | { weekStart?: string; children?: LunchboxChild[]; days?: LunchboxDay[]; ideas?: LunchboxIdea[]; aiNote?: string | null; error?: string }
     | null;
-  if (!res.ok || !json?.days) throw new Error(tr(json?.error ?? 'Lunchboxes could not be planned just now. Please try again.'));
+  if (!res.ok || !json?.days) throw new Error(tr(serverMessage(json?.error, 'Lunchboxes could not be planned just now. Please try again.')));
   return {
     plan: { weekStart: json.weekStart ?? input.weekStart, children: json.children ?? input.children, days: json.days },
     ideas: json.ideas ?? [],

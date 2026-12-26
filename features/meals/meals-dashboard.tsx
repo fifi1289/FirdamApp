@@ -117,7 +117,7 @@ export function MealsDashboard() {
     if (useAI) {
       if (aiRemaining <= 0) {
         // Out of AI plans: still give them a plan, from the recipe library (free).
-        toast.message(tr('You\'ve used this month\'s {0} AI chef plans', [aiLimit]), {
+        toast.message(tr('No new plans left this month'), {
           description: tr('This plan comes from the recipe library instead — that’s always unlimited.'),
           action: !isPaid ? { label: tr('Upgrade'), onClick: () => setUpgradeOpen(true) } : undefined,
         });
@@ -132,7 +132,7 @@ export function MealsDashboard() {
         if (err instanceof GenerateMealPlanError && (err.status === 402 || err.status === 429)) {
           setAiUsed(aiLimit);
           setUseAI(false);
-          toast.message(tr('You\'ve used this month\'s AI chef plans'), {
+          toast.message(tr('No new plans left this month'), {
             description: tr('This plan comes from the recipe library instead — that’s always unlimited.'),
             action: !isPaid ? { label: tr('Upgrade'), onClick: () => setUpgradeOpen(true) } : undefined,
           });

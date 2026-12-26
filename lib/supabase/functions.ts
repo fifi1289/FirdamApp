@@ -1,3 +1,5 @@
+import { serverMessage } from '@/features/meals/plan-core';
+import { tr } from '@/lib/i18n';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export class EdgeFunctionError extends Error {
@@ -46,7 +48,7 @@ export async function callEdgeFunction<T>(
     let message = `Request failed (${res.status})`;
     try {
       const err = (await res.json()) as { error?: string };
-      if (err.error) message = err.error;
+      if (err.error) message = tr(serverMessage(err.error, 'Something went wrong ({0}).'), [res.status]);
     } catch {
       // keep default message
     }

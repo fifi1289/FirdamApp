@@ -775,3 +775,18 @@ export function mealForNowLabel(when: 'breakfast' | 'lunch' | 'snack' | 'dinner'
   if (when === 'tomorrow') return tr('TOMORROW · {0}', [tr(type[0].toUpperCase() + type.slice(1)).toUpperCase()]);
   return when === 'breakfast' ? tr('THIS MORNING’S BREAKFAST') : when === 'lunch' ? tr('TODAY’S LUNCH') : when === 'snack' ? tr('AFTERNOON SNACK') : tr('TONIGHT’S DINNER');
 }
+
+/**
+ * Turns an error sent by a server function into a message for families.
+ * Server texts that talk about the service behind new recipes are replaced by
+ * plain Firdam wording (an English key: callers translate it with tr).
+ */
+export function serverMessage(msg: string | null | undefined, fallback: string): string {
+  if (!msg) return fallback;
+  if (/run out of credit|not set up/i.test(msg)) return 'New meal plans are unavailable right now';
+  if (/\bbusy\b/i.test(msg)) return 'Firdam is busy';
+  if (/used .*\bswaps\b/i.test(msg)) return 'No new swaps left this month';
+  if (/used .*\bplans\b/i.test(msg)) return 'No new plans left this month';
+  if (/\bAI\b|OpenAI/.test(msg)) return fallback;
+  return msg;
+}

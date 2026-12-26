@@ -1,3 +1,4 @@
+import { serverMessage } from '@/shared/plan-core';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 import { supabase } from './supabase';
 import { tr } from '@/lib/i18n';
@@ -16,6 +17,6 @@ export async function callFunction<T>(name: string, params?: Record<string, stri
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok || !json) throw new Error(json?.error ?? tr('Something went wrong ({0}).', [res.status]));
+  if (!res.ok || !json) throw new Error(tr(serverMessage(json?.error, 'Something went wrong ({0}).'), [res.status]));
   return json;
 }

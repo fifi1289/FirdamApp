@@ -5060,4 +5060,13 @@ export const AR: Record<string, string> = {
   'No new swaps left this month': 'لا توجد استبدالات جديدة متبقية هذا الشهر',
   'Please sign in to continue.': 'يُرجى تسجيل الدخول للمتابعة.',
   'Firdam could not make a plan.': 'تعذّر على فردام إعداد خطة.',
+  'Share this plan with your family': 'شارك هذه الخطة مع عائلتك',
+  'They see the same plan, tonight’s steps and the shopping list. Everyone’s allergies are checked.': 'يرون الخطة نفسها وخطوات الليلة وقائمة التسوّق. وتُراجَع حساسية كل فرد.',
+  'Copy the invite link': 'انسخ رابط الدعوة',
+  'Invite copied: send it to them by message or email.': 'تم نسخ الدعوة: أرسلها برسالة أو بالبريد الإلكتروني.',
+  'Your household is full. Firdam Family lets up to 8 people share it.': 'أسرتك ممتلئة. يتيح Firdam Family مشاركتها حتى 8 أشخاص.',
+  'Assalamu alaikum! Here is our Ramadan plan on Firdam: tonight’s steps and the shopping list. Sign in with {0}, then open this link: {1}': 'السلام عليكم! هذه خطة رمضان الخاصة بنا على فردام: خطوات الليلة وقائمة التسوّق. سجّل الدخول بـ {0}، ثم افتح هذا الرابط: {1}',
+  'This is your family’s plan, shared by {0}. Changing the settings makes a plan of your own.': 'هذه خطة عائلتك، شاركها {0}. تغيير الإعدادات يُنشئ خطة خاصة بك.',
+  'This is your family’s plan. Changing the settings makes a plan of your own.': 'هذه خطة عائلتك. تغيير الإعدادات يُنشئ خطة خاصة بك.',
+  'name@example.com': 'name@example.com',
 };

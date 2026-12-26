@@ -45,6 +45,8 @@ import {
 } from '@/shared/ramadan-setup';
 import type { StoredStage } from '@/shared/day-plan';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
+import { RamadanShareCard } from '@/components/ramadan-share-card';
+import { householdAllergies, loadRamadanShare, type RamadanShare } from '@/shared/ramadan-share';
 import { scheduleRamadanReminders } from '@/lib/ramadan-reminders';
 import { RamadanRecipes } from '@/components/ramadan-recipes';
 import { PantryReminder } from '@/components/pantry-reminder';
@@ -66,7 +68,11 @@ export default function RamadanMeals() {
 
   const params = useLocalSearchParams<{ tab?: string; setup?: string }>();
   const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.tab) ?? 'today');
-  const { settings: saved, save } = useRamadanSettings();
+  const { settings: own, save } = useRamadanSettings();
+  // One plan for the household: someone else's when you have not set up your own.
+  const [share, setShare] = useState<RamadanShare | null | undefined>(undefined);
+  const saved = own === undefined || share === undefined ? undefined : (own ?? (share?.shared ? share.settings : null));
+  const sharedPlan = !own && !!share?.shared && !!share.settings;
   const [editing, setEditing] = useState(params.setup === '1');
   const [stages, setStages] = useState<Map<string, StoredStage[] | null>>(new Map());
   const [week, setWeek] = useState(0);
@@ -101,6 +107,9 @@ export default function RamadanMeals() {
       .getUser()
       .then(({ data }) => setSeed(data.user?.id ?? 'family'))
       .catch(() => setSeed('family'));
+    loadRamadanShare(supabase)
+      .then(setShare)
+      .catch(() => setShare(null));
   }, []);
 
   // Answers: the saved ones, or a start from the family's usual cuisines and size.
@@ -125,7 +134,8 @@ export default function RamadanMeals() {
   const swaps: RamadanSwaps = settings.swaps;
   const family = useMemo(
     () => ({
-      allergies: k.prefs?.allergies ?? [],
+      // Everyone in the household: the shared plan is safe for all of them.
+      allergies: householdAllergies(k.prefs?.allergies ?? [], share ?? null),
       diets: k.prefs?.dietaryPreferences ?? [],
       cuisines: settings.cuisines,
       dislikes: k.prefs?.dislikes ?? [],
@@ -143,12 +153,12 @@ export default function RamadanMeals() {
       // Evenings free for a little prep: dishes count only what is left to do on the day.
       eveningPrep: !settings.evenings.includes('work') && !settings.evenings.includes('visits'),
     }),
-    [k.prefs, settings, dates, timesByDate]
+    [k.prefs, settings, dates, timesByDate, share]
   );
   const ready = !!(recipes && flags && seed && ramadan && saved !== undefined && answered !== null);
   const plan = useMemo(
-    () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${seed}:${ramadan!.year}`, swaps, settings.courses) : []),
-    [ready, recipes, flags, family, dates, seed, ramadan, swaps, settings.courses]
+    () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps, settings.courses) : []),
+    [ready, recipes, flags, family, dates, seed, share, ramadan, swaps, settings.courses]
   );
   const weeks = ramadanWeeks(plan);
   const pools = useMemo(() => {
@@ -269,7 +279,8 @@ export default function RamadanMeals() {
                 if (error) throw new Error(error.message);
                 setAnswered(true);
                 await k.refresh();
-                await save(next);
+                // Following the family's plan: answers left as they were keep it shared.
+                if (!(sharedPlan && JSON.stringify(next) === JSON.stringify(settings))) await save(next);
                 setEditing(false);
                 // Asks for permission once, when reminders are wanted.
                 if (next.reminders) scheduleRamadanReminders([], true, true).catch(() => {});
@@ -279,7 +290,14 @@ export default function RamadanMeals() {
             }}
           />
         ) : saved ? (
-          <RamadanSummary s={saved} onEdit={() => setEditing(true)} />
+          <View style={{ gap: 8 }}>
+            {sharedPlan && (
+              <T size={13} color={colors.muted}>
+                {share?.sharedBy ? tr('This is your family’s plan, shared by {0}. Changing the settings makes a plan of your own.', [share.sharedBy]) : tr('This is your family’s plan. Changing the settings makes a plan of your own.')}
+              </T>
+            )}
+            <RamadanSummary s={saved} onEdit={() => setEditing(true)} />
+          </View>
         ) : null}
         {saved && answered ? (
           <>
@@ -362,6 +380,7 @@ export default function RamadanMeals() {
                     </Pressable>
                   );
                 })}
+                <RamadanShareCard />
               </>
             ) : shownTab === 'plan' ? (
               <>

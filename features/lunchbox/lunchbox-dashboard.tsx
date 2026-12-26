@@ -27,7 +27,7 @@ import {
   type LunchboxPlan,
 } from '@/features/lunchbox/lunchbox-core';
 import { MealsTabs } from '@/features/meals/meals-tabs';
-import { formatDateISO, getStartOfWeek } from '@/features/meals/plan-core';
+import { formatDateISO, getStartOfWeek, serverMessage } from '@/features/meals/plan-core';
 import { getLang, locale, tr } from '@/lib/i18n';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -155,7 +155,7 @@ export function LunchboxDashboard() {
       const json = (await res.json().catch(() => null)) as
         | { children?: LunchboxChild[]; days?: LunchboxDay[]; ideas?: LunchboxIdea[]; aiNote?: string | null; error?: string }
         | null;
-      if (!res.ok || !json?.days) throw new Error(tr(json?.error ?? 'Lunchboxes could not be planned just now. Please try again.'));
+      if (!res.ok || !json?.days) throw new Error(tr(serverMessage(json?.error, 'Lunchboxes could not be planned just now. Please try again.')));
       setPlan({ weekStart, children: json.children ?? picked, days: json.days });
       setIdeas(json.ideas ?? []);
       setEditing(false);

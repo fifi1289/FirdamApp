@@ -10,7 +10,7 @@ import type {
   MockMeal,
 } from '@/features/meals/meal-plan-generator';
 import type { MealPreferencesState } from '@/features/meals/meals-config';
-import { newPlanId, normalizeMeal } from '@/features/meals/plan-core';
+import { newPlanId, normalizeMeal, serverMessage } from '@/features/meals/plan-core';
 import { conflictsWithAllergies } from '@/lib/recipes/allergens';
 import { addTranslations, getLang, tr } from '@/lib/i18n';
 
@@ -202,7 +202,7 @@ export async function requestGeneratedMealPlan(
   if (!res.ok) {
     const errorObj = json as { error?: string; details?: string } | null;
     const message =
-      errorObj?.error ?? tr('Meal plan request failed ({0}).', [res.status]);
+      tr(serverMessage(errorObj?.error, 'Meal plan request failed ({0}).'), [res.status]);
     throw new GenerateMealPlanError(message, res.status, errorObj?.details);
   }
 
@@ -248,7 +248,7 @@ export async function requestAISwapMeal(input: {
   });
   const json = (await res.json().catch(() => null)) as { meal?: Record<string, unknown>; error?: string; translations?: unknown } | null;
   if (!res.ok || !json?.meal) {
-    throw new GenerateMealPlanError(json?.error ?? tr('Firdam could not swap this meal ({0}).', [res.status]), res.status);
+    throw new GenerateMealPlanError(tr(serverMessage(json?.error, 'Firdam could not swap this meal ({0}).'), [res.status]), res.status);
   }
   applyTranslations(json.translations);
   const meal = normalizeMeal({ ...json.meal, id: (json.meal.id as string | undefined) ?? newPlanId(), type: input.type });

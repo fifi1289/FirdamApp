@@ -86,7 +86,7 @@ async function getSessionToken(): Promise<string> {
   const { data, error } = await supabase.auth.getSession();
   if (error || !data.session) {
     throw new AIPlannerError(
-      'You must be signed in to use the AI meal planner.',
+      'Please sign in to continue.',
       401
     );
   }
@@ -127,7 +127,7 @@ export async function requestAIPlan(
 
   if (!json || !Array.isArray(json.days)) {
     throw new AIPlannerError(
-      'The AI planner returned an unexpected response.',
+      'Firdam could not make a plan.',
       502
     );
   }

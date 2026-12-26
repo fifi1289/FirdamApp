@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { CalendarDays, ArrowRight } from 'lucide-react';
+import { format12h } from '@/lib/prayer/prayer';
 
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/auth/auth-provider';
@@ -52,11 +53,7 @@ function subtitleFor(dateKey: string): string {
 
 function formatTime(time: string | null): string {
   if (!time) return '';
-  const [h, m] = time.split(':');
-  const hour = Number(h);
-  const period = hour >= 12 ? 'PM' : 'AM';
-  const displayHour = hour % 12 === 0 ? 12 : hour % 12;
-  return `${displayHour}:${m} ${period}`;
+  return format12h(time.slice(0, 5));
 }
 
 function formatTimeRange(start: string | null, end: string | null): string {

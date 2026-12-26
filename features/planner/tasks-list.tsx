@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { format12h } from '@/lib/prayer/prayer';
 import {
   CheckCircle2,
   Circle,
@@ -58,11 +59,7 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 
 function formatTime(time: string | null): string {
   if (!time) return '';
-  const [h, m] = time.split(':');
-  const hour = Number(h);
-  const period = hour >= 12 ? 'PM' : 'AM';
-  const displayHour = hour % 12 === 0 ? 12 : hour % 12;
-  return `${displayHour}:${m} ${period}`;
+  return format12h(time.slice(0, 5));
 }
 
 function formatTimeRange(start: string | null, end: string | null): string {

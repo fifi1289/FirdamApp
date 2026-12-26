@@ -4979,4 +4979,12 @@ export const FR: Record<string, string> = {
   'No new swaps left this month': 'Plus de nouveaux remplacements ce mois-ci',
   'Please sign in to continue.': 'Veuillez vous connecter pour continuer.',
   'Firdam could not make a plan.': 'Firdam n’a pas pu préparer de plan.',
+  'Share this plan with your family': 'Partager ce plan avec votre famille',
+  'They see the same plan, tonight’s steps and the shopping list. Everyone’s allergies are checked.': 'Ils voient le même plan, les étapes de ce soir et la liste de courses. Les allergies de chacun sont vérifiées.',
+  'Copy the invite link': 'Copier le lien d’invitation',
+  'Invite copied: send it to them by message or email.': 'Invitation copiée : envoyez-la par message ou par e-mail.',
+  'Your household is full. Firdam Family lets up to 8 people share it.': 'Votre foyer est complet. Firdam Family permet de le partager jusqu’à 8 personnes.',
+  'Assalamu alaikum! Here is our Ramadan plan on Firdam: tonight’s steps and the shopping list. Sign in with {0}, then open this link: {1}': 'Assalamu alaikum ! Voici notre plan du Ramadan sur Firdam : les étapes de ce soir et la liste de courses. Connectez-vous avec {0}, puis ouvrez ce lien : {1}',
+  'This is your family’s plan, shared by {0}. Changing the settings makes a plan of your own.': 'C’est le plan de votre famille, partagé par {0}. Modifier les réglages crée votre propre plan.',
+  'This is your family’s plan. Changing the settings makes a plan of your own.': 'C’est le plan de votre famille. Modifier les réglages crée votre propre plan.',
 };

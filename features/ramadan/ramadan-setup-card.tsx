@@ -34,6 +34,7 @@ import {
   type RamadanSettings,
   type SetupIcon,
 } from '@/features/ramadan/ramadan-setup';
+import { loadRamadanShare } from '@/features/ramadan/ramadan-share';
 import { getLang, tr, trn } from '@/lib/i18n';
 import { format12h } from '@/lib/prayer/prayer';
 
@@ -626,7 +627,16 @@ function peopleLabel(adults: number, children: number): string {
 
 /** On the Ramadan page: "Set up your Ramadan" until it's done, then the answers with Edit. */
 export function RamadanHubSetup() {
-  const { settings } = useRamadanSettings();
+  const { settings: own } = useRamadanSettings();
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  // Someone else in the household set up Ramadan: show their plan's settings.
+  const [family, setFamily] = useState<RamadanSettings | null | undefined>(undefined);
+  useEffect(() => {
+    loadRamadanShare(supabase)
+      .then((sh) => setFamily(sh?.shared ? sh.settings : null))
+      .catch(() => setFamily(null));
+  }, [supabase]);
+  const settings = own === undefined || family === undefined ? undefined : (own ?? family);
   if (settings === undefined) return null;
   if (settings) return <RamadanSummary s={settings} onEdit={() => (window.location.href = '/dashboard/ramadan/meals?setup=1')} />;
   return (

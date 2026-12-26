@@ -2,7 +2,7 @@
  * AI food photos for recipes: one prompt style for the whole library, stored in
  * the public `recipe-images` bucket and saved on recipes.image_path.
  *
- * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1.5),
+ * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-2.6-flare),
  * IMAGE_QUALITY (low | medium | high, default low).
  */
 
@@ -15,7 +15,7 @@ function secret(name: string): string | undefined {
 }
 
 export function imageModel(): { model: string; quality: string } {
-  return { model: secret("IMAGE_MODEL") ?? "gpt-image-1.5", quality: secret("IMAGE_QUALITY") ?? "low" };
+  return { model: secret("IMAGE_MODEL") ?? "gpt-image-2.6-flare", quality: secret("IMAGE_QUALITY") ?? "low" };
 }
 
 export function buildImagePrompt(r: { name: string; cuisine?: string | null; details?: string | null }): string {

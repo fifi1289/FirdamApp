@@ -215,11 +215,14 @@ export function format12h(t: string): string {
   if (!t) return '—';
   const mins = toMinutes(t);
   if (!Number.isFinite(mins)) return '—';
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  const period = h >= 12 ? 'PM' : 'AM';
+  const h = Math.floor(mins / 60) % 24;
+  const m = String(mins % 60).padStart(2, '0');
   const hh = h % 12 === 0 ? 12 : h % 12;
-  return `${hh}:${String(m).padStart(2, '0')} ${period}`;
+  // Each language writes the time its own way: 15:45 in French, 3:45 م in Arabic.
+  const lang = getLang();
+  if (lang === 'fr') return `${h}:${m}`;
+  if (lang === 'ar') return `${hh}:${m} ${h >= 12 ? 'م' : 'ص'}`;
+  return `${hh}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
 }
 
 export interface CurrentPrayer {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { CalendarPlus, CheckCircle2, Sparkles, Clock } from 'lucide-react';
+import { format12h } from '@/lib/prayer/prayer';
 
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,11 +28,7 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 
 function formatTime(time: string | null): string {
   if (!time) return tr('Anytime');
-  const [h, m] = time.split(':');
-  const hour = Number(h);
-  const period = hour >= 12 ? 'PM' : 'AM';
-  const displayHour = hour % 12 === 0 ? 12 : hour % 12;
-  return `${displayHour}:${m} ${period}`;
+  return format12h(time.slice(0, 5));
 }
 
 function sortByTime(a: PlannerTask, b: PlannerTask): number {

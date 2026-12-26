@@ -12,7 +12,7 @@ import { generateVerifiedFoodImage, imageSlug, uploadFoodImage } from "../_share
  * The admin page calls POST repeatedly (a few photos per call keeps each call
  * well inside the edge-function time limit).
  *
- * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-1.5),
+ * Secrets: OPENAI_API_KEY. Optional: IMAGE_MODEL (default gpt-image-2.6-flare),
  * IMAGE_QUALITY (low | medium | high, default low).
  */
 

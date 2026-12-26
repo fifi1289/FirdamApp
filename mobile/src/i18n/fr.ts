@@ -3293,4 +3293,11 @@ export const FR: Record<string, string> = {
   'Assalamu alaikum! Here is our Ramadan plan on Firdam: tonight’s steps and the shopping list. Sign in with {0}, then open this link: {1}': 'Assalamu alaikum ! Voici notre plan du Ramadan sur Firdam : les étapes de ce soir et la liste de courses. Connectez-vous avec {0}, puis ouvrez ce lien : {1}',
   'This is your family’s plan, shared by {0}. Changing the settings makes a plan of your own.': 'C’est le plan de votre famille, partagé par {0}. Modifier les réglages crée votre propre plan.',
   'This is your family’s plan. Changing the settings makes a plan of your own.': 'C’est le plan de votre famille. Modifier les réglages crée votre propre plan.',
+  '30 nights in the kitchen': '30 soirs en cuisine',
+  '{0} of {1} nights': '{0} soirs sur {1}',
+  '{0} nights in a row. Keep going.': '{0} soirs d’affilée. Continuez.',
+  'Tick each night you cook your planned iftar.': 'Cochez chaque soir où vous cuisinez l’iftar prévu.',
+  'Starts on the first night of Ramadan: tick each night you cook your planned iftar.': 'Commence le premier soir du Ramadan : cochez chaque soir où vous cuisinez l’iftar prévu.',
+  'Done for tonight': 'Fait pour ce soir',
+  'We cooked tonight’s iftar': 'Nous avons cuisiné l’iftar de ce soir',
 };

@@ -46,6 +46,7 @@ import {
 import type { StoredStage } from '@/shared/day-plan';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
 import { RamadanShareCard } from '@/components/ramadan-share-card';
+import { RamadanNightsCard } from '@/components/ramadan-nights-card';
 import { householdAllergies, loadRamadanShare, type RamadanShare } from '@/shared/ramadan-share';
 import { scheduleRamadanReminders } from '@/lib/ramadan-reminders';
 import { RamadanRecipes } from '@/components/ramadan-recipes';
@@ -380,6 +381,7 @@ export default function RamadanMeals() {
                     </Pressable>
                   );
                 })}
+                {today ? <RamadanNightsCard dates={dates} today={today.date} started={!preview} /> : null}
                 <RamadanShareCard />
               </>
             ) : shownTab === 'plan' ? (

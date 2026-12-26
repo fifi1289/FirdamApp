@@ -53,6 +53,7 @@ import {
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/features/ramadan/ramadan-setup-card';
 import { householdAllergies, loadRamadanShare, type RamadanShare } from '@/features/ramadan/ramadan-share';
 import { RamadanShareCard } from '@/features/ramadan/ramadan-share-card';
+import { RamadanNightsCard } from '@/features/ramadan/ramadan-nights-card';
 import { RamadanRecipesTab } from '@/features/ramadan/ramadan-recipes-tab';
 import { PantryReminder } from '@/features/ramadan/pantry-reminder';
 import type { PantryLike } from '@/lib/pantry/engine';
@@ -482,6 +483,7 @@ export function RamadanMeals() {
                 })}
               </ol>
               {settings.reminders && <p className="text-xs text-muted-foreground">{tr('Reminders for these jobs come on your phone in the Firdam app.')}</p>}
+              {today && <RamadanNightsCard dates={dates} today={today.date} started={!preview} />}
               <RamadanShareCard />
             </div>
           ) : shownTab === 'plan' ? (

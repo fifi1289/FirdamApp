@@ -3352,4 +3352,11 @@ export const AR: Record<string, string> = {
   'This is your family’s plan, shared by {0}. Changing the settings makes a plan of your own.': 'هذه خطة عائلتك، شاركها {0}. تغيير الإعدادات يُنشئ خطة خاصة بك.',
   'This is your family’s plan. Changing the settings makes a plan of your own.': 'هذه خطة عائلتك. تغيير الإعدادات يُنشئ خطة خاصة بك.',
   'name@example.com': 'name@example.com',
+  '30 nights in the kitchen': '30 ليلة في المطبخ',
+  '{0} of {1} nights': '{0} من {1} ليلة',
+  '{0} nights in a row. Keep going.': '{0} ليالٍ متتالية. واصل.',
+  'Tick each night you cook your planned iftar.': 'ضع علامة كل ليلة تطبخ فيها الإفطار المخطَّط.',
+  'Starts on the first night of Ramadan: tick each night you cook your planned iftar.': 'يبدأ في أول ليلة من رمضان: ضع علامة كل ليلة تطبخ فيها الإفطار المخطَّط.',
+  'Done for tonight': 'تمّ لهذه الليلة',
+  'We cooked tonight’s iftar': 'طبخنا إفطار الليلة',
 };

@@ -28,58 +28,59 @@ const ALLERGEN_RULES: AllergenRule[] = [
     name: 'Gluten',
     aliases: ['gluten', 'wheat', 'coeliac', 'celiac', 'barley', 'rye'],
     include:
-      /\b(flour|bread|breadcrumbs?|brioche|baguettes?|croissants?|bagels?|sourdough|msemen|baghrir|pretzels?|waffles?|crumpets?|muffins?|panko|pitta?s?|naan|chapati|roti|paratha|flatbreads?|lepinja|tortillas?|wraps?|pasta|spaghetti|penne|fusilli|macaroni|fettuccine|tagliatelle|linguine|rigatoni|ravioli|tortellini|buns?|bread rolls?|granola|muesli|lasagne|lasagna|orzo|noodles?|vermicelli|couscous|bulgur|bulgh?ur|freekeh|frik|semolina|barley|wheat|rye|spelt|seitan|filo|phyllo|puff pastry|pastry|brik|warka|pizza dough|dough|soy sauce|kecap manis|teriyaki sauce|oyster sauce|hoisin|crackers?|biscuits?|cake|rusk|kataifi|kunafa|knafeh|malt|jareesh|harees|yufka)\b/,
+      /\b(flour|breads?|breadcrumbs?|brioche|baguettes?|croissants?|bagels?|sourdough|msemen|baghrir|pretzels?|waffles?|crumpets?|muffins?|panko|pit{1,2}as?|oats?|oatmeal|ciabattas?|khobz|khubz|batbout|msemmen|simit|rusks|biscottes|magdalenas|ladyfingers|pie crust|wrappers|gnocchi|pappardelle|croutons|farro|semovita|udon|ramen|soba|roqaq|malsouka|lavash|markook|shrak|saj|pide|bolillo rolls|sub rolls|cinnamon rolls|wafers|cookies|kishk|g[uü]llaç|gochujang|doubanjiang|chunjang|ssamjang|okonomiyaki sauce|naan|chapati|roti|paratha|flatbreads?|lepinja|tortillas?|wraps?|pasta|spaghetti|penne|fusilli|macaroni|fettuccine|tagliatelle|linguine|rigatoni|ravioli|tortellini|buns?|bread rolls?|granola|muesli|lasagne|lasagna|orzo|noodles?|vermicelli|couscous|bulgur|bulgh?ur|freekeh|frik|semolina|barley|wheat|rye|spelt|seitan|filo|phyllo|puff pastry|pastry|brik|warka|pizza dough|dough|soy sauce|kecap manis|teriyaki sauce|oyster sauce|hoisin|crackers?|biscuits?|cake|rusk|kataifi|kunafa|knafeh|malt|jareesh|harees|yufka)\b/,
     exclude:
-      /\b(rice flour|glutinous rice flour|gluten-free|chickpea flour|gram flour|besan|corn ?flour|cornmeal|(white |yellow )?maize (flour|meal)|maize|almond flour|coconut flour|tapioca|cassava|teff|potato flour|buckwheat|rice noodles?|rice vermicelli|glass noodles|rice paper|corn tortillas?|tamari|coconut aminos|rice cakes?)\b/,
+      /\b(rice flour|glutinous rice flour|gluten-free( rolled)?( oats| flour| pasta| bread| baking)?|chickpea flour|gram flour|besan|corn ?flour|cornmeal|(white |yellow )?maize (flour|meal)|maize|almond flour|coconut flour|tapioca|cassava|teff|potato flour|buckwheat|rice noodles?|rice vermicelli|glass noodles|rice paper|corn tortillas?|tamari|coconut aminos|rice cakes?)\b/,
   },
   {
     name: 'Dairy',
     aliases: ['dairy', 'milk', 'lactose', 'cow milk'],
     include:
-      /\b(milk|butter|ghee|cream|yogh?urt|labneh|cheese|paneer|feta|halloumi|mozzarella|parmesan|cheddar|ricotta|mascarpone|akkawi|nabulsi|jameed|kashk|kefir|buttermilk|whey|casein|custard|ice cream|khoa|khoya|condensed|evaporated|tzatziki|creme fraiche|crème fraîche|qishta|ashta)\b/,
+      /\b(milk|butter|ghee|cream|yogh?urt|labneh|cheese|paneer|feta|halloumi|mozzarella|parmesan|cheddar|ricotta|mascarpone|akkawi|nabulsi|jameed|kashk|kefir|buttermilk|whey|casein|custard|ice cream|khoa|khoya|condensed|evaporated|tzatziki|creme fraiche|crème fraîche|qishta|ashta|gruy[eè]re|emmental|pecorino|queso|fromage|dulce de leche|chocolate|caramel sauce|smen|sahlab|kishk)\b/,
     exclude:
       /\b(coconut milk|coconut cream|almond milk|oat milk|soy milk|soya milk|rice milk|peanut butter|almond butter|cashew butter|nut butter|shea butter|cocoa butter|cream of tartar|butter beans?|butterhead|dairy-free|vegan (butter|cheese|yogh?urt)|coconut yogh?urt)\b/,
   },
   {
     name: 'Eggs',
     aliases: ['egg', 'eggs'],
-    include: /\b(eggs?|egg yolks?|egg whites?|mayonnaise|mayo|meringue|aioli)\b/,
+    include: /\b(eggs?|egg yolks?|egg whites?|mayonnaise|mayo|meringue|aioli|ladyfingers|magdalenas|kaya)\b/,
     exclude: /\b(eggplants?|egg-free|vegan mayo)\b/,
   },
   {
     name: 'Tree nuts',
     aliases: ['tree nuts', 'tree nut', 'nuts', 'nut'],
     include:
-      /\b(almonds?|walnuts?|pistachios?|cashews?|hazelnuts?|pecans?|pine nuts?|macadamias?|brazil nuts?|praline|marzipan|frangipane|nut butter|almond (flour|milk|butter|extract)|mixed nuts|nuts)\b/,
+      /\b(almonds?|walnuts?|pistachios?|cashews?|hazelnuts?|pecans?|pine nuts?|macadamias?|brazil nuts?|praline|marzipan|frangipane|nut butter|almond (flour|milk|butter|extract)|mixed nuts|nuts|chestnuts?|candlenuts?|chocolate spread|makdous|pesto|mole paste)\b/,
     exclude: /\b(nutmeg|coconut|doughnut|butternut|peanuts?|tiger nuts?|water chestnuts?)\b/,
   },
   {
     name: 'Peanuts',
     aliases: ['peanut', 'peanuts', 'groundnut', 'groundnuts'],
-    include: /\b(peanuts?|groundnuts?|peanut butter|peanut oil|satay sauce)\b/,
+    include: /\b(peanuts?|groundnuts?|peanut butter|peanut oil|satay sauce|mole paste|massaman curry paste)\b/,
   },
   {
     name: 'Sesame',
     aliases: ['sesame'],
-    include: /\b(sesame|tahini|tahina|za'?atar|halva|halwa tahini|dukkah|gomasio)\b/,
+    include: /\b(sesame|tahini|tahina|za'?atar|halva|halwa tahini|dukkah|gomasio|hummus|houmous|moutabb?al|mtabbal|simit|shichimi|ssamjang|mole paste)\b/,
   },
   {
     name: 'Fish',
     aliases: ['fish'],
     include:
-      /\b(fish|salmon|tuna|cod|haddock|hake|pollock|tilapia|sea ?bass|branzino|bream|snapper|mackerel|sardines?|anchov(y|ies)|herring|trout|halibut|kingfish|grouper|carp|catfish|swordfish|whitebait|fish sauce|worcestershire|shito|bonito|dashi|maldive fish|dried fish)\b/,
-    exclude: /\b(fish-free|vegan fish sauce)\b/,
+      /\b(fish|salmon|tuna|cod|codfish|stockfish|kimchi|haddock|hake|pollock|tilapia|sea ?bass|branzino|bream|snapper|mackerel|sardines?|anchov(y|ies)|herring|trout|halibut|kingfish|grouper|carp|catfish|swordfish|whitebait|fish sauce|worcestershire|shito|bonito|dashi|maldive fish|dried fish)\b/,
+    exclude: /\b(fish-free|vegan fish sauce|vegan kimchi|kimchi \(vegan)\b/,
   },
   {
     name: 'Shellfish',
     aliases: ['shellfish', 'crustaceans', 'molluscs', 'mollusks', 'seafood'],
     include:
-      /\b(prawns?|shrimps?|crabs?|lobsters?|crayfish|langoustines?|mussels?|clams?|oysters?|scallops?|squid|calamari|octopus|cuttlefish|shrimp paste|belacan|laksa paste|shito|terasi|oyster sauce|dried shrimp)\b/,
+      /\b(prawns?|shrimps?|crabs?|lobsters?|crayfish|langoustines?|mussels?|clams?|oysters?|scallops?|squid|calamari|octopus|cuttlefish|shrimp paste|belacan|laksa paste|shito|terasi|oyster sauce|dried shrimp|periwinkles?|sambal|green curry paste|kimchi)\b/,
+    exclude: /\b(oyster( or button)? mushrooms?|vegan kimchi|kimchi \(vegan)\b/,
   },
   {
     name: 'Soy',
     aliases: ['soy', 'soya', 'soybean', 'soybeans'],
-    include: /\b(soy|soya|tofu|tempeh|edamame|miso|kecap manis|tamari|teriyaki sauce|soybeans?|hoisin)\b/,
+    include: /\b(soy|soya|tofu|tempeh|edamame|miso|kecap manis|tamari|teriyaki sauce|soybeans?|hoisin|gochujang|doubanjiang|chunjang|ssamjang|natto|kinako|black bean paste|chocolate)\b/,
   },
   {
     name: 'Mustard',

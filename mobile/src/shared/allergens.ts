@@ -63,14 +63,14 @@ export const ALLERGEN_RULES: AllergenRule[] = [
     aliases: ['fish'],
     include:
       /\b(fish|salmon|tuna|cod|codfish|stockfish|kimchi|haddock|hake|pollock|tilapia|sea ?bass|branzino|bream|snapper|mackerel|sardines?|anchov(y|ies)|herring|trout|halibut|kingfish|grouper|carp|catfish|swordfish|whitebait|fish sauce|worcestershire|shito|bonito|dashi|maldive fish|dried fish)\b/,
-    exclude: /\b(fish-free|vegan fish sauce)\b/,
+    exclude: /\b(fish-free|vegan fish sauce|vegan kimchi|kimchi \(vegan)\b/,
   },
   {
     name: 'Shellfish',
     aliases: ['shellfish', 'crustaceans', 'molluscs', 'mollusks', 'seafood'],
     include:
       /\b(prawns?|shrimps?|crabs?|lobsters?|crayfish|langoustines?|mussels?|clams?|oysters?|scallops?|squid|calamari|octopus|cuttlefish|shrimp paste|belacan|laksa paste|shito|terasi|oyster sauce|dried shrimp|periwinkles?|sambal|green curry paste|kimchi)\b/,
-    exclude: /\b(oyster( or button)? mushrooms?)\b/,
+    exclude: /\b(oyster( or button)? mushrooms?|vegan kimchi|kimchi \(vegan)\b/,
   },
   {
     name: 'Soy',

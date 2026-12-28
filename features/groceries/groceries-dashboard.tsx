@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { ExternalLink, Receipt } from 'lucide-react';
 import { SHOPPING_DEPARTMENTS } from '@/features/groceries/shopping-departments';
-import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, canBuyOnline, listNames, nearYouHint, needsHalalCheck, shopsAvailable } from '@/features/groceries/shop-links';
+import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, canBuyOnline, halalIsTheNorm, listNames, nearYouHint, needsHalalCheck, shopsAvailable } from '@/features/groceries/shop-links';
 import { ShopDepartment } from '@/features/groceries/shop-department';
 import { PartnerShops, usePartnerShops } from '@/features/groceries/partner-shops';
 import { partnerDepartments } from '@/features/groceries/partners';
@@ -610,7 +610,7 @@ export function GroceriesDashboard() {
               </CardContent>
             </Card>
 
-            {halalReminder && (
+            {halalReminder && !halalIsTheNorm(currency) && (
               <div className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <MapPin className="h-5 w-5" />

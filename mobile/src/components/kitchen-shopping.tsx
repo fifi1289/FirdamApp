@@ -13,7 +13,7 @@ import { formatQty, groupByAisle, needsHalalSource, parseQuickAdd } from '@/shar
 import { haramItemMessage } from '@/shared/halal';
 import { getCurrency } from '@/lib/finance';
 import { router, type Href } from 'expo-router';
-import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, amazonStoreName, canBuyOnline, listNames, needsHalalCheck, nearYouHint, shopsAvailable } from '@/shared/shop-links';
+import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, amazonStoreName, canBuyOnline, halalIsTheNorm, listNames, needsHalalCheck, nearYouHint, shopsAvailable } from '@/shared/shop-links';
 import { colors, fonts } from '@/theme';
 import { showAlert } from '@/components/firdam-alert';
 import { tr } from '@/lib/i18n';
@@ -104,7 +104,7 @@ export function ShoppingView() {
         <Button label={tr('Add')} onPress={add} busy={busy} style={{ height: 48, paddingHorizontal: 18 }} />
       </View>
 
-      {nearYou?.meat.length ? (
+      {nearYou?.meat.length && !halalIsTheNorm(currency) ? (
         <View style={styles.banner}>
           <T size={15.5} weight="bold">{tr('{0} meat item{1} on your list', [nearYou.meat.length, nearYou.meat.length === 1 ? '' : 's'])}</T>
           <T size={13.5} color={colors.muted} numberOfLines={2}>{tr('{0}. Buy it from a halal butcher.', [listNames(nearYou.meat.map((n) => tr(n)))])}</T>

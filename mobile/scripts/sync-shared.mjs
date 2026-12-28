@@ -40,6 +40,7 @@ const FILES = {
   'features/ramadan/ramadan-shopping.ts': 'ramadan-shopping.ts',
   'features/ramadan/ramadan-plan.ts': 'ramadan-plan.ts',
   'features/ramadan/ramadan-setup.ts': 'ramadan-setup.ts',
+  'features/ramadan/ramadan-day.ts': 'ramadan-day.ts',
   'features/ramadan/ramadan-guests.ts': 'ramadan-guests.ts',
   'features/ramadan/ramadan-browse.ts': 'ramadan-browse.ts',
   'features/ramadan/ramadan-share.ts': 'ramadan-share.ts',

@@ -489,7 +489,7 @@ const addMin = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);
 const quarter = (d: Date) => new Date(Math.floor(d.getTime() / 900_000) * 900_000);
 /** Rounded up to the quarter hour: an evening job never starts before its time. */
 const quarterUp = (d: Date) => new Date(Math.ceil(d.getTime() / 900_000) * 900_000);
-const START: Record<IftarCourse, string> = {
+export const START: Record<IftarCourse, string> = {
   drink: 'Make the drink',
   soup: 'Start the soup',
   starter: 'Make the starter',

@@ -101,6 +101,19 @@ export function parseBudget(v: string): number | null {
   return v.trim() && Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** Countries in Firdam's focus where meat is halal as a rule, so no "find a halal butcher" prompt. */
+const HALAL_NORM_TIME_ZONES = new Set([
+  'Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Amman',
+  'Africa/Cairo', 'Africa/Casablanca', 'Africa/Algiers', 'Africa/Tunis',
+]);
+const HALAL_NORM_CURRENCIES = new Set(['SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'JOD', 'EGP', 'MAD', 'DZD', 'TND']);
+
+/** Where the device is decides; the chosen currency is used only when the time zone can't be read. */
+export function halalIsTheNorm(currency?: string | null, timeZone: string | null | undefined = deviceTimeZone()): boolean {
+  if (timeZone) return HALAL_NORM_TIME_ZONES.has(timeZone);
+  return !!currency && HALAL_NORM_CURRENCIES.has(currency);
+}
+
 /** Aisles best bought from a halal butcher. */
 const BUTCHER = new Set(['Meat', 'Poultry', 'Seafood']);
 
@@ -152,6 +165,8 @@ const AMAZON_STORES: Record<string, string> = {
   CAD: 'www.amazon.ca', USD: 'www.amazon.com', GBP: 'www.amazon.co.uk', EUR: 'www.amazon.fr', AED: 'www.amazon.ae',
   SAR: 'www.amazon.sa', EGP: 'www.amazon.eg', AUD: 'www.amazon.com.au', INR: 'www.amazon.in', TRY: 'www.amazon.com.tr',
   SGD: 'www.amazon.sg', JPY: 'www.amazon.co.jp', MXN: 'www.amazon.com.mx', BRL: 'www.amazon.com.br', SEK: 'www.amazon.se', PLN: 'www.amazon.pl',
+  // Gulf countries without their own store: Amazon.ae delivers to them.
+  KWD: 'www.amazon.ae', QAR: 'www.amazon.ae', BHD: 'www.amazon.ae', OMR: 'www.amazon.ae',
   // North Africa: Amazon.fr ships there and is in French.
   MAD: 'www.amazon.fr', DZD: 'www.amazon.fr', TND: 'www.amazon.fr',
 };
@@ -167,7 +182,7 @@ const EURO_STORES: Record<string, string> = {
 const TIME_ZONE_STORES: Record<string, string> = {
   ...EURO_STORES,
   'Europe/Paris': 'www.amazon.fr', 'Europe/London': 'www.amazon.co.uk', 'Europe/Istanbul': 'www.amazon.com.tr', 'Europe/Stockholm': 'www.amazon.se',
-  'Europe/Warsaw': 'www.amazon.pl', 'Asia/Dubai': 'www.amazon.ae', 'Asia/Riyadh': 'www.amazon.sa', 'Africa/Cairo': 'www.amazon.eg',
+  'Europe/Warsaw': 'www.amazon.pl', 'Asia/Dubai': 'www.amazon.ae', 'Asia/Kuwait': 'www.amazon.ae', 'Asia/Qatar': 'www.amazon.ae', 'Asia/Bahrain': 'www.amazon.ae', 'Asia/Muscat': 'www.amazon.ae', 'Asia/Riyadh': 'www.amazon.sa', 'Africa/Cairo': 'www.amazon.eg',
   'Asia/Kolkata': 'www.amazon.in', 'Asia/Singapore': 'www.amazon.sg', 'Asia/Tokyo': 'www.amazon.co.jp', 'America/Mexico_City': 'www.amazon.com.mx',
   'America/Sao_Paulo': 'www.amazon.com.br', 'Africa/Casablanca': 'www.amazon.fr', 'Africa/Algiers': 'www.amazon.fr', 'Africa/Tunis': 'www.amazon.fr',
 };

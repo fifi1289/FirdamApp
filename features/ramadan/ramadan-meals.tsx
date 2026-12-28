@@ -53,6 +53,7 @@ import {
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/features/ramadan/ramadan-setup-card';
 import { householdAllergies, loadRamadanShare, type RamadanShare } from '@/features/ramadan/ramadan-share';
 import { RamadanShareCard } from '@/features/ramadan/ramadan-share-card';
+import { RamadanDayCard } from '@/features/ramadan/ramadan-day-card';
 import { RamadanNightsCard } from '@/features/ramadan/ramadan-nights-card';
 import { RamadanRecipesTab } from '@/features/ramadan/ramadan-recipes-tab';
 import { PantryReminder } from '@/features/ramadan/pantry-reminder';
@@ -108,7 +109,7 @@ export function RamadanMeals() {
   // Has the family answered allergies yet (a family profile exists)? Until then, no plan.
   const [answered, setAnswered] = useState<boolean | null>(null);
   const [seed, setSeed] = useState<string | null>(null);
-  const [times, setTimes] = useState<Map<string, { fajr: string; maghrib: string }>>(new Map());
+  const [times, setTimes] = useState<Map<string, { fajr: string; maghrib: string; isha?: string }>>(new Map());
   const [pantry, setPantry] = useState<PantryItem[]>([]);
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -165,11 +166,11 @@ export function RamadanMeals() {
         if (last.getMonth() !== first.getMonth()) months.push({ month: last.getMonth() + 1, year: last.getFullYear() });
         const all: PrayerDay[] = (await Promise.all(months.map((m) => fetchPrayerMonth(location.latitude, location.longitude, prayerSettings, m)))).flat();
         if (cancelled) return;
-        const map = new Map<string, { fajr: string; maghrib: string }>();
+        const map = new Map<string, { fajr: string; maghrib: string; isha?: string }>();
         for (const d of all) {
           const g = parseGregorian(d.gregorian.date);
           const iso = `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, '0')}-${String(g.getDate()).padStart(2, '0')}`;
-          map.set(iso, { fajr: d.timings.Fajr, maghrib: d.timings.Maghrib });
+          map.set(iso, { fajr: d.timings.Fajr, maghrib: d.timings.Maghrib, isha: d.timings.Isha });
         }
         setTimes(map);
       } catch {
@@ -303,6 +304,19 @@ export function RamadanMeals() {
     );
   }, [today, plan, todayIndex, times, stages, settings, flags, batches]);
 
+  // For a tired day: the quickest safe main (the pool already respects allergies and diets).
+  const quickMain = useMemo(() => {
+    const main = today?.main;
+    if (!today || !main || !pools || today.frozen || today.again.main || minutesOf(main) <= 30) return null;
+    const quick = [...pools.main].filter((r) => r.id !== main.id && minutesOf(r) > 0 && minutesOf(r) <= 30).sort((a, b) => minutesOf(a) - minutesOf(b))[0];
+    if (!quick) return null;
+    return {
+      name: quick.name,
+      minutes: minutesOf(quick),
+      use: () => save({ ...settings, swaps: { ...swaps, [`${today.day}:main`]: quick.id } }).catch((e: Error) => toast.error(tr('Could not save'), { description: e.message })),
+    };
+  }, [today, pools, settings, swaps, save]);
+
   // Allergies and diets go to the one family profile, for Kitchen, Lunchbox and Guests too.
   const saveSafety = async (safety: FamilySafety) => {
     const { error } = await supabase.from('meal_preferences').upsert(
@@ -372,7 +386,7 @@ export function RamadanMeals() {
       <Link href="/dashboard/ramadan" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> {tr('Ramadan')}
       </Link>
-      <PageHeader title={tr('Your Ramadan plan')} description={ramadan ? tr('Ramadan starts around {0}, depending on the moon sighting.', [dayLabel(ramadan.start)]) : undefined} />
+      <PageHeader title={tr('Our Ramadan day')} description={ramadan ? tr('Ramadan starts around {0}, depending on the moon sighting.', [dayLabel(ramadan.start)]) : undefined} />
 
       {saved !== undefined && recipes && answered !== null && (editing || saved === null || !answered) ? (
         <div className="mb-6">
@@ -451,37 +465,23 @@ export function RamadanMeals() {
                   </Link>
                 </p>
               )}
-              <ol className="space-y-2">
-                {jobs.map((j, i) => {
-                  const marker = j.kind === 'maghrib' || j.kind === 'fajr';
-                  const icon = j.kind === 'maghrib' ? 'moon' : j.kind === 'fajr' ? 'sun' : j.kind === 'suhoor' ? 'egg' : j.kind === 'batch' ? 'calendar' : j.kind === 'ahead' ? 'moon' : 'utensils';
-                  return (
-                    <li key={i} className={cn('flex items-center gap-3 rounded-2xl border p-3', marker ? 'border-primary/40 bg-primary/5' : 'bg-card')}>
-                      <span className="w-14 shrink-0 text-sm font-bold tabular-nums text-foreground">{format12h(j.at.slice(11))}</span>
-                      <span className={cn('inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full', marker ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
-                        <SetupGlyph icon={icon} size={20} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-foreground">{trn(j.label)}</span>
-                        {j.dishName &&
-                          (j.recipeId ? (
-                            <Link href={`/dashboard/recipes/c-${j.recipeId}?portions=${j.kind === 'suhoor' ? suhoorPortions(settings) : ramadanPortions(settings)}`} className="block truncate text-sm text-primary hover:underline">
-                              {trn(j.dishName)}
-                            </Link>
-                          ) : (
-                            <span className="block truncate text-sm text-muted-foreground">{trn(j.dishName)}</span>
-                          ))}
-                      </span>
-                      {j.minutes > 0 && (
-                        <span className="shrink-0 text-end text-xs text-muted-foreground">
-                          <span className="block font-semibold text-foreground">{tr('{0} min', [j.minutes])}</span>
-                          {j.readyIn ? <span className="block">{tr('ready in {0} min', [j.readyIn])}</span> : null}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+              {today && times.has(today.date) && (
+                <RamadanDayCard
+                  jobs={jobs}
+                  day={{
+                    date: today.date,
+                    fajr: hm(times.get(today.date)!.fajr),
+                    maghrib: hm(times.get(today.date)!.maghrib),
+                    isha: times.get(today.date)!.isha ? hm(times.get(today.date)!.isha!) : null,
+                  }}
+                  ramadanDay={today.day}
+                  ramadanYear={ramadan!.year}
+                  started={!preview}
+                  settings={settings}
+                  portions={ramadanPortions(settings)}
+                  quickMain={quickMain}
+                />
+              )}
               {settings.reminders && <p className="text-xs text-muted-foreground">{tr('Reminders for these jobs come on your phone in the Firdam app.')}</p>}
               {today && <RamadanNightsCard dates={dates} today={today.date} started={!preview} />}
               <RamadanShareCard />

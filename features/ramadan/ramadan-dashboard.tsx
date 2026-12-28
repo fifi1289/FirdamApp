@@ -327,7 +327,7 @@ export function RamadanDashboard() {
         {(
           [
             { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
-            { href: '/dashboard/ramadan/meals?tab=today', title: 'Iftar and suhoor', sub: "Today's jobs and your 30-day plan", icon: 'utensils' },
+            { href: '/dashboard/ramadan/meals?tab=today', title: 'Our Ramadan day', sub: "What to do now, and your 30-day plan", icon: 'utensils' },
             { href: '/dashboard/ramadan/guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
             { href: '/dashboard/quran', title: 'Quran & duas', sub: 'Your goal for the month', icon: 'book' },
           ] as const

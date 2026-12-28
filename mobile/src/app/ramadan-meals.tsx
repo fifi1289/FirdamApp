@@ -16,7 +16,10 @@ import { minutesOf } from '@/shared/plan-core';
 import {
   IFTAR_COURSES,
   RAMADAN_SLOTS,
+  buildDaytimePlan,
   buildRamadanPlan,
+  daytimePool,
+  type DaytimeSlot,
   ramadanDates,
   ramadanDaysAsPlan,
   loadRamadanFlags,
@@ -32,6 +35,7 @@ import {
 import {
   COURSE_ICON,
   DEFAULT_RAMADAN,
+  dayPortions,
   freezerBatches,
   ramadanDayMinutes,
   ramadanFreezerDays,
@@ -41,10 +45,11 @@ import {
   suhoorPortions,
   type RamadanJob,
   type RamadanSettings,
-  type SetupIcon,
 } from '@/shared/ramadan-setup';
 import type { StoredStage } from '@/shared/day-plan';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
+import { RamadanDayCard } from '@/components/ramadan-day-card';
+import { RamadanDayEaters } from '@/components/ramadan-day-eaters';
 import { RamadanShareCard } from '@/components/ramadan-share-card';
 import { RamadanNightsCard } from '@/components/ramadan-nights-card';
 import { householdAllergies, loadRamadanShare, type RamadanShare } from '@/shared/ramadan-share';
@@ -228,12 +233,39 @@ export default function RamadanMeals() {
     ).catch(() => {});
   }, [jobs, saved, preview]);
 
+  // Breakfast and lunch for those eating during the day.
+  const daytime = useMemo(
+    () => (ready ? buildDaytimePlan(recipes!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps) : []),
+    [ready, recipes, family, dates, seed, share, ramadan, swaps]
+  );
+  const eaterPortions = dayPortions(settings.dayEaters);
+  const swapDaytime = (day: number, slot: DaytimeSlot) => {
+    if (!recipes) return;
+    const pool = daytimePool(slot, recipes, family);
+    const at = pool.findIndex((r) => r.id === daytime[day - 1]?.[slot]?.id);
+    const next = pool[(at + 1) % pool.length];
+    if (next) save({ ...settings, swaps: { ...swaps, [`${day}:${slot}`]: next.id } }).catch((e: Error) => showAlert(tr('Could not save'), e.message));
+  };
+
+  // For a tired day: the quickest safe main (the pool already respects allergies and diets).
+  const quickMain = useMemo(() => {
+    const main = today?.main;
+    if (!today || !main || !pools || today.frozen || today.again.main || minutesOf(main) <= 30) return null;
+    const quick = [...pools.main].filter((r) => r.id !== main.id && minutesOf(r) > 0 && minutesOf(r) <= 30).sort((a, b) => minutesOf(a) - minutesOf(b))[0];
+    if (!quick) return null;
+    return {
+      name: quick.name,
+      minutes: minutesOf(quick),
+      use: () => save({ ...settings, swaps: { ...swaps, [`${today.day}:main`]: quick.id } }).catch((e: Error) => showAlert(tr('Could not save'), e.message)),
+    };
+  }, [today, pools, settings, swaps, save]);
+
   const addWeek = async (w: number) => {
     const days = weeks[w];
     if (!days?.length || !k.listId) return;
     setBusy(w);
     try {
-      const needs = shoppingForPlan(ramadanDaysAsPlan(days, ramadanPortions(settings), suhoorPortions(settings)), k.pantry, days[0]!.date, k.items);
+      const needs = shoppingForPlan(ramadanDaysAsPlan(days, ramadanPortions(settings), suhoorPortions(settings), { days: daytime, portions: eaterPortions }), k.pantry, days[0]!.date, k.items);
       const added = await addShoppingItems(
         k.listId,
         needs.map((n) => ({ ...n, fromMealPlan: true })),
@@ -258,7 +290,7 @@ export default function RamadanMeals() {
           <Icon name="back" size={22} />
         </Pressable>
         <T weight="extrabold" size={30} style={{ letterSpacing: -0.6 }} accessibilityRole="header">
-          {tr('Your Ramadan plan')}
+          {tr('Our Ramadan day')}
         </T>
         {ramadan ? (
           <T size={14.5} color={colors.muted} style={{ lineHeight: 21 }}>
@@ -336,51 +368,21 @@ export default function RamadanMeals() {
                     {tr('Set your location in Prayer to time the jobs around fajr and maghrib.')}
                   </T>
                 ) : null}
-                {jobs.map((j, i) => {
-                  const marker = j.kind === 'maghrib' || j.kind === 'fajr';
-                  const icon: SetupIcon =
-                    j.kind === 'maghrib' ? 'moon' : j.kind === 'fajr' ? 'sun' : j.kind === 'suhoor' ? 'egg' : j.kind === 'batch' ? 'calendar' : j.kind === 'ahead' ? 'moon' : 'utensils';
-                  const [y, m, d] = j.at.slice(0, 10).split('-').map(Number);
-                  const [h, min] = j.at.slice(11).split(':').map(Number);
-                  return (
-                    <Pressable
-                      key={i}
-                      accessibilityRole={j.recipeId ? 'button' : 'text'}
-                      disabled={!j.recipeId}
-                      onPress={() => j.recipeId && router.push(`/recipe/${j.recipeId}?portions=${j.kind === 'suhoor' ? suhoorPortions(settings) : ramadanPortions(settings)}`)}
-                      style={[styles.job, marker && styles.jobMark]}
-                    >
-                      <T size={13.5} weight="bold" style={{ width: 62 }}>
-                        {formatTime(new Date(y!, m! - 1, d!, h!, min!))}
-                      </T>
-                      <View style={[styles.jobIcon, marker && { backgroundColor: colors.espresso }]}>
-                        <SetupGlyph icon={icon} size={20} color={marker ? colors.white : colors.espresso} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <T size={14.5} weight="semibold">
-                          {tr(j.label)}
-                        </T>
-                        {j.dishName ? (
-                          <T size={13} color={j.recipeId ? colors.walnut : colors.muted} numberOfLines={1}>
-                            {tr(j.dishName)}
-                          </T>
-                        ) : null}
-                      </View>
-                      {j.minutes > 0 ? (
-                        <View style={{ alignItems: 'flex-end' }}>
-                          <T size={12.5} weight="bold">
-                            {tr('{0} min', [j.minutes])}
-                          </T>
-                          {j.readyIn ? (
-                            <T size={11.5} color={colors.muted}>
-                              {tr('ready in {0} min', [j.readyIn])}
-                            </T>
-                          ) : null}
-                        </View>
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
+                {today && timesOn(today.date) ? (
+                  <RamadanDayCard
+                    jobs={jobs}
+                    day={{ date: today.date, fajr: hhmm(timesOn(today.date)!.fajr), maghrib: hhmm(timesOn(today.date)!.maghrib), isha: hhmm(timesOn(today.date)!.isha) }}
+                    ramadanDay={today.day}
+                    ramadanYear={ramadan!.year}
+                    started={!preview}
+                    settings={settings}
+                    portions={ramadanPortions(settings)}
+                    quickMain={quickMain}
+                    daytime={daytime[todayIndex]}
+                    leftover={todayIndex > 0 ? (plan[todayIndex - 1]?.main ?? null) : null}
+                  />
+                ) : null}
+                {today ? <RamadanDayEaters value={settings.dayEaters} onChange={(dayEaters) => save({ ...settings, dayEaters }).catch((e: Error) => showAlert(tr('Could not save'), e.message))} /> : null}
                 {today ? <RamadanNightsCard dates={dates} today={today.date} started={!preview} /> : null}
                 <RamadanShareCard />
               </>
@@ -413,6 +415,31 @@ export default function RamadanMeals() {
                           </T>
                         ) : null}
                       </View>
+                      {eaterPortions > 0
+                        ? (['breakfast', 'lunch'] as DaytimeSlot[]).map((key) => {
+                            const r = daytime[d.day - 1]?.[key];
+                            if (!r) return null;
+                            const label = key === 'breakfast' ? tr('Morning meal') : tr('Lunch');
+                            return (
+                              <View key={key} style={[styles.row, styles.line]}>
+                                <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}?portions=${eaterPortions}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                                  <Photo uri={r.image_path} size={50} radius={12} />
+                                  <View style={{ flex: 1 }}>
+                                    <T size={12.5} color={colors.muted}>
+                                      {label} · {tr('{0} min', [minutesOf(r)])}
+                                    </T>
+                                    <T size={15} weight="semibold" numberOfLines={1}>
+                                      {tr(r.name)}
+                                    </T>
+                                  </View>
+                                </Pressable>
+                                <Pressable accessibilityRole="button" accessibilityLabel={tr('Swap {0}', [label])} hitSlop={8} onPress={() => swapDaytime(d.day, key)} style={{ padding: 6 }}>
+                                  <Icon name="swap" size={20} color={colors.muted} />
+                                </Pressable>
+                              </View>
+                            );
+                          })
+                        : null}
                       {RAMADAN_SLOTS.map(({ key, label }, i) => {
                         const r = d[key];
                         if (!r) return null;
@@ -494,8 +521,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   line: { borderBottomWidth: 1, borderBottomColor: colors.line },
   recipe: { width: 160, gap: 6 },
-  job: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 12 },
-  jobMark: { backgroundColor: colors.tint, borderColor: colors.espresso },
-  jobIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   linkCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 14 },
 });

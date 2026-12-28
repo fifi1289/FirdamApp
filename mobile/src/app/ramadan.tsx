@@ -13,7 +13,7 @@ import { locale, tr } from '@/lib/i18n';
 
 const LINKS: { to: Href; title: string; sub: string; icon: SetupIcon }[] = [
   { to: '/ramadan-shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
-  { to: '/ramadan-meals?tab=today', title: 'Iftar and suhoor', sub: "Today's jobs and your 30-day plan", icon: 'utensils' },
+  { to: '/ramadan-meals?tab=today', title: 'Our Ramadan day', sub: 'What to do now, and your 30-day plan', icon: 'utensils' },
   { to: '/ramadan-guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
   { to: '/quran', title: 'Quran & duas', sub: 'Your goal for the month', icon: 'book' },
 ];

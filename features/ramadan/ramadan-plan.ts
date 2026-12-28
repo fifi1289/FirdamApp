@@ -419,8 +419,43 @@ export function ramadanWeeks(days: RamadanDay[]): RamadanDay[][] {
   return weeks;
 }
 
+/** Breakfast and lunch for those eating during the day. */
+export type DaytimeSlot = 'breakfast' | 'lunch';
+export type DaytimeDay = Record<DaytimeSlot, RecipeRow | null>;
+
+/** Simple dishes safe for the family (allergies, diets, health), their cuisines first. */
+export function daytimePool(slot: DaytimeSlot, recipes: RecipeRow[], family: RamadanFamily): RecipeRow[] {
+  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d));
+  const dislikes = (family.dislikes ?? []).map((d) => d.toLowerCase());
+  const safe = recipes.filter(
+    (r) =>
+      typeOf(r) === slot &&
+      minutesOf(r) <= (slot === 'breakfast' ? 20 : 45) &&
+      recipeSuits(r, family.allergies, hard) &&
+      fitsHealth(r, 'main', family.health ?? []) &&
+      !dislikes.some((d) => r.recipe_ingredients.some((ri) => (ri.ingredient?.name ?? '').toLowerCase().includes(d)))
+  );
+  return byCuisine(safe, family.cuisines);
+}
+
+/** Breakfast and lunch for each date; the same family gets the same ones, swaps kept ("day:lunch"). */
+export function buildDaytimePlan(recipes: RecipeRow[], family: RamadanFamily, dates: string[], seed: string, swaps: RamadanSwaps = {}): DaytimeDay[] {
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  const order = (slot: DaytimeSlot) => shuffled(daytimePool(slot, recipes, family), seeded(`${seed}:${slot}`));
+  const b = order('breakfast');
+  const l = order('lunch');
+  const pick = (list: RecipeRow[], slot: DaytimeSlot, d: number) => byId.get(swaps[`${d + 1}:${slot}`] ?? '') ?? (list.length ? list[d % list.length]! : null);
+  return dates.map((_, d) => ({ breakfast: pick(b, 'breakfast', d), lunch: pick(l, 'lunch', d) }));
+}
+
 /** Some days as a meal plan, so the usual "what's missing" and shopping code can use them. */
-export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number, suhoorSize = householdSize): GeneratedMealPlan {
+export function ramadanDaysAsPlan(
+  days: RamadanDay[],
+  householdSize: number,
+  suhoorSize = householdSize,
+  /** Breakfast and lunch for those eating during the day all Ramadan. */
+  daytime?: { days: DaytimeDay[]; portions: number }
+): GeneratedMealPlan {
   return {
     id: `ramadan-${days[0]?.date ?? ''}`,
     duration: days.length,
@@ -430,6 +465,8 @@ export function ramadanDaysAsPlan(days: RamadanDay[], householdSize: number, suh
       dayName: '',
       date: d.date,
       meals: [
+        daytime?.portions && daytime.days[d.day - 1]?.breakfast && toMockMeal(daytime.days[d.day - 1]!.breakfast!, 'Breakfast', daytime.portions),
+        daytime?.portions && daytime.days[d.day - 1]?.lunch && toMockMeal(daytime.days[d.day - 1]!.lunch!, 'Lunch', daytime.portions),
         d.suhoor && toMockMeal(d.suhoor, 'Suhoor', suhoorSize),
         // Two-day dishes: bought for twice the portions on their first day, nothing on the second.
         ...IFTAR_COURSES.map((c) => d[c] && !d.again[c] && toMockMeal(d[c]!, 'Iftar', householdSize * (days[i + 1]?.again[c] ? 2 : 1))),

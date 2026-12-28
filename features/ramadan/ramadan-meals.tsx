@@ -21,7 +21,10 @@ import { guessCategory } from '@/features/groceries/grocery-utils';
 import {
   RAMADAN_SLOTS,
   IFTAR_COURSES,
+  buildDaytimePlan,
   buildRamadanPlan,
+  daytimePool,
+  type DaytimeSlot,
   ramadanDates,
   ramadanDaysAsPlan,
   loadRamadanFlags,
@@ -44,6 +47,7 @@ import {
   ramadanFreezerDays,
   ramadanFreezerMains,
   ramadanJobs,
+  dayPortions,
   ramadanPortions,
   suhoorPortions,
   type FamilySafety,
@@ -53,6 +57,7 @@ import {
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/features/ramadan/ramadan-setup-card';
 import { householdAllergies, loadRamadanShare, type RamadanShare } from '@/features/ramadan/ramadan-share';
 import { RamadanShareCard } from '@/features/ramadan/ramadan-share-card';
+import { RamadanDayEaters } from '@/features/ramadan/ramadan-day-eaters';
 import { RamadanDayCard } from '@/features/ramadan/ramadan-day-card';
 import { RamadanNightsCard } from '@/features/ramadan/ramadan-nights-card';
 import { RamadanRecipesTab } from '@/features/ramadan/ramadan-recipes-tab';
@@ -304,6 +309,20 @@ export function RamadanMeals() {
     );
   }, [today, plan, todayIndex, times, stages, settings, flags, batches]);
 
+  // Breakfast and lunch for those eating during the day.
+  const daytime = useMemo(
+    () => (ready ? buildDaytimePlan(recipes!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps) : []),
+    [ready, recipes, family, dates, seed, share, ramadan, swaps]
+  );
+  const eaterPortions = dayPortions(settings.dayEaters);
+  const swapDaytime = (day: number, slot: DaytimeSlot) => {
+    if (!recipes) return;
+    const pool = daytimePool(slot, recipes, family);
+    const at = pool.findIndex((r) => r.id === daytime[day - 1]?.[slot]?.id);
+    const next = pool[(at + 1) % pool.length];
+    if (next) save({ ...settings, swaps: { ...swaps, [`${day}:${slot}`]: next.id } }).catch((e: Error) => toast.error(tr('Could not save'), { description: e.message }));
+  };
+
   // For a tired day: the quickest safe main (the pool already respects allergies and diets).
   const quickMain = useMemo(() => {
     const main = today?.main;
@@ -342,7 +361,7 @@ export function RamadanMeals() {
     setAdding(true);
     try {
       const portions = ramadanPortions(settings);
-      const summary = getPlanPantrySummary(ramadanDaysAsPlan(days, portions), pantry);
+      const summary = getPlanPantrySummary(ramadanDaysAsPlan(days, portions, portions, { days: daytime, portions: eaterPortions }), pantry);
       const { data: lists } = await supabase.from('grocery_lists').select('id').order('created_at', { ascending: true }).limit(1);
       let listId = lists?.[0]?.id as string | undefined;
       if (!listId) {
@@ -480,8 +499,11 @@ export function RamadanMeals() {
                   settings={settings}
                   portions={ramadanPortions(settings)}
                   quickMain={quickMain}
+                  daytime={daytime[todayIndex]}
+                  leftover={todayIndex > 0 ? (plan[todayIndex - 1]?.main ?? null) : null}
                 />
               )}
+              {today && <RamadanDayEaters value={settings.dayEaters} onChange={(dayEaters) => save({ ...settings, dayEaters }).catch((e: Error) => toast.error(tr('Could not save'), { description: e.message }))} />}
               {settings.reminders && <p className="text-xs text-muted-foreground">{tr('Reminders for these jobs come on your phone in the Firdam app.')}</p>}
               {today && <RamadanNightsCard dates={dates} today={today.date} started={!preview} />}
               <RamadanShareCard />
@@ -520,6 +542,35 @@ export function RamadanMeals() {
                           {t && <p className="text-xs text-muted-foreground">{tr('Fajr {0} · Maghrib {1}', [format12h(t.fajr), format12h(t.maghrib)])}</p>}
                         </div>
                         <ul className="divide-y">
+                          {eaterPortions > 0 &&
+                            (['breakfast', 'lunch'] as DaytimeSlot[]).map((key) => {
+                              const r = daytime[d.day - 1]?.[key];
+                              if (!r) return null;
+                              const label = key === 'breakfast' ? tr('Morning meal') : tr('Lunch');
+                              return (
+                                <li key={key} className="flex items-center gap-3 py-2.5">
+                                  {r.image_path ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={r.image_path} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                                  ) : (
+                                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                      <SetupGlyph icon={key === 'breakfast' ? 'egg' : 'utensils'} size={22} />
+                                    </span>
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs text-muted-foreground">
+                                      {label} · {tr('{0} min', [minutesOf(r)])}
+                                    </p>
+                                    <Link href={`/dashboard/recipes/c-${r.id}?portions=${eaterPortions}`} className="block truncate text-sm font-semibold text-foreground hover:text-primary">
+                                      {trn(r.name)}
+                                    </Link>
+                                  </div>
+                                  <button type="button" onClick={() => swapDaytime(d.day, key)} aria-label={tr('Swap {0}', [label])} className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground">
+                                    <ArrowLeftRight className="h-4 w-4" />
+                                  </button>
+                                </li>
+                              );
+                            })}
                           {RAMADAN_SLOTS.map(({ key, label }) => {
                             const r = d[key];
                             // Dates first, whatever the drink.

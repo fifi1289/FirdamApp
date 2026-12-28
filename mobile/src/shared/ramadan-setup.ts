@@ -56,7 +56,35 @@ export interface RamadanSettings {
   week: BusyTime[][] | null;
   /** "day:slot" → recipe id swapped in. */
   swaps: Record<string, string>;
+  dayEaters: DayEaters;
 }
+
+/**
+ * People at home who eat during the day (a child, an elderly person, someone ill…):
+ * how many, and whether all Ramadan (planned and shopped for) or only some days.
+ * No names and no reason.
+ */
+export interface DayEaters {
+  adults: number;
+  children: number;
+  adultsAll: boolean;
+  childrenAll: boolean;
+}
+export const NO_DAY_EATERS: DayEaters = { adults: 0, children: 0, adultsAll: false, childrenAll: false };
+
+function readDayEaters(v: unknown): DayEaters {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const count = (x: unknown) => (typeof x === 'number' && x > 0 ? Math.min(30, Math.round(x)) : 0);
+  return { adults: count(o.adults), children: count(o.children), adultsAll: o.adultsAll === true, childrenAll: o.childrenAll === true };
+}
+
+/** Portions for those eating all Ramadan (a child eats about ¾), 0 when nobody does. */
+export function dayPortions(e: DayEaters): number {
+  return Math.ceil((e.adultsAll ? e.adults : 0) + (e.childrenAll ? e.children : 0) * 0.75);
+}
+
+/** Someone only eats on some days: offer the "Someone is eating today" button. */
+export const someDays = (e: DayEaters) => (e.adults > 0 && !e.adultsAll) || (e.children > 0 && !e.childrenAll);
 
 export const DEFAULT_RAMADAN: RamadanSettings = {
   cuisines: [],
@@ -76,6 +104,7 @@ export const DEFAULT_RAMADAN: RamadanSettings = {
   lastTen: false,
   swaps: {},
   week: null,
+  dayEaters: NO_DAY_EATERS,
 };
 
 export const KITCHEN_TIMES = [45, 60, 90, 120] as const;
@@ -102,6 +131,7 @@ export function readRamadanSettings(row: Partial<Record<string, unknown>> | null
     lastTen: row.last_ten === true,
     week: readWeek(row.week),
     swaps: (row.swaps && typeof row.swaps === 'object' ? row.swaps : {}) as Record<string, string>,
+    dayEaters: readDayEaters(row.day_eaters),
   };
 }
 
@@ -157,6 +187,7 @@ export function ramadanSettingsRow(s: RamadanSettings) {
     last_ten: s.lastTen,
     week: s.week,
     swaps: s.swaps,
+    day_eaters: s.dayEaters,
     updated_at: new Date().toISOString(),
   };
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Check, Moon } from 'lucide-react';
+import { Check, Moon, Utensils } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,9 @@ import { format12h } from '@/lib/prayer/prayer';
 import { cn } from '@/lib/utils';
 import { canWait, nowAndNext, ramadanDayItems, type DayItem } from '@/features/ramadan/ramadan-day';
 import { SetupGlyph } from '@/features/ramadan/ramadan-setup-card';
-import type { RamadanJob, RamadanSettings } from '@/features/ramadan/ramadan-setup';
+import { dayPortions, someDays, type RamadanJob, type RamadanSettings } from '@/features/ramadan/ramadan-setup';
+import type { DaytimeDay, DaytimeSlot } from '@/features/ramadan/ramadan-plan';
+import { minutesOf, type RecipeRow } from '@/features/meals/plan-core';
 import { tr, trn } from '@/lib/i18n';
 
 /** Remembered on this device only, for the day. */
@@ -40,6 +42,8 @@ export function RamadanDayCard({
   settings,
   portions,
   quickMain,
+  daytime,
+  leftover,
 }: {
   jobs: RamadanJob[];
   day: { date: string; fajr: string; maghrib: string; isha?: string | null };
@@ -52,10 +56,15 @@ export function RamadanDayCard({
   portions: number;
   /** A quicker main dish for a tired day, when today's takes long. */
   quickMain: { name: string; minutes: number; use: () => void } | null;
+  /** Breakfast and lunch ideas for today. */
+  daytime?: DaytimeDay;
+  /** Yesterday's main, to use up first for someone eating today. */
+  leftover: RecipeRow | null;
 }) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [tired, setTired] = useState(false);
+  const [eating, setEating] = useState(false);
   const [notFasting, setNotFasting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [all, setAll] = useState(false);
@@ -71,6 +80,7 @@ export function RamadanDayCard({
     const saved = read(`firdam.ramadan-day.${day.date}`);
     setDone(new Set(saved.filter((x) => x !== 'tired')));
     setTired(saved.includes('tired'));
+    setEating(read(`firdam.ramadan-eating.${day.date}`).length > 0);
   }, [day.date]);
 
   const remember = (nextDone: Set<string>, nextTired: boolean) => {
@@ -120,7 +130,34 @@ export function RamadanDayCard({
     }
   };
 
+  const toggleEating = () => {
+    write(`firdam.ramadan-eating.${day.date}`, eating ? [] : ['1']);
+    setEating(!eating);
+  };
+
+  // Who eats during the day today: those eating all Ramadan, someone today, or you.
+  const eaters = settings.dayEaters;
+  const meals: DaytimeSlot[] = dayPortions(eaters) > 0 || eating ? ['breakfast', 'lunch'] : notFasting ? ['lunch'] : [];
   const items = ramadanDayItems(jobs, day, settings, { tired, notFasting });
+  for (const slot of meals) {
+    const r = daytime?.[slot];
+    if (r)
+      items.push({
+        id: `day-${slot}`,
+        at: `${day.date}T${slot === 'breakfast' ? '08:00' : '12:30'}`,
+        icon: slot === 'breakfast' ? 'egg' : 'utensils',
+        title: slot === 'breakfast' ? 'Morning meal' : 'Lunch',
+        minutes: minutesOf(r),
+        dishName: r.name,
+        recipeId: r.id,
+      });
+  }
+  items.sort((a, b) => a.at.localeCompare(b.at));
+  const recipeLink = (r: RecipeRow) => (
+    <Link href={`/dashboard/recipes/c-${r.id}`} className="text-primary hover:underline">
+      {trn(r.name)}
+    </Link>
+  );
   // Before Ramadan, show day 1 as if it were this time of day.
   const hhmm = clock ? `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}` : '00:00';
   const [now, next] = nowAndNext(items, done, `${day.date}T${hhmm}`);
@@ -171,6 +208,28 @@ export function RamadanDayCard({
                 <SetupGlyph icon={next.icon} size={18} /> {trn(next.title)}
               </p>
               {dish(next)}
+            </div>
+          )}
+
+          {someDays(eaters) && (
+            <Button variant={eating ? 'secondary' : 'outline'} className="w-full" aria-pressed={eating} onClick={toggleEating}>
+              <Utensils className="me-2 h-4 w-4" /> {tr('Someone is eating today')}
+            </Button>
+          )}
+          {(eating || notFasting) && daytime && (
+            <div className="space-y-1 rounded-xl border p-3 text-sm">
+              {leftover && (
+                <p className="text-muted-foreground">
+                  {tr('Any left from yesterday? Warm it first:')} {recipeLink(leftover)}
+                </p>
+              )}
+              {meals.map((slot) =>
+                daytime[slot] ? (
+                  <p key={slot} className="text-foreground">
+                    <span className="font-semibold">{slot === 'breakfast' ? tr('Morning meal') : tr('Lunch')}:</span> {recipeLink(daytime[slot]!)}
+                  </p>
+                ) : null
+              )}
             </div>
           )}
 

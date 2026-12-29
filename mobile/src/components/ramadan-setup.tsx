@@ -331,7 +331,7 @@ export function RamadanSetupForm({
           </T>
         </View>
         <T size={12.5} color={colors.muted}>
-          {tr('Every dish in your plan is checked against these. They are saved for Kitchen, Lunchbox and Guests too.')}
+          {tr('Every dish in your plan is checked against these. They are saved for your meals and guests too.')}
         </T>
         <View style={styles.grid}>
           <Tile

@@ -23,6 +23,12 @@ import {
   IFTAR_COURSES,
   buildDaytimePlan,
   buildRamadanPlan,
+  chosenPlan,
+  chosenDaytime,
+  clearWeek,
+  autoWeekKey,
+  weekOf,
+  SLOT_FOR,
   daytimePool,
   type DaytimeSlot,
   ramadanDates,
@@ -71,6 +77,9 @@ type Tab = 'today' | 'plan' | 'recipes' | 'shopping';
 /** "18:05 (EST)" → "18:05". */
 const hm = (t: string) => t.slice(0, 5);
 
+/** Has Ramadan begun (the family's own date)? */
+const isStarted = (start: string) => new Date() >= new Date(`${start}T00:00:00`);
+
 function dayLabel(iso: string) {
   return new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), {
     weekday: 'short',
@@ -92,7 +101,7 @@ export function RamadanMeals() {
   const { settings: prayerSettings, ready: settingsReady } = usePrayerSettings();
 
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.get('tab')) ?? 'today');
+  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.get('tab')) ?? (ramadan && isStarted(ramadan.start) ? 'today' : 'recipes'));
   const { settings: own, save } = useRamadanSettings();
   // One plan for the household: someone else's when you have not set up your own.
   const [share, setShare] = useState<RamadanShare | null | undefined>(undefined);
@@ -100,7 +109,7 @@ export function RamadanMeals() {
   const sharedPlan = !own && !!share?.shared && !!share.settings;
   const [editing, setEditing] = useState(params.get('setup') === '1');
   const [stages, setStages] = useState<Map<string, StoredStage[] | null>>(new Map());
-  const [week, setWeek] = useState(0);
+  const [week, setWeek] = useState(() => (ramadan && isStarted(ramadan.start) ? Math.max(0, weekOf(1 + Math.round((new Date().setHours(12, 0, 0, 0) - new Date(`${ramadan.start}T12:00:00`).getTime()) / 86_400_000))) : 0));
   // The buttons answer at once; the new content follows a moment later.
   const shownTab = useDeferredValue(tab);
   const shownWeek = useDeferredValue(week);
@@ -224,10 +233,12 @@ export function RamadanMeals() {
     [base, settings, dates, times, share]
   );
   const ready = !!(recipes && flags && seed && ramadan && saved !== undefined && answered !== null);
-  const plan = useMemo(
+  const full = useMemo(
     () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps, settings.courses) : []),
     [ready, recipes, flags, family, dates, seed, share, ramadan, swaps, settings.courses]
   );
+  // Only what the family chose, or the weeks they asked Firdam to make.
+  const plan = useMemo(() => chosenPlan(full, swaps), [full, swaps]);
   const weeks = ramadanWeeks(plan);
   const pools = useMemo(() => {
     if (!recipes || !flags) return null;
@@ -310,10 +321,11 @@ export function RamadanMeals() {
   }, [today, plan, todayIndex, times, stages, settings, flags, batches]);
 
   // Breakfast and lunch for those eating during the day.
-  const daytime = useMemo(
+  const fullDaytime = useMemo(
     () => (ready ? buildDaytimePlan(recipes!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps) : []),
     [ready, recipes, family, dates, seed, share, ramadan, swaps]
   );
+  const daytime = useMemo(() => chosenDaytime(fullDaytime, swaps), [fullDaytime, swaps]);
   const eaterPortions = dayPortions(settings.dayEaters);
   const swapDaytime = (day: number, slot: DaytimeSlot) => {
     if (!recipes) return;
@@ -322,6 +334,19 @@ export function RamadanMeals() {
     const next = pool[(at + 1) % pool.length];
     if (next) save({ ...settings, swaps: { ...swaps, [`${day}:${slot}`]: next.id } }).catch((e: Error) => toast.error(tr('Could not save'), { description: e.message }));
   };
+
+  const makeWeek = (w: number) => {
+    save({ ...settings, swaps: { ...swaps, [autoWeekKey(w)]: 'auto' } }).catch((e: Error) => toast.error(tr('Could not save'), { description: e.message }));
+  };
+  const emptyWeek = (w: number) => {
+    save({ ...settings, swaps: clearWeek(swaps, w) }).catch((e: Error) => toast.error(tr('Could not save'), { description: e.message }));
+  };
+  const addRecipe = (day: number, category: keyof typeof SLOT_FOR, id: string) => {
+    const slot = SLOT_FOR[category];
+    const courses = slot === 'suhoor' || settings.courses.includes(slot) ? settings.courses : IFTAR_COURSES.filter((c) => c === slot || settings.courses.includes(c));
+    save({ ...settings, courses, swaps: { ...swaps, [`${day}:${slot}`]: id } }).catch((e: Error) => toast.error(tr('Could not save'), { description: e.message }));
+  };
+  const weekFilled = (w: number) => (weeks[w] ?? []).some((d) => RAMADAN_SLOTS.some(({ key }) => d[key]) || daytime[d.day - 1]?.breakfast || daytime[d.day - 1]?.lunch);
 
   // For a tired day: the quickest safe main (the pool already respects allergies and diets).
   const quickMain = useMemo(() => {
@@ -443,7 +468,7 @@ export function RamadanMeals() {
       {saved && answered ? (
         <>
           <div className="mb-5 flex gap-1 overflow-x-auto border-b" role="tablist">
-            {(['today', 'plan', 'recipes', 'shopping'] as Tab[]).map((t) => (
+            {(['recipes', 'plan', 'today', 'shopping'] as Tab[]).map((t) => (
               <button
                 key={t}
                 role="tab"
@@ -454,7 +479,7 @@ export function RamadanMeals() {
                 {tr(
                   {
                     today: 'Today',
-                    plan: 'Plan',
+                    plan: 'My week',
                     recipes: 'Recipes',
                     shopping: 'Shopping',
                   }[t]
@@ -467,7 +492,7 @@ export function RamadanMeals() {
             <p className="text-sm text-destructive">{problem}</p>
           ) : !ready ? (
             <div className="flex items-center gap-2 py-12 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> {tr('Planning your month…')}
+              <Loader2 className="h-4 w-4 animate-spin" /> {tr('Loading…')}
             </div>
           ) : shownTab === 'today' ? (
             <div className="space-y-4">
@@ -529,8 +554,33 @@ export function RamadanMeals() {
                   </Link>
                 </p>
               )}
+              <div className="mb-4 flex flex-wrap gap-2">
+                {weekFilled(shownWeek) ? (
+                  <Button variant="ghost" size="sm" onClick={() => emptyWeek(shownWeek)}>
+                    {tr('Clear this week')}
+                  </Button>
+                ) : null}
+                {!swaps[autoWeekKey(shownWeek)] && weekFilled(shownWeek) ? (
+                  <Button variant="outline" size="sm" onClick={() => makeWeek(shownWeek)}>
+                    {tr('Fill the rest for me')}
+                  </Button>
+                ) : null}
+              </div>
+              {!weekFilled(shownWeek) && (
+                <Card>
+                  <CardContent className="space-y-3 p-5 text-center">
+                    <p className="font-bold text-foreground">{tr('Nothing chosen for this week yet')}</p>
+                    <Button className="w-full" onClick={() => setTab('recipes')}>
+                      {tr('Choose recipes')}
+                    </Button>
+                    <Button variant="outline" className="w-full" onClick={() => makeWeek(shownWeek)}>
+                      {tr('Make this week for me')}
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
               <div className="space-y-4">
-                {(weeks[shownWeek] ?? []).map((d) => {
+                {(weekFilled(shownWeek) ? (weeks[shownWeek] ?? []) : []).map((d) => {
                   const t = times.get(d.date);
                   return (
                     <Card key={d.date}>
@@ -613,12 +663,12 @@ export function RamadanMeals() {
               </div>
             </>
           ) : shownTab === 'recipes' ? (
-            recipes && flags ? <RamadanRecipesTab recipes={recipes} flags={flags} family={family} pantry={pantry as unknown as PantryLike[]} /> : null
+            recipes && flags ? <RamadanRecipesTab recipes={recipes} flags={flags} family={family} pantry={pantry as unknown as PantryLike[]} week={week} weeks={weeks} onWeek={setWeek} onAdd={addRecipe} /> : null
           ) : (
             <div className="space-y-4">
               <PantryReminder count={pantry.length} />
-              <p className="text-sm text-muted-foreground">{tr('Add what each week of your plan needs to your shopping list. Your pantry is counted first.')}</p>
-              {weeks.map((w, i) => (
+              <p className="text-sm text-muted-foreground">{tr('Add what a week needs to your shopping list. Your pantry is counted first.')}</p>
+              {weeks.map((w, i) => !weekFilled(i) ? null : (
                 <Card key={i}>
                   <CardContent className="flex flex-wrap items-center gap-3 p-4">
                     <div className="min-w-0 flex-1">

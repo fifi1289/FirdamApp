@@ -6,7 +6,7 @@ import { ArrowLeft, Search } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { minutesOf, type RecipeRow } from '@/features/meals/meal-plan-generator';
-import type { RamadanFlags } from '@/features/ramadan/ramadan-plan';
+import { SLOT_FOR, type RamadanDay, type RamadanFlags } from '@/features/ramadan/ramadan-plan';
 import { RAMADAN_CATEGORIES, ramadanBrowse, ramadanTiles, type RamadanCategory } from '@/features/ramadan/ramadan-browse';
 import { SetupGlyph } from '@/features/ramadan/ramadan-setup-card';
 import type { SetupIcon } from '@/features/ramadan/ramadan-setup';
@@ -16,7 +16,21 @@ import { tr, trn } from '@/lib/i18n';
 type Family = { allergies: string[]; diets: string[]; cuisines: string[]; dislikes?: string[] };
 
 /** The Recipes tab: seven photo tiles, then that kind of dish with a few filters. */
-export function RamadanRecipesTab({ recipes, flags, family, pantry }: { recipes: RecipeRow[]; flags: RamadanFlags; family: Family; pantry: PantryLike[] }) {
+type Props = {
+  recipes: RecipeRow[];
+  flags: RamadanFlags;
+  family: Family;
+  pantry: PantryLike[];
+  /** The week being filled, and putting a recipe on one of its days. */
+  week: number;
+  weeks: RamadanDay[][];
+  onWeek: (w: number) => void;
+  onAdd: (day: number, category: RamadanCategory, id: string) => void;
+};
+
+export function RamadanRecipesTab({ recipes, flags, family, pantry, week, weeks, onWeek, onAdd }: Props) {
+  // The recipe whose day is being picked.
+  const [adding, setAdding] = useState<string | null>(null);
   const [cat, setCat] = useState<RamadanCategory | null>(null);
   const [cuisine, setCuisine] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -69,6 +83,8 @@ export function RamadanRecipesTab({ recipes, flags, family, pantry }: { recipes:
   }
 
   const label = RAMADAN_CATEGORIES.find((c) => c.key === cat)!;
+  const days = weeks[week] ?? [];
+  const onDays = (id: string) => days.filter((d) => d[SLOT_FOR[cat]]?.id === id).map((d) => d.day);
   const chip = (on: boolean, onClick: () => void, icon: SetupIcon, text: string) => (
     <button
       type="button"
@@ -99,6 +115,14 @@ export function RamadanRecipesTab({ recipes, flags, family, pantry }: { recipes:
         </span>
         {tr(label.label)} <span className="text-sm font-medium text-muted-foreground">({list.length})</span>
       </h2>
+
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {weeks.map((_, i) => (
+          <button key={i} type="button" aria-pressed={week === i} onClick={() => onWeek(i)} className={cn('shrink-0 rounded-full border px-3 py-1 text-sm font-semibold', week === i ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted')}>
+            {tr('Week {0}', [i + 1])}
+          </button>
+        ))}
+      </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         {chip(fromPantry, () => setFromPantry(!fromPantry), 'bag', tr('From my pantry'))}
@@ -143,6 +167,27 @@ export function RamadanRecipesTab({ recipes, flags, family, pantry }: { recipes:
                   {fromPantry && (missing.length ? ` · ${tr('To buy: {0}', [trn(missing[0]!)])}` : ` · ${tr('All in your pantry')}`)}
                 </span>
               </Link>
+              {adding === r.id ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {days.map((d) => (
+                    <button
+                      key={d.day}
+                      type="button"
+                      onClick={() => {
+                        onAdd(d.day, cat, r.id);
+                        setAdding(null);
+                      }}
+                      className="rounded-full border-2 px-2.5 py-1 text-xs font-semibold hover:border-primary"
+                    >
+                      {tr('Day {0}', [d.day])}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <button type="button" onClick={() => setAdding(r.id)} className={cn('mt-2 w-full rounded-xl border-2 py-2 text-sm font-semibold', onDays(r.id).length ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary/40')}>
+                  {onDays(r.id).length ? tr('On day {0}', [onDays(r.id).join(', ')]) : tr('Add to my week')}
+                </button>
+              )}
             </li>
           ))}
         </ul>

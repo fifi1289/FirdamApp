@@ -6,6 +6,7 @@ import { Icon, type IconName } from '@/components/art';
 import { WOMEN_NETWORK_OPEN } from '@/shared/women-network';
 import { openMeal } from '@/components/kitchen-plan';
 import { Badge, Photo } from '@/components/kitchen-ui';
+import { RamadanHomeCard } from '@/components/ramadan-home-card';
 import { TabScreen } from '@/components/screen';
 import { Button, Card, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -182,10 +183,9 @@ function WomenCard() {
   );
 }
 
-/** Kitchen first (meal plan, recipes, pantry and shopping inside it), then Ramadan, then the rest. */
+/** Ramadan has its own big card above; here Kitchen, then the rest. */
 const OTHER: { label: string; icon: IconName; to: Href }[] = [
   { label: 'Kitchen', icon: 'plate', to: '/kitchen' },
-  { label: 'Ramadan', icon: 'fasting', to: '/ramadan' },
   { label: 'Prayer', icon: 'prayer', to: '/prayer' },
   { label: 'Fasting', icon: 'sunrise', to: '/fasting' },
   { label: 'Zakat', icon: 'money', to: '/finance?tab=zakat&only=1' },
@@ -242,6 +242,7 @@ export default function Today() {
   return (
     <TabScreen home action={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LanguageButton /><BellButton /></View>} title={todayLabel(now)} subtitle={tr('Assalamu alaikum{0}', [firstName ? `, ${firstName}` : ''])}>
       <PrayerLine />
+      <RamadanHomeCard now={now} />
       <TonightCard />
       <UseSoonCard />
       {WOMEN_NETWORK_OPEN ? <WomenCard /> : null}

@@ -349,8 +349,8 @@ export function RamadanSetupForm({
         <section className="space-y-3">
           <h3 className="font-semibold">{tr('How many are you cooking for at iftar')}</h3>
           <div className="grid gap-2 sm:grid-cols-2">
-            <Counter icon="bowlBig" label={tr('Adults')} value={s.iftarAdults} min={1} onChange={(n) => set('iftarAdults', n)} />
-            <Counter icon="bowlSmall" label={tr('Children')} value={s.iftarChildren} onChange={(n) => set('iftarChildren', n)} />
+            <Counter icon="bowlBig" label={tr('Adults')} value={s.iftarAdults} min={1} onChange={(n) => setS((p) => ({ ...p, iftarAdults: n, adults: p.adults === p.iftarAdults ? n : p.adults }))} />
+            <Counter icon="bowlSmall" label={tr('Children')} value={s.iftarChildren} onChange={(n) => setS((p) => ({ ...p, iftarChildren: n }))} />
           </div>
           <a href="/dashboard/kitchen/guests?occasion=iftar" className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-border p-3 text-sm hover:border-primary/40">
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-muted">
@@ -363,6 +363,32 @@ export function RamadanSetupForm({
           </a>
         </section>
 
+        <section className="space-y-3">
+          <h3 className="font-semibold">{tr('Health needs')}</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Tile on={!s.health.length} onClick={() => set('health', [])} icon="check" label={tr('None')} />
+            {RAMADAN_HEALTH.map((h) => (
+              <Tile key={h.key} on={s.health.includes(h.key)} onClick={() => set('health', toggle(s.health, h.key))} icon={h.icon} label={tr(h.label)} />
+            ))}
+          </div>
+          {notes.length > 0 && (
+            <ul className="space-y-1 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
+              {notes.map((n) => (
+                <li key={n}>{tr(n)}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <details className="group rounded-2xl border-2 border-border">
+          <summary className="flex cursor-pointer list-none items-center gap-3 p-4 font-semibold [&::-webkit-details-marker]:hidden">
+            <span className="flex-1">
+              {tr('More options')}
+              <span className="block text-xs font-normal text-muted-foreground">{tr('Your day, kitchen time, freezer and reminders')}</span>
+            </span>
+            <ChevronDown aria-hidden className="h-5 w-5 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-7 px-4 pb-4">
         <section className="space-y-3">
           <h3 className="font-semibold">{tr('Who is fasting')}</h3>
           <p className="text-xs text-muted-foreground">{tr('For suhoor quantities.')}</p>
@@ -481,22 +507,6 @@ export function RamadanSetupForm({
           </div>
         </section>
 
-        <section className="space-y-3">
-          <h3 className="font-semibold">{tr('Health needs')}</h3>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Tile on={!s.health.length} onClick={() => set('health', [])} icon="check" label={tr('None')} />
-            {RAMADAN_HEALTH.map((h) => (
-              <Tile key={h.key} on={s.health.includes(h.key)} onClick={() => set('health', toggle(s.health, h.key))} icon={h.icon} label={tr(h.label)} />
-            ))}
-          </div>
-          {notes.length > 0 && (
-            <ul className="space-y-1 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
-              {notes.map((n) => (
-                <li key={n}>{tr(n)}</li>
-              ))}
-            </ul>
-          )}
-        </section>
 
         <section className="space-y-3">
           <h3 className="font-semibold">{tr('Reminders')}</h3>
@@ -504,6 +514,8 @@ export function RamadanSetupForm({
             <Tile on={s.reminders} onClick={() => set('reminders', !s.reminders)} icon="bell" label={tr('Remind me on my phone')} sub={tr('In the Firdam app')} />
           </div>
         </section>
+          </div>
+        </details>
 
         <div className="flex flex-wrap gap-2">
           <Button
@@ -519,7 +531,7 @@ export function RamadanSetupForm({
             }}
           >
             {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-            {tr('Save my Ramadan')}
+            {tr('Save and choose recipes')}
           </Button>
           {onCancel && (
             <Button type="button" variant="ghost" onClick={onCancel}>

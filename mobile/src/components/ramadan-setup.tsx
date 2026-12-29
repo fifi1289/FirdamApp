@@ -307,6 +307,7 @@ export function RamadanSetupForm({
   const allergyAnswered = noAllergies || allergies.length > 0;
   const otherAllergies = allergies.filter((a) => !ALLERGY_CHOICES.some((c) => c.key === a));
   const [saving, setSaving] = useState(false);
+  const [more, setMore] = useState(false);
   const set = <K extends keyof RamadanSettings>(k: K, v: RamadanSettings[K]) => setS((p) => ({ ...p, [k]: v }));
   const notes = healthNotes(s.health);
   const photos = new Map(cuisines.map((c) => [c.name, c.photo]));
@@ -389,8 +390,8 @@ export function RamadanSetupForm({
       </Section>
 
       <Section title={tr('How many are you cooking for at iftar')}>
-        <Counter icon="bowlBig" label={tr('Adults')} value={s.iftarAdults} min={1} onChange={(n) => set('iftarAdults', n)} />
-        <Counter icon="bowlSmall" label={tr('Children')} value={s.iftarChildren} onChange={(n) => set('iftarChildren', n)} />
+        <Counter icon="bowlBig" label={tr('Adults')} value={s.iftarAdults} min={1} onChange={(n) => setS((p) => ({ ...p, iftarAdults: n, adults: p.adults === p.iftarAdults ? n : p.adults }))} />
+        <Counter icon="bowlSmall" label={tr('Children')} value={s.iftarChildren} onChange={(n) => setS((p) => ({ ...p, iftarChildren: n }))} />
         <Pressable accessibilityRole="button" onPress={() => router.push('/guests?occasion=iftar')} style={styles.guests}>
           <View style={styles.circle}>
             <SetupGlyph icon="cup" size={20} />
@@ -406,6 +407,39 @@ export function RamadanSetupForm({
         </Pressable>
       </Section>
 
+      <Section title={tr('Health needs')}>
+        <View style={styles.grid}>
+          <Tile width="48%" on={!s.health.length} onPress={() => set('health', [])} icon="check" label={tr('None')} />
+          {RAMADAN_HEALTH.map((h) => (
+            <Tile key={h.key} width="48%" on={s.health.includes(h.key)} onPress={() => set('health', toggle(s.health, h.key))} icon={h.icon} label={tr(h.label)} />
+          ))}
+        </View>
+        {notes.length ? (
+          <View style={styles.notes}>
+            {notes.map((n) => (
+              <T key={n} size={13} color={colors.muted} style={{ lineHeight: 19 }}>
+                {tr(n)}
+              </T>
+            ))}
+          </View>
+        ) : null}
+      </Section>
+
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} style={styles.guests}>
+        <View style={{ flex: 1 }}>
+          <T size={15.5} weight="extrabold">
+            {tr('More options')}
+          </T>
+          <T size={12.5} color={colors.muted}>
+            {tr('Your day, kitchen time, freezer and reminders')}
+          </T>
+        </View>
+        <T size={20} weight="bold" color={colors.muted}>
+          {more ? '−' : '+'}
+        </T>
+      </Pressable>
+      {more ? (
+        <>
       <Section title={tr('Who is fasting')}>
         <T size={12.5} color={colors.muted}>
           {tr('For suhoor quantities.')}
@@ -523,29 +557,14 @@ export function RamadanSetupForm({
         </View>
       </Section>
 
-      <Section title={tr('Health needs')}>
-        <View style={styles.grid}>
-          <Tile width="48%" on={!s.health.length} onPress={() => set('health', [])} icon="check" label={tr('None')} />
-          {RAMADAN_HEALTH.map((h) => (
-            <Tile key={h.key} width="48%" on={s.health.includes(h.key)} onPress={() => set('health', toggle(s.health, h.key))} icon={h.icon} label={tr(h.label)} />
-          ))}
-        </View>
-        {notes.length ? (
-          <View style={styles.notes}>
-            {notes.map((n) => (
-              <T key={n} size={13} color={colors.muted} style={{ lineHeight: 19 }}>
-                {tr(n)}
-              </T>
-            ))}
-          </View>
-        ) : null}
-      </Section>
 
       <Section title={tr('Reminders')}>
         <View style={styles.grid}>
           <Tile width="48%" on={s.reminders} onPress={() => set('reminders', !s.reminders)} icon="bell" label={tr('Remind me on my phone')} />
         </View>
       </Section>
+        </>
+      ) : null}
 
       <View style={{ gap: 8 }}>
         {!allergyAnswered ? (
@@ -554,7 +573,7 @@ export function RamadanSetupForm({
           </T>
         ) : null}
         <Button
-          label={tr('Save my Ramadan')}
+          label={tr('Save and choose recipes')}
           busy={saving}
           disabled={!allergyAnswered || !s.cookTimes.length}
           onPress={async () => {

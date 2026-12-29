@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
+import { MoonStar,
   ChefHat,
   ChevronDown,
   Crown,
@@ -48,11 +48,12 @@ const toNav = (m: LifeModule): NavItem => ({
 const KITCHEN_PATHS = ['/dashboard/kitchen', '/dashboard/lunchbox', ...mainModules.map((m) => m.href)];
 const mainNav: NavItem[] = [
   { label: 'Home', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Ramadan', href: '/dashboard/ramadan', icon: MoonStar },
   { label: 'Kitchen', href: '/dashboard/kitchen', icon: ChefHat },
 ];
 
 /** The other sections, shown directly: until Ramadan Firdam has few enough to need no "More". */
-const otherNav: NavItem[] = lifeModules.filter((m) => !MAIN_MODULE_IDS.has(m.id)).map(toNav);
+const otherNav: NavItem[] = lifeModules.filter((m) => !MAIN_MODULE_IDS.has(m.id) && m.id !== 'ramadan').map(toNav);
 
 const footerNav: NavItem[] = [
   { label: 'Settings', href: '/settings', icon: Settings },

@@ -9,7 +9,7 @@ import { tr } from '@/lib/i18n';
 import type { RecipeRow } from '@/lib/kitchen';
 import { minutesOf } from '@/shared/plan-core';
 import type { PantryLike } from '@/shared/pantry-engine';
-import type { RamadanFlags } from '@/shared/ramadan-plan';
+import { SLOT_FOR, type RamadanDay, type RamadanFlags } from '@/shared/ramadan-plan';
 import { RAMADAN_CATEGORIES, ramadanBrowse, ramadanTiles, type RamadanCategory } from '@/shared/ramadan-browse';
 import type { SetupIcon } from '@/shared/ramadan-setup';
 import { colors, fonts } from '@/theme';
@@ -17,7 +17,21 @@ import { colors, fonts } from '@/theme';
 type Family = { allergies: string[]; diets: string[]; cuisines: string[]; dislikes?: string[] };
 
 /** The Recipes tab: seven photo tiles, then that kind of dish with a few filters. */
-export function RamadanRecipes({ recipes, flags, family, pantry }: { recipes: RecipeRow[]; flags: RamadanFlags; family: Family; pantry: PantryLike[] }) {
+type Props = {
+  recipes: RecipeRow[];
+  flags: RamadanFlags;
+  family: Family;
+  pantry: PantryLike[];
+  /** The week being filled, and putting a recipe on one of its days. */
+  week: number;
+  weeks: RamadanDay[][];
+  onWeek: (w: number) => void;
+  onAdd: (day: number, category: RamadanCategory, id: string) => void;
+};
+
+export function RamadanRecipes({ recipes, flags, family, pantry, week, weeks, onWeek, onAdd }: Props) {
+  // The recipe whose day is being picked.
+  const [adding, setAdding] = useState<string | null>(null);
   const [cat, setCat] = useState<RamadanCategory | null>(null);
   const [cuisine, setCuisine] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -75,6 +89,8 @@ export function RamadanRecipes({ recipes, flags, family, pantry }: { recipes: Re
   }
 
   const label = RAMADAN_CATEGORIES.find((c) => c.key === cat)!;
+  const days = weeks[week] ?? [];
+  const onDays = (id: string) => days.filter((d) => d[SLOT_FOR[cat]]?.id === id).map((d) => d.day);
   const chip = (key: string, on: boolean, onPress: () => void, icon: SetupIcon, text: string) => (
     <Pressable
       key={key}
@@ -112,6 +128,15 @@ export function RamadanRecipes({ recipes, flags, family, pantry }: { recipes: Re
         </T>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {weeks.map((_, i) => (
+          <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: week === i }} onPress={() => onWeek(i)} style={[styles.chip, week === i && styles.chipOn]}>
+            <T size={13.5} weight="semibold" color={week === i ? colors.white : colors.espresso}>
+              {tr('Week {0}', [i + 1])}
+            </T>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {chip('pantry', fromPantry, () => setFromPantry(!fromPantry), 'bag', tr('From my pantry'))}
         {chip('freezer', freezes, () => setFreezes(!freezes), 'snowflake', tr('Freezes well'))}
         {chip('ahead', makeAhead, () => setMakeAhead(!makeAhead), 'moon', tr('Make ahead'))}
@@ -142,7 +167,8 @@ export function RamadanRecipes({ recipes, flags, family, pantry }: { recipes: Re
       ) : (
         <View style={styles.grid}>
           {list.slice(0, shown).map(({ r, missing }) => (
-            <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)} style={styles.tile}>
+            <View key={r.id} style={styles.tile}>
+              <Pressable accessibilityRole="button" onPress={() => router.push(`/recipe/${r.id}`)}>
               <Photo uri={r.image_path} height={110} radius={0} />
               <View style={{ padding: 8, gap: 2 }}>
                 <T size={13.5} weight="semibold" numberOfLines={2}>
@@ -154,7 +180,33 @@ export function RamadanRecipes({ recipes, flags, family, pantry }: { recipes: Re
                   {fromPantry ? (missing.length ? ` · ${tr('To buy: {0}', [tr(missing[0]!)])}` : ` · ${tr('All in your pantry')}`) : ''}
                 </T>
               </View>
-            </Pressable>
+              </Pressable>
+              {adding === r.id ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 8 }}>
+                  {days.map((d) => (
+                    <Pressable
+                      key={d.day}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        onAdd(d.day, cat, r.id);
+                        setAdding(null);
+                      }}
+                      style={styles.chip}
+                    >
+                      <T size={12.5} weight="semibold">
+                        {tr('Day {0}', [d.day])}
+                      </T>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <Pressable accessibilityRole="button" onPress={() => setAdding(r.id)} style={[styles.add, onDays(r.id).length ? styles.chipOn : null]}>
+                  <T size={13} weight="bold" color={onDays(r.id).length ? colors.white : colors.espresso}>
+                    {onDays(r.id).length ? tr('On day {0}', [onDays(r.id).join(', ')]) : tr('Add to my week')}
+                  </T>
+                </Pressable>
+              )}
+            </View>
           ))}
         </View>
       )}
@@ -176,6 +228,7 @@ const styles = StyleSheet.create({
   empty: { backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   circle: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  add: { alignItems: 'center', margin: 8, marginTop: 0, paddingVertical: 9, borderWidth: 2, borderColor: colors.line, borderRadius: 12 },
   chipOn: { backgroundColor: colors.espresso, borderColor: colors.espresso },
   search: {
     borderWidth: 2,

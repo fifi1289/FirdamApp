@@ -18,6 +18,12 @@ import {
   RAMADAN_SLOTS,
   buildDaytimePlan,
   buildRamadanPlan,
+  chosenPlan,
+  chosenDaytime,
+  clearWeek,
+  autoWeekKey,
+  weekOf,
+  SLOT_FOR,
   daytimePool,
   type DaytimeSlot,
   ramadanDates,
@@ -62,6 +68,9 @@ import { colors } from '@/theme';
 type Tab = 'today' | 'plan' | 'recipes' | 'shopping';
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Has Ramadan begun (the family's own date)? */
+const isStarted = (start: string) => new Date() >= new Date(`${start}T00:00:00`);
+
 const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Iftar and suhoor for the whole of Ramadan, laid out like Kitchen: the plan, the recipes, and shopping. */
@@ -73,7 +82,7 @@ export default function RamadanMeals() {
   const dates = useMemo(() => (ramadan ? ramadanDates(ramadan.start) : []), [ramadan]);
 
   const params = useLocalSearchParams<{ tab?: string; setup?: string }>();
-  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.tab) ?? 'today');
+  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.tab) ?? (ramadan && isStarted(ramadan.start) ? 'today' : 'recipes'));
   const { settings: own, save } = useRamadanSettings();
   // One plan for the household: someone else's when you have not set up your own.
   const [share, setShare] = useState<RamadanShare | null | undefined>(undefined);
@@ -81,7 +90,7 @@ export default function RamadanMeals() {
   const sharedPlan = !own && !!share?.shared && !!share.settings;
   const [editing, setEditing] = useState(params.setup === '1');
   const [stages, setStages] = useState<Map<string, StoredStage[] | null>>(new Map());
-  const [week, setWeek] = useState(0);
+  const [week, setWeek] = useState(() => (ramadan && isStarted(ramadan.start) ? Math.max(0, weekOf(1 + Math.round((new Date().setHours(12, 0, 0, 0) - new Date(`${ramadan.start}T12:00:00`).getTime()) / 86_400_000))) : 0));
   // The buttons answer at once; the new content follows a moment later.
   const shownTab = useDeferredValue(tab);
   const shownWeek = useDeferredValue(week);
@@ -162,10 +171,12 @@ export default function RamadanMeals() {
     [k.prefs, settings, dates, timesByDate, share]
   );
   const ready = !!(recipes && flags && seed && ramadan && saved !== undefined && answered !== null);
-  const plan = useMemo(
+  const full = useMemo(
     () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps, settings.courses) : []),
     [ready, recipes, flags, family, dates, seed, share, ramadan, swaps, settings.courses]
   );
+  // Only what the family chose, or the weeks they asked Firdam to make.
+  const plan = useMemo(() => chosenPlan(full, swaps), [full, swaps]);
   const weeks = ramadanWeeks(plan);
   const pools = useMemo(() => {
     if (!recipes || !flags) return null;
@@ -234,10 +245,11 @@ export default function RamadanMeals() {
   }, [jobs, saved, preview]);
 
   // Breakfast and lunch for those eating during the day.
-  const daytime = useMemo(
+  const fullDaytime = useMemo(
     () => (ready ? buildDaytimePlan(recipes!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps) : []),
     [ready, recipes, family, dates, seed, share, ramadan, swaps]
   );
+  const daytime = useMemo(() => chosenDaytime(fullDaytime, swaps), [fullDaytime, swaps]);
   const eaterPortions = dayPortions(settings.dayEaters);
   const swapDaytime = (day: number, slot: DaytimeSlot) => {
     if (!recipes) return;
@@ -246,6 +258,19 @@ export default function RamadanMeals() {
     const next = pool[(at + 1) % pool.length];
     if (next) save({ ...settings, swaps: { ...swaps, [`${day}:${slot}`]: next.id } }).catch((e: Error) => showAlert(tr('Could not save'), e.message));
   };
+
+  const makeWeek = (w: number) => {
+    save({ ...settings, swaps: { ...swaps, [autoWeekKey(w)]: 'auto' } }).catch((e: Error) => showAlert(tr('Could not save'), e.message));
+  };
+  const emptyWeek = (w: number) => {
+    save({ ...settings, swaps: clearWeek(swaps, w) }).catch((e: Error) => showAlert(tr('Could not save'), e.message));
+  };
+  const addRecipe = (day: number, category: keyof typeof SLOT_FOR, id: string) => {
+    const slot = SLOT_FOR[category];
+    const courses = slot === 'suhoor' || settings.courses.includes(slot) ? settings.courses : IFTAR_COURSES.filter((c) => c === slot || settings.courses.includes(c));
+    save({ ...settings, courses, swaps: { ...swaps, [`${day}:${slot}`]: id } }).catch((e: Error) => showAlert(tr('Could not save'), e.message));
+  };
+  const weekFilled = (w: number) => (weeks[w] ?? []).some((d) => RAMADAN_SLOTS.some(({ key }) => d[key]) || daytime[d.day - 1]?.breakfast || daytime[d.day - 1]?.lunch);
 
   // For a tired day: the quickest safe main (the pool already respects allergies and diets).
   const quickMain = useMemo(() => {
@@ -336,9 +361,9 @@ export default function RamadanMeals() {
           <>
             <Segmented
               options={[
-                { key: 'today', label: 'Today' },
-                { key: 'plan', label: 'Plan' },
                 { key: 'recipes', label: 'Recipes' },
+                { key: 'plan', label: 'My week' },
+                { key: 'today', label: 'Today' },
                 { key: 'shopping', label: 'Shopping' },
               ]}
               value={tab}
@@ -353,7 +378,7 @@ export default function RamadanMeals() {
               <View style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}>
                 <ActivityIndicator color={colors.walnut} />
                 <T size={14} color={colors.muted}>
-                  {tr('Planning your month…')}
+                  {tr('Loading…')}
                 </T>
               </View>
             ) : shownTab === 'today' ? (
@@ -398,7 +423,21 @@ export default function RamadanMeals() {
                     {tr('Set your location in Prayer to see fajr and maghrib for each day.')}
                   </T>
                 ) : null}
-                {(weeks[shownWeek] ?? []).map((d) => {
+                {weekFilled(shownWeek) ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <Button label={tr('Clear this week')} variant="secondary" onPress={() => emptyWeek(shownWeek)} style={{ height: 42 }} />
+                    {!swaps[autoWeekKey(shownWeek)] ? <Button label={tr('Fill the rest for me')} variant="secondary" onPress={() => makeWeek(shownWeek)} style={{ height: 42 }} /> : null}
+                  </View>
+                ) : (
+                  <Card style={{ gap: 10 }}>
+                    <T size={15.5} weight="extrabold">
+                      {tr('Nothing chosen for this week yet')}
+                    </T>
+                    <Button label={tr('Choose recipes')} onPress={() => setTab('recipes')} />
+                    <Button label={tr('Make this week for me')} variant="secondary" onPress={() => makeWeek(shownWeek)} />
+                  </Card>
+                )}
+                {(weekFilled(shownWeek) ? (weeks[shownWeek] ?? []) : []).map((d) => {
                   const t = timesOn(d.date);
                   return (
                     <Card key={d.date} style={{ gap: 2 }}>
@@ -471,15 +510,15 @@ export default function RamadanMeals() {
               </>
             ) : shownTab === 'recipes' ? (
               recipes && flags ? (
-                <RamadanRecipes recipes={recipes} flags={flags} family={family} pantry={k.pantry as unknown as PantryLike[]} />
+                <RamadanRecipes recipes={recipes} flags={flags} family={family} pantry={k.pantry as unknown as PantryLike[]} week={week} weeks={weeks} onWeek={setWeek} onAdd={addRecipe} />
               ) : null
             ) : (
               <>
                 <PantryReminder count={k.pantry.length} paid={k.paid} />
                 <T size={14} color={colors.muted} style={{ lineHeight: 20 }}>
-                  {tr('Add what each week of your plan needs to your shopping list. Your pantry is counted first.')}
+                  {tr('Add what a week needs to your shopping list. Your pantry is counted first.')}
                 </T>
-                {weeks.map((w, i) => (
+                {weeks.map((w, i) => !weekFilled(i) ? null : (
                   <Card key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <View style={{ flex: 1 }}>
                       <T size={15.5} weight="extrabold">

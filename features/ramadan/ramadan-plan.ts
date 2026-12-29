@@ -546,3 +546,46 @@ export function ramadanStartFor(today = new Date()): { year: number; start: stri
   }
   return null;
 }
+
+/**
+ * Nothing is planned until the family asks. A week they asked Firdam to make is kept
+ * whole ("week:0": "auto" in the swaps); otherwise only the dishes they chose show.
+ */
+export const weekOf = (day: number) => Math.floor((day - 1) / 7);
+export const autoWeekKey = (week: number) => `week:${week}`;
+
+export function chosenPlan(plan: RamadanDay[], swaps: RamadanSwaps): RamadanDay[] {
+  return plan.map((d) => {
+    if (swaps[autoWeekKey(weekOf(d.day))]) return d;
+    const out: RamadanDay = { ...d, again: { ...d.again }, frozen: false };
+    for (const { key } of RAMADAN_SLOTS) {
+      const own = !!swaps[`${d.day}:${key}`];
+      const second = !!d.again[key] && !!swaps[`${d.day - 1}:${key}`];
+      if (!own && !second) {
+        out[key] = null;
+        delete out.again[key];
+      }
+    }
+    return out;
+  });
+}
+
+export function chosenDaytime(days: DaytimeDay[], swaps: RamadanSwaps): DaytimeDay[] {
+  return days.map((d, i) => (swaps[autoWeekKey(weekOf(i + 1))] ? d : { breakfast: swaps[`${i + 1}:breakfast`] ? d.breakfast : null, lunch: swaps[`${i + 1}:lunch`] ? d.lunch : null }));
+}
+
+/** The swaps without anything of one week: its own picks and the "made for me" mark. */
+export function clearWeek(swaps: RamadanSwaps, week: number): RamadanSwaps {
+  return Object.fromEntries(Object.entries(swaps).filter(([k]) => k !== autoWeekKey(week) && (k.startsWith('week:') || weekOf(Number(k.split(':')[0])) !== week)));
+}
+
+/** Where a recipe of this kind goes on the table. */
+export const SLOT_FOR: Record<'soups' | 'breads' | 'salads' | 'mains' | 'sweets' | 'drinks' | 'suhoor', RamadanSlot> = {
+  soups: 'soup',
+  breads: 'starter',
+  salads: 'starter',
+  mains: 'main',
+  sweets: 'dessert',
+  drinks: 'drink',
+  suhoor: 'suhoor',
+};

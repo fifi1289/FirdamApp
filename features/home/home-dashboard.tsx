@@ -19,6 +19,8 @@ import {
   usePrayerSettings,
   type PrayerDay,
 } from '@/lib/prayer/prayer';
+import { RamadanHomeCard } from '@/features/ramadan/ramadan-home-card';
+import { ramadanStartFor } from '@/features/ramadan/ramadan-plan';
 import { TodayCookingCard } from '@/features/home/today-cooking-card';
 import { WOMEN_NETWORK_OPEN } from '@/features/women/women-network';
 import { HOME_MODULES } from '@/features/modules/module-config';
@@ -165,6 +167,8 @@ export function HomeDashboard() {
         </div>
       </Card>
 
+      <RamadanHomeCard now={now} />
+
       {/* Women helping women: the new project, while it gathers sisters */}
       {WOMEN_NETWORK_OPEN && (
       <Link
@@ -230,10 +234,10 @@ export function HomeDashboard() {
         <ArrowRight className="h-5 w-5 text-primary" />
       </Link>
 
-      {/* Kitchen first (meal plan, recipes, pantry and shopping inside it), then Ramadan, then the rest. */}
+      {/* Ramadan has its own big card above; here Kitchen, then the rest. */}
       <section className="mt-8">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {HOME_MODULES.map((m) => (
+          {HOME_MODULES.filter((m) => m.id !== 'ramadan' || !ramadanStartFor(now)).map((m) => (
             <ModuleCard key={m.id} module={m} />
           ))}
         </div>

@@ -294,7 +294,7 @@ export function RamadanSetupForm({
           <h3 className="flex items-center gap-2 font-semibold">
             <SetupGlyph icon="shield" size={20} /> {tr('Allergies in your family')}
           </h3>
-          <p className="text-xs text-muted-foreground">{tr('Every dish in your plan is checked against these. They are saved for Kitchen, Lunchbox and Guests too.')}</p>
+          <p className="text-xs text-muted-foreground">{tr('Every dish in your plan is checked against these. They are saved for your meals and guests too.')}</p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
             <Tile
               on={noAllergies}

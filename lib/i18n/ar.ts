@@ -4958,7 +4958,7 @@ export const AR: Record<string, string> = {
   "Medium-high heat": "نار متوسطة إلى عالية",
   "High heat": "نار عالية",
   'Allergies in your family': 'الحساسية في عائلتك',
-  'Every dish in your plan is checked against these. They are saved for Kitchen, Lunchbox and Guests too.': 'يُفحص كل طبق في خطتك وفقها. وتُحفظ أيضًا للمطبخ وعلبة الغداء والضيوف.',
+  'Every dish in your plan is checked against these. They are saved for your meals and guests too.': "يُراجَع كل طبق في خطتك وفقها. وتُحفظ لوجباتك ولضيوفك أيضًا.",
   'No allergies': 'لا توجد حساسية',
   'Also avoided: {0}': 'يُتجنَّب أيضًا: {0}',
   'Way of eating': 'نمط الأكل',

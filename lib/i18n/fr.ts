@@ -4877,7 +4877,7 @@ export const FR: Record<string, string> = {
   "Medium-high heat": "Feu moyen-vif",
   "High heat": "Feu vif",
   'Allergies in your family': 'Allergies dans votre famille',
-  'Every dish in your plan is checked against these. They are saved for Kitchen, Lunchbox and Guests too.': 'Chaque plat de votre plan est vérifié selon ces allergies. Elles sont aussi enregistrées pour Cuisine, Boîte à lunch et Invités.',
+  'Every dish in your plan is checked against these. They are saved for your meals and guests too.': "Chaque plat de votre plan est vérifié avec ces choix. Ils servent aussi pour vos repas et vos invités.",
   'No allergies': 'Aucune allergie',
   'Also avoided: {0}': 'Évité aussi : {0}',
   'Way of eating': 'Façon de manger',

@@ -46,7 +46,7 @@ export function RamadanDayCard({
   leftover,
 }: {
   jobs: RamadanJob[];
-  day: { date: string; fajr: string; maghrib: string; isha?: string | null };
+  day: { date: string; fajr: string; dhuhr?: string | null; asr?: string | null; maghrib: string; isha?: string | null };
   /** 1–30. */
   ramadanDay: number;
   ramadanYear: number;
@@ -138,7 +138,7 @@ export function RamadanDayCard({
   // Who eats during the day today: those eating all Ramadan, someone today, or you.
   const eaters = settings.dayEaters;
   const meals: DaytimeSlot[] = dayPortions(eaters) > 0 || eating ? ['breakfast', 'lunch'] : notFasting ? ['lunch'] : [];
-  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting });
+  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay });
   for (const slot of meals) {
     const r = daytime?.[slot];
     if (r)
@@ -181,6 +181,21 @@ export function RamadanDayCard({
       <Card>
         <CardContent className="space-y-4 p-5">
           <p className="text-2xl font-bold text-foreground">{notFasting ? tr('Maghrib at {0}', [format12h(day.maghrib)]) : tr('Iftar at {0}', [format12h(day.maghrib)])}</p>
+
+          {items.filter((i) => i.until).map((i) => (
+            <p key={i.id} className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <SetupGlyph icon={i.icon} size={18} /> {trn(i.title)} · {format12h(i.at.slice(11))} – {format12h(i.until!)}
+            </p>
+          ))}
+          {ramadanDay >= 21 && (
+            <div className="rounded-2xl bg-primary p-4 text-primary-foreground">
+              <p className="text-lg font-bold">{tr('The last ten nights')}</p>
+              <p className="text-sm">{tr('Seek Laylat al-Qadr. Keep the rest of the day light.')}</p>
+              <Link href="/dashboard/quran" className="mt-2 inline-block text-sm font-bold underline">
+                {tr('Quran & duas')}
+              </Link>
+            </div>
+          )}
 
           {now ? (
             <div className="rounded-2xl border-2 border-primary p-4">
@@ -277,6 +292,8 @@ export function RamadanDayCard({
               </span>
               {done.has(i.id) ? (
                 <Check className="h-4 w-4 shrink-0 text-primary" aria-label={tr('Done')} />
+              ) : i.until ? (
+                <span className="shrink-0 text-xs font-semibold text-foreground">{tr('until {0}', [format12h(i.until)])}</span>
               ) : (
                 i.minutes > 0 && <span className="shrink-0 text-xs font-semibold text-foreground">{tr('{0} min', [i.minutes])}</span>
               )}

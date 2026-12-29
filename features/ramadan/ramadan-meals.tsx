@@ -99,7 +99,7 @@ export function RamadanMeals() {
   const { settings: prayerSettings, ready: settingsReady } = usePrayerSettings();
 
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.get('tab')) ?? (ramadan && isStarted(ramadan.start) ? 'today' : 'recipes'));
+  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.get('tab')) ?? 'today');
   const { settings: own, save } = useRamadanSettings();
   // One plan for the household: someone else's when you have not set up your own.
   const [share, setShare] = useState<RamadanShare | null | undefined>(undefined);
@@ -121,7 +121,7 @@ export function RamadanMeals() {
   // Has the family answered allergies yet (a family profile exists)? Until then, no plan.
   const [answered, setAnswered] = useState<boolean | null>(null);
   const [seed, setSeed] = useState<string | null>(null);
-  const [times, setTimes] = useState<Map<string, { fajr: string; maghrib: string; isha?: string }>>(new Map());
+  const [times, setTimes] = useState<Map<string, { fajr: string; dhuhr?: string; asr?: string; maghrib: string; isha?: string }>>(new Map());
   const [pantry, setPantry] = useState<PantryItem[]>([]);
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -178,11 +178,11 @@ export function RamadanMeals() {
         if (last.getMonth() !== first.getMonth()) months.push({ month: last.getMonth() + 1, year: last.getFullYear() });
         const all: PrayerDay[] = (await Promise.all(months.map((m) => fetchPrayerMonth(location.latitude, location.longitude, prayerSettings, m)))).flat();
         if (cancelled) return;
-        const map = new Map<string, { fajr: string; maghrib: string; isha?: string }>();
+        const map = new Map<string, { fajr: string; dhuhr?: string; asr?: string; maghrib: string; isha?: string }>();
         for (const d of all) {
           const g = parseGregorian(d.gregorian.date);
           const iso = `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, '0')}-${String(g.getDate()).padStart(2, '0')}`;
-          map.set(iso, { fajr: d.timings.Fajr, maghrib: d.timings.Maghrib, isha: d.timings.Isha });
+          map.set(iso, { fajr: d.timings.Fajr, dhuhr: d.timings.Dhuhr, asr: d.timings.Asr, maghrib: d.timings.Maghrib, isha: d.timings.Isha });
         }
         setTimes(map);
       } catch {
@@ -472,7 +472,7 @@ export function RamadanMeals() {
       {saved && answered ? (
         <>
           <div className="mb-5 flex gap-1 overflow-x-auto border-b" role="tablist">
-            {(['recipes', 'plan', 'today', 'shopping'] as Tab[]).map((t) => (
+            {(['today', 'recipes', 'plan', 'shopping'] as Tab[]).map((t) => (
               <button
                 key={t}
                 role="tab"
@@ -482,7 +482,7 @@ export function RamadanMeals() {
               >
                 {tr(
                   {
-                    today: 'Today',
+                    today: 'My day',
                     plan: 'My week',
                     recipes: 'Recipes',
                     shopping: 'Shopping',
@@ -519,6 +519,8 @@ export function RamadanMeals() {
                   day={{
                     date: today.date,
                     fajr: hm(times.get(today.date)!.fajr),
+                    dhuhr: times.get(today.date)!.dhuhr ? hm(times.get(today.date)!.dhuhr!) : null,
+                    asr: times.get(today.date)!.asr ? hm(times.get(today.date)!.asr!) : null,
                     maghrib: hm(times.get(today.date)!.maghrib),
                     isha: times.get(today.date)!.isha ? hm(times.get(today.date)!.isha!) : null,
                   }}

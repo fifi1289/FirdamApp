@@ -1,6 +1,6 @@
 // GENERATED from features/ramadan/ramadan-day.ts by mobile/scripts/sync-shared.mjs — do not edit here.
 import { fromStamp, toStamp } from './guests-core';
-import { START, type RamadanJob, type RamadanSettings, type SetupIcon } from './ramadan-setup';
+import { BUSY_KINDS, START, startingWeek, type RamadanJob, type RamadanSettings, type SetupIcon } from './ramadan-setup';
 
 /**
  * "Our Ramadan day": the cooking jobs plus Quran, dhikr, Taraweeh and time with the
@@ -17,6 +17,8 @@ export type DayItem = {
   minutes: number;
   dishName?: string;
   recipeId?: string;
+  /** End of a busy time (work, school run…), "HH:MM". Shown in the whole day, never as a thing to do. */
+  until?: string;
 };
 
 /**
@@ -32,9 +34,9 @@ const add = (stamp: string, minutes: number) => toStamp(new Date(fromStamp(stamp
 
 export function ramadanDayItems(
   jobs: RamadanJob[],
-  day: { date: string; fajr: string; maghrib: string; isha?: string | null },
-  s: Pick<RamadanSettings, 'children' | 'iftarChildren' | 'evenings'>,
-  opts: { tired: boolean; notFasting: boolean }
+  day: { date: string; fajr: string; dhuhr?: string | null; asr?: string | null; maghrib: string; isha?: string | null },
+  s: Pick<RamadanSettings, 'children' | 'iftarChildren' | 'evenings' | 'week' | 'homeFrom'>,
+  opts: { tired: boolean; notFasting: boolean; ramadanDay?: number }
 ): DayItem[] {
   const { tired, notFasting } = opts;
   const at = (time: string) => `${day.date}T${time}`;
@@ -76,10 +78,39 @@ export function ramadanDayItems(
     title: tired || notFasting ? 'Taraweeh, only if you can' : mosque ? 'Taraweeh at the mosque' : 'Taraweeh',
     minutes: tired ? 20 : 60,
   });
+  // The five prayers. Someone not fasting gets no assumption either way: prayer or dhikr.
+  const prayers: [string, string | null | undefined, string][] = [
+    ['fajr', day.fajr, 'Fajr prayer'],
+    ['dhuhr', day.dhuhr, 'Dhuhr prayer'],
+    ['asr', day.asr, 'Asr prayer'],
+    ['maghrib', day.maghrib, 'Iftar and Maghrib prayer'],
+    ['isha', day.isha, 'Isha prayer'],
+  ];
+  for (const [key, time, title] of prayers)
+    if (time)
+      items.push({
+        id: `prayer-${key}`,
+        at: at(time),
+        icon: 'dome',
+        title: notFasting && key === 'maghrib' ? 'Maghrib prayer or dhikr' : title,
+        minutes: 10,
+      });
+  // Work and other busy times of this weekday: the day is built around them.
+  const week = s.week ?? startingWeek(s);
+  for (const b of week[new Date(`${day.date}T12:00:00`).getDay()] ?? []) {
+    const kind = BUSY_KINDS.find((k) => k.key === b.kind);
+    if (kind) items.push({ id: `busy:${b.kind}:${b.from}`, at: at(b.from), until: b.to, icon: kind.icon, title: kind.label, minutes: 0 });
+  }
+  // The last ten nights are different: more worship, a little giving, one moment together.
+  if ((opts.ramadanDay ?? 0) >= 21) {
+    items.push({ id: 'sadaqah', at: at('12:45'), icon: 'gift', title: 'Give a little sadaqah today', minutes: 5 });
+    items.push({ id: 'qadr', at: add(taraweehAt, tired ? 20 : 60), icon: 'star', title: 'Dua of Laylat al-Qadr', minutes: 5 });
+    items.push({ id: 'qiyam', at: add(at(day.fajr), -75), icon: 'moon', title: 'Night prayer before suhoor, only if you can', minutes: tired ? 10 : 30 });
+  }
   return items.sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** What to do now and after that: the first things not done and not long past. */
 export function nowAndNext(items: DayItem[], done: Set<string>, now: string): DayItem[] {
-  return items.filter((i) => !done.has(i.id) && add(i.at, Math.max(i.minutes, 30)) >= now).slice(0, 2);
+  return items.filter((i) => !i.until && !done.has(i.id) && add(i.at, Math.max(i.minutes, 30)) >= now).slice(0, 2);
 }

@@ -315,7 +315,7 @@ export function RamadanDashboard() {
     <AppShell>
       <PageHeader
         title={tr('Ramadan')}
-        description={tr('Suhoor and iftar times, a daily fasting tracker, and your Quran goal for the blessed month.')}
+        description={tr('Your day around prayer, Quran, work, family and food.')}
       />
 
       <div className="mb-5">
@@ -326,10 +326,10 @@ export function RamadanDashboard() {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(
           [
-            { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
-            { href: '/dashboard/ramadan/meals?tab=today', title: 'Our Ramadan day', sub: "What to do now, and your week", icon: 'utensils' },
-            { href: '/dashboard/ramadan/guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
+            { href: '/dashboard/ramadan/meals?tab=today', title: 'Our Ramadan day', sub: 'Prayer, Quran, work, children, food', icon: 'moon' },
             { href: '/dashboard/quran', title: 'Quran & duas', sub: 'Your goal for the month', icon: 'book' },
+            { href: '/dashboard/ramadan/guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
+            { href: '/dashboard/ramadan/shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
           ] as const
         ).map((l) => (
           <Link key={l.href} href={l.href} className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4 text-center transition-colors hover:bg-muted">

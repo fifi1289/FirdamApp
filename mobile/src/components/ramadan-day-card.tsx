@@ -47,7 +47,7 @@ export function RamadanDayCard({
   leftover,
 }: {
   jobs: RamadanJob[];
-  day: { date: string; fajr: string; maghrib: string; isha?: string | null };
+  day: { date: string; fajr: string; dhuhr?: string | null; asr?: string | null; maghrib: string; isha?: string | null };
   ramadanDay: number;
   ramadanYear: number;
   /** False before Ramadan: a preview, and nothing is counted. */
@@ -136,7 +136,7 @@ export function RamadanDayCard({
   // Who eats during the day today: those eating all Ramadan, someone today, or you.
   const eaters = settings.dayEaters;
   const meals: DaytimeSlot[] = dayPortions(eaters) > 0 || eating ? ['breakfast', 'lunch'] : notFasting ? ['lunch'] : [];
-  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting });
+  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay });
   for (const slot of meals) {
     const r = daytime?.[slot];
     if (r)
@@ -181,6 +181,29 @@ export function RamadanDayCard({
           {notFasting ? tr('Maghrib at {0}', [clockText(day.maghrib)]) : tr('Iftar at {0}', [clockText(day.maghrib)])}
         </T>
 
+        {items
+          .filter((i) => i.until)
+          .map((i) => (
+            <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <SetupGlyph icon={i.icon} size={18} />
+              <T size={14} weight="semibold">
+                {tr(i.title)} · {clockText(i.at.slice(11))} – {clockText(i.until!)}
+              </T>
+            </View>
+          ))}
+        {ramadanDay >= 21 ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/quran')} style={{ backgroundColor: colors.walnut, borderRadius: 16, padding: 14, gap: 4 }}>
+            <T size={17} weight="extrabold" color={colors.white}>
+              {tr('The last ten nights')}
+            </T>
+            <T size={13.5} color={colors.white}>
+              {tr('Seek Laylat al-Qadr. Keep the rest of the day light.')}
+            </T>
+            <T size={14} weight="bold" color={colors.white}>
+              {tr('Quran & duas')}
+            </T>
+          </Pressable>
+        ) : null}
         {now ? (
           <View style={styles.now}>
             <T size={13} weight="bold" color={colors.walnut}>
@@ -290,6 +313,10 @@ export function RamadanDayCard({
               {done.has(i.id) ? (
                 <T size={12.5} weight="bold" color={colors.walnut}>
                   {tr('Done')}
+                </T>
+              ) : i.until ? (
+                <T size={12.5} weight="bold">
+                  {tr('until {0}', [clockText(i.until)])}
                 </T>
               ) : i.minutes > 0 ? (
                 <T size={12.5} weight="bold">

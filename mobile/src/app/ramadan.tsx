@@ -12,10 +12,10 @@ import { colors } from '@/theme';
 import { locale, tr } from '@/lib/i18n';
 
 const LINKS: { to: Href; title: string; sub: string; icon: SetupIcon }[] = [
-  { to: '/ramadan-shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
-  { to: '/ramadan-meals?tab=today', title: 'Our Ramadan day', sub: 'What to do now, and your week', icon: 'utensils' },
-  { to: '/ramadan-guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
+  { to: '/ramadan-meals?tab=today', title: 'Our Ramadan day', sub: 'Prayer, Quran, work, children, food', icon: 'moon' },
   { to: '/quran', title: 'Quran & duas', sub: 'Your goal for the month', icon: 'book' },
+  { to: '/ramadan-guests', title: 'Iftar guests', sub: 'Hosting, or invited', icon: 'gift' },
+  { to: '/ramadan-shopping', title: 'Ramadan shopping', sub: 'Ready before day 1', icon: 'bag' },
 ];
 
 /** Ramadan: the countdown, your answers (or "Set up your Ramadan"), then Today, the plan, shopping and Quran as icon tiles. */
@@ -32,7 +32,7 @@ export default function Ramadan() {
           {tr('Ramadan')}
         </T>
         <T size={14.5} color={colors.muted} style={{ lineHeight: 21 }}>
-          {tr('Iftar and suhoor, Ramadan shopping, and your Quran goal for the month.')}
+          {tr('Your day around prayer, Quran, work, family and food.')}
         </T>
         {next ? (
           <Card style={{ gap: 4, backgroundColor: colors.espresso, borderColor: colors.espresso }}>

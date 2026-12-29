@@ -80,7 +80,7 @@ export default function RamadanMeals() {
   const dates = useMemo(() => (ramadan ? ramadanDates(ramadan.start) : []), [ramadan]);
 
   const params = useLocalSearchParams<{ tab?: string; setup?: string }>();
-  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.tab) ?? (ramadan && isStarted(ramadan.start) ? 'today' : 'recipes'));
+  const [tab, setTab] = useState<Tab>((['today', 'plan', 'recipes', 'shopping'] as Tab[]).find((t) => t === params.tab) ?? 'today');
   const { settings: own, save } = useRamadanSettings();
   // One plan for the household: someone else's when you have not set up your own.
   const [share, setShare] = useState<RamadanShare | null | undefined>(undefined);
@@ -367,9 +367,9 @@ export default function RamadanMeals() {
           <>
             <Segmented
               options={[
+                { key: 'today', label: 'My day' },
                 { key: 'recipes', label: 'Recipes' },
                 { key: 'plan', label: 'My week' },
-                { key: 'today', label: 'Today' },
                 { key: 'shopping', label: 'Shopping' },
               ]}
               value={tab}
@@ -402,7 +402,7 @@ export default function RamadanMeals() {
                 {today && timesOn(today.date) ? (
                   <RamadanDayCard
                     jobs={jobs}
-                    day={{ date: today.date, fajr: hhmm(timesOn(today.date)!.fajr), maghrib: hhmm(timesOn(today.date)!.maghrib), isha: hhmm(timesOn(today.date)!.isha) }}
+                    day={{ date: today.date, fajr: hhmm(timesOn(today.date)!.fajr), dhuhr: hhmm(timesOn(today.date)!.dhuhr), asr: hhmm(timesOn(today.date)!.asr), maghrib: hhmm(timesOn(today.date)!.maghrib), isha: hhmm(timesOn(today.date)!.isha) }}
                     ramadanDay={today.day}
                     ramadanYear={ramadan!.year}
                     started={!preview}

@@ -590,3 +590,42 @@ export const SLOT_FOR: Record<'soups' | 'breads' | 'salads' | 'mains' | 'sweets'
   drinks: 'drink',
   suhoor: 'suhoor',
 };
+
+const madeForMe = (swaps: RamadanSwaps) => Object.keys(swaps).some((k) => k.startsWith('week:'));
+
+/**
+ * What the family sees. The month is only worked out (heavy on a phone) when they asked
+ * for a week; their own picks are simply looked up.
+ */
+export function familyPlan(
+  recipes: RecipeRow[],
+  flags: RamadanFlags,
+  family: RamadanFamily,
+  dates: string[],
+  seed: string,
+  swaps: RamadanSwaps,
+  courses: IftarCourse[] = IFTAR_COURSES
+): RamadanDay[] {
+  if (madeForMe(swaps)) return chosenPlan(buildRamadanPlan(recipes, flags, family, dates, seed, swaps, courses), swaps);
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  return dates.map((date, i) => {
+    const day: RamadanDay = { day: i + 1, date, again: {}, frozen: false, suhoor: null, drink: null, soup: null, starter: null, main: null, dessert: null };
+    for (const { key } of RAMADAN_SLOTS) {
+      if (key !== 'suhoor' && !courses.includes(key)) continue;
+      let r = byId.get(swaps[`${i + 1}:${key}`] ?? '') ?? null;
+      if (!r && TWO_DAY_SLOTS.includes(key) && i % 2 === 1) {
+        r = byId.get(swaps[`${i}:${key}`] ?? '') ?? null;
+        if (r) day.again[key] = true;
+      }
+      day[key] = r;
+    }
+    return day;
+  });
+}
+
+/** Breakfast and lunch, worked out the same way. */
+export function familyDaytime(recipes: RecipeRow[], family: RamadanFamily, dates: string[], seed: string, swaps: RamadanSwaps): DaytimeDay[] {
+  if (madeForMe(swaps)) return chosenDaytime(buildDaytimePlan(recipes, family, dates, seed, swaps), swaps);
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  return dates.map((_, i) => ({ breakfast: byId.get(swaps[`${i + 1}:breakfast`] ?? '') ?? null, lunch: byId.get(swaps[`${i + 1}:lunch`] ?? '') ?? null }));
+}

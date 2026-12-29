@@ -21,10 +21,8 @@ import { guessCategory } from '@/features/groceries/grocery-utils';
 import {
   RAMADAN_SLOTS,
   IFTAR_COURSES,
-  buildDaytimePlan,
-  buildRamadanPlan,
-  chosenPlan,
-  chosenDaytime,
+  familyPlan,
+  familyDaytime,
   clearWeek,
   autoWeekKey,
   weekOf,
@@ -232,20 +230,23 @@ export function RamadanMeals() {
     }),
     [base, settings, dates, times, share]
   );
+  const cuisineList = useMemo(() => (recipes && flags ? ramadanCuisines(recipes.filter((r) => flags.iftar.has(r.id) || flags.suhoor.has(r.id))) : []), [recipes, flags]);
   const ready = !!(recipes && flags && seed && ramadan && saved !== undefined && answered !== null);
-  const full = useMemo(
-    () => (ready ? buildRamadanPlan(recipes!, flags!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps, settings.courses) : []),
-    [ready, recipes, flags, family, dates, seed, share, ramadan, swaps, settings.courses]
+  // Only what the family chose, or the weeks they asked Firdam to make. Nothing is worked out
+  // while the setup is open: it froze the phone.
+  const inSetup = editing || saved === null || answered === false;
+  const plan = useMemo(
+    () => (ready && !inSetup ? familyPlan(recipes!, flags!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps, settings.courses) : []),
+    [ready, inSetup, recipes, flags, family, dates, seed, share, ramadan, swaps, settings.courses]
   );
-  // Only what the family chose, or the weeks they asked Firdam to make.
-  const plan = useMemo(() => chosenPlan(full, swaps), [full, swaps]);
   const weeks = ramadanWeeks(plan);
+  const hasDishes = plan.some((d) => RAMADAN_SLOTS.some(({ key }) => d[key]));
   const pools = useMemo(() => {
-    if (!recipes || !flags) return null;
+    if (!recipes || !flags || !hasDishes) return null;
     const p = {} as Record<RamadanSlot, RecipeRow[]>;
     for (const { key } of RAMADAN_SLOTS) p[key] = ramadanPool(key, recipes, flags, family);
     return p;
-  }, [recipes, flags, family]);
+  }, [recipes, flags, family, hasDishes]);
 
   const swap = (day: number, slot: RamadanSlot) => {
     if (!pools || !ramadan) return;
@@ -321,11 +322,10 @@ export function RamadanMeals() {
   }, [today, plan, todayIndex, times, stages, settings, flags, batches]);
 
   // Breakfast and lunch for those eating during the day.
-  const fullDaytime = useMemo(
-    () => (ready ? buildDaytimePlan(recipes!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps) : []),
-    [ready, recipes, family, dates, seed, share, ramadan, swaps]
+  const daytime = useMemo(
+    () => (ready && !inSetup ? familyDaytime(recipes!, family, dates, `${share?.planUser ?? seed}:${ramadan!.year}`, swaps) : []),
+    [ready, inSetup, recipes, family, dates, seed, share, ramadan, swaps]
   );
-  const daytime = useMemo(() => chosenDaytime(fullDaytime, swaps), [fullDaytime, swaps]);
   const eaterPortions = dayPortions(settings.dayEaters);
   const swapDaytime = (day: number, slot: DaytimeSlot) => {
     if (!recipes) return;
@@ -432,12 +432,16 @@ export function RamadanMeals() {
       </Link>
       <PageHeader title={tr('Our Ramadan day')} description={ramadan ? tr('Ramadan starts around {0}, depending on the moon sighting.', [dayLabel(ramadan.start)]) : undefined} />
 
-      {saved !== undefined && recipes && answered !== null && (editing || saved === null || !answered) ? (
+      {!problem && (saved === undefined || !recipes || !flags || answered === null) && (
+        <p className="py-8 text-center text-sm text-muted-foreground">{tr('Loading…')}</p>
+      )}
+      {problem && !saved && <p className="text-sm text-destructive">{problem}</p>}
+      {saved !== undefined && recipes && flags && answered !== null && (editing || saved === null || !answered) ? (
         <div className="mb-6">
           <RamadanSetupForm
             initial={settings}
             safety={{ allergies: base.allergies, diets: base.diets, answered }}
-            cuisines={ramadanCuisines(recipes.filter((r) => flags?.iftar.has(r.id) || flags?.suhoor.has(r.id)))}
+            cuisines={cuisineList}
             onCancel={saved ? () => setEditing(false) : undefined}
             onSave={async (next, safety) => {
               try {

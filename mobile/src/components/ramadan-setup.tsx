@@ -148,7 +148,7 @@ function Counter({ icon, label, value, onChange, min = 0 }: { icon: SetupIcon; l
       accessibilityLabel={sign < 0 ? tr('Fewer') : tr('More')}
       disabled={sign < 0 ? value <= min : value >= 30}
       onPress={() => onChange(value + sign)}
-      style={styles.step}
+      style={[styles.step, (sign < 0 ? value <= min : value >= 30) && { opacity: 0.3 }]}
     >
       <T size={20} weight="bold">
         {sign < 0 ? '−' : '+'}

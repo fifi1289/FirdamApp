@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { amountText } from '@/supabase/functions/_shared/pantry-units';
 import {
   PANTRY_CATEGORIES,
@@ -155,12 +156,12 @@ export function groupByAisle(items: GroceryItem[]): { category: PantryCategory; 
 export function listToText(name: string, items: GroceryItem[]): string {
   const lines = [`🛒 ${name}`];
   for (const group of groupByAisle(items.filter((i) => !i.checked))) {
-    lines.push('', group.category);
+    lines.push('', tr(group.category));
     for (const i of group.items) {
-      const qty = formatQty(i.quantity, i.unit);
-      lines.push(`• ${i.name}${qty ? ` — ${qty}` : ''}`);
+      const qty = formatQty(i.quantity, i.unit, i.name);
+      lines.push(`• ${tr(i.name)}${qty ? ` — ${qty}` : ''}`);
     }
   }
-  lines.push('', 'Shared from Firdam');
+  lines.push('', tr('Shared from Firdam'));
   return lines.join('\n');
 }

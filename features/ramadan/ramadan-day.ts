@@ -35,7 +35,7 @@ export function ramadanDayItems(
   jobs: RamadanJob[],
   day: { date: string; fajr: string; dhuhr?: string | null; asr?: string | null; maghrib: string; isha?: string | null },
   s: Pick<RamadanSettings, 'children' | 'iftarChildren' | 'evenings' | 'week' | 'homeFrom'>,
-  opts: { tired: boolean; notFasting: boolean; ramadanDay?: number; gender?: 'sister' | 'brother' | null }
+  opts: { tired: boolean; notFasting: boolean; ramadanDay?: number }
 ): DayItem[] {
   const { tired, notFasting } = opts;
   const at = (time: string) => `${day.date}T${time}`;
@@ -85,11 +85,9 @@ export function ramadanDayItems(
     ['maghrib', day.maghrib, 'Iftar and Maghrib prayer'],
     ['isha', day.isha, 'Isha prayer'],
   ];
-  const friday = new Date(`${day.date}T12:00:00`).getDay() === 5;
-  // No reason is ever asked: a sister not fasting may or may not be praying, so both are offered.
-  const orDhikr = notFasting && opts.gender === 'sister';
+  // Nothing is asked about why: someone not fasting may or may not be praying, so both are offered.
   for (const [key, time, name] of prayers) {
-    const title = key === 'dhuhr' && friday && opts.gender === 'brother' ? 'Jumu’ah prayer' : orDhikr && key !== 'maghrib' ? 'Prayer, or dhikr if you are not praying' : name;
+    const title = notFasting && key !== 'maghrib' ? 'Prayer, or dhikr if you are not praying' : name;
     if (time)
       items.push({
         id: `prayer-${key}`,

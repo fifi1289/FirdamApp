@@ -1,4 +1,3 @@
-import { loadGender, saveGender, type Gender } from '@/shared/ramadan-family';
 import { useCallback, useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
@@ -286,34 +285,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** "Set up your Ramadan": every answer is a tap on a picture. */
-/** Optional and private: only words the day fittingly. Saved as soon as it is tapped. */
-function RamadanMe() {
-  const [gender, setGender] = useState<Gender>(null);
-  useEffect(() => {
-    loadGender(supabase).then(setGender);
-  }, []);
-  const choose = (g: Gender) => {
-    const next = gender === g ? null : g;
-    setGender(next);
-    saveGender(supabase, next).catch(() => {});
-  };
-  return (
-    <View style={{ gap: 8 }}>
-      <T size={15} weight="bold">
-        {tr('You are (optional)')}
-      </T>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {(['sister', 'brother'] as const).map((g) => (
-          <Button key={g} label={tr(g === 'sister' ? 'A sister' : 'A brother')} variant={gender === g ? 'primary' : 'secondary'} onPress={() => choose(g)} style={{ flex: 1 }} />
-        ))}
-      </View>
-      <T size={12.5} color={colors.muted}>
-        {tr('Only for you. It words your day, for example Jumu’ah on Friday.')}
-      </T>
-    </View>
-  );
-}
-
 export function RamadanSetupForm({
   initial,
   safety,
@@ -351,8 +322,6 @@ export function RamadanSetupForm({
           {tr('Tap what fits your family. You can change it any time.')}
         </T>
       </View>
-
-      <RamadanMe />
 
       <View style={styles.safety}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -3450,4 +3450,6 @@ export const AR: Record<string, string> = {
   "Eid al-Fitr: around {0}": "عيد الفطر: حوالي {0}",
   "The day depends on the moon sighting.": "يتحدد اليوم برؤية الهلال.",
   "Get ready for Eid ({0} of {1})": "الاستعداد للعيد ({0} من {1})",
+  "Shared from Firdam": "تمت المشاركة من فردام",
+  "Send the list": "أرسل القائمة",
 };

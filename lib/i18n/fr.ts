@@ -5083,4 +5083,6 @@ export const FR: Record<string, string> = {
   "Eid al-Fitr: around {0}": "Aïd al-Fitr : vers le {0}",
   "The day depends on the moon sighting.": "Le jour dépend de l’observation de la lune.",
   "Get ready for Eid ({0} of {1})": "Préparer l’Aïd ({0} sur {1})",
+  "Shared from Firdam": "Partagé depuis Firdam",
+  "Send the list": "Envoyer la liste",
 };

@@ -56,6 +56,16 @@ export function amazonSearchUrl(
   return `https://${host}/s?${params.toString()}`;
 }
 
+/** Countries Amazon can't be relied on to send food to: their list gets no "buy online" link. */
+const NO_FOOD_DELIVERY = new Set(['Asia/Amman', 'Africa/Casablanca', 'Africa/Algiers', 'Africa/Tunis']);
+const NO_FOOD_CURRENCIES = new Set(['JOD', 'MAD', 'DZD', 'TND']);
+
+/** Where the device is decides; the chosen currency is used only when the time zone can't be read. */
+export function foodShipsHere(currency?: string | null, timeZone: string | null | undefined = deviceTimeZone()): boolean {
+  if (timeZone) return !NO_FOOD_DELIVERY.has(timeZone);
+  return !currency || !NO_FOOD_CURRENCIES.has(currency);
+}
+
 /** Fresh food is better bought locally, so these grocery aisles get no Amazon link. */
 const FRESH = new Set(['Fruits', 'Vegetables', 'Meat', 'Poultry', 'Seafood', 'Dairy', 'Eggs', 'Bakery', 'Frozen Foods']);
 

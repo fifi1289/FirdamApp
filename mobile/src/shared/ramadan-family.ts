@@ -1,9 +1,8 @@
 // GENERATED from features/ramadan/ramadan-family.ts by mobile/scripts/sync-shared.mjs — do not edit here.
 /**
- * Sister or brother (optional, private), the family's one Quran goal, the odd nights
+ * The family's one Quran goal, the odd nights
  * and the Eid list. Shared by the website and the app (sync-shared.mjs).
  */
-export type Gender = 'sister' | 'brother' | null;
 
 export const QURAN_PAGES = 604;
 export const KHATMA_CHOICES = [1, 2, 3] as const;
@@ -29,16 +28,6 @@ type Db = {
 const check = (r: { error: { message: string } | null }) => {
   if (r.error) throw new Error(r.error.message);
 };
-
-export async function loadGender(supabase: unknown): Promise<Gender> {
-  const { data } = await (supabase as Db).from('ramadan_me').select('gender').maybeSingle();
-  const g = (data as { gender?: string } | null)?.gender;
-  return g === 'sister' || g === 'brother' ? g : null;
-}
-
-export async function saveGender(supabase: unknown, gender: Gender): Promise<void> {
-  check(await (supabase as Db).from('ramadan_me').upsert({ gender, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
-}
 
 export async function loadQuranGoal(supabase: unknown, year: number): Promise<QuranGoal> {
   const r = await (supabase as Db).rpc('household_quran_goal', { p_year: year });

@@ -168,7 +168,7 @@ export default function RecipeScreen() {
               <Badge label={safe ? tr('Safe: no {0}', [allergies.join(', ').toLowerCase()]) : everyoneAvoids ? tr('Contains a family allergy') : tr('Not for {0}', [notFor.map((m) => m.first_name).join(tr(' and '))])} tone={safe ? 'sage' : 'brick'} />
             ) : null}
             <Badge label={tr('Halal ingredients')} tone="walnut" />
-            {found.length && !allergies.length ? <Badge label={tr('Contains {0}', [found.join(', ').toLowerCase()])} tone="amber" /> : null}
+            {found.length && !allergies.length ? <Badge label={tr('Contains {0}', [found.map((a) => tr(a)).join(tr(', ')).toLowerCase()])} tone="amber" /> : null}
             {familyDiets.length ? (
               <Badge
                 label={missedDiets.length ? tr('Not {0}', [missedDiets.join(', ').toLowerCase()]) : tr('Fits your diet: {0}', [familyDiets.join(', ').toLowerCase()])}

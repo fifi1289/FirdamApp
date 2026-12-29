@@ -35,7 +35,7 @@ export function ramadanDayItems(
   jobs: RamadanJob[],
   day: { date: string; fajr: string; dhuhr?: string | null; asr?: string | null; maghrib: string; isha?: string | null },
   s: Pick<RamadanSettings, 'children' | 'iftarChildren' | 'evenings' | 'week' | 'homeFrom'>,
-  opts: { tired: boolean; notFasting: boolean; ramadanDay?: number }
+  opts: { tired: boolean; notFasting: boolean; ramadanDay?: number; gender?: 'sister' | 'brother' | null }
 ): DayItem[] {
   const { tired, notFasting } = opts;
   const at = (time: string) => `${day.date}T${time}`;
@@ -85,7 +85,11 @@ export function ramadanDayItems(
     ['maghrib', day.maghrib, 'Iftar and Maghrib prayer'],
     ['isha', day.isha, 'Isha prayer'],
   ];
-  for (const [key, time, title] of prayers)
+  const friday = new Date(`${day.date}T12:00:00`).getDay() === 5;
+  // No reason is ever asked: a sister not fasting may or may not be praying, so both are offered.
+  const orDhikr = notFasting && opts.gender === 'sister';
+  for (const [key, time, name] of prayers) {
+    const title = key === 'dhuhr' && friday && opts.gender === 'brother' ? 'Jumu’ah prayer' : orDhikr && key !== 'maghrib' ? 'Prayer, or dhikr if you are not praying' : name;
     if (time)
       items.push({
         id: `prayer-${key}`,
@@ -94,6 +98,7 @@ export function ramadanDayItems(
         title: notFasting && key === 'maghrib' ? 'Maghrib prayer or dhikr' : title,
         minutes: 10,
       });
+  }
   // Work and other busy times of this weekday: the day is built around them.
   const week = s.week ?? startingWeek(s);
   for (const b of week[new Date(`${day.date}T12:00:00`).getDay()] ?? []) {
@@ -101,9 +106,11 @@ export function ramadanDayItems(
     if (kind) items.push({ id: `busy:${b.kind}:${b.from}`, at: at(b.from), until: b.to, icon: kind.icon, title: kind.label, minutes: 0 });
   }
   // The last ten nights are different: more worship, a little giving, one moment together.
-  if ((opts.ramadanDay ?? 0) >= 21) {
+  // A night comes before its day, so the last ten begin on the evening of day 20.
+  const n = opts.ramadanDay ?? 0;
+  if (n >= 20) items.push({ id: 'qadr', at: add(taraweehAt, tired ? 20 : 60), icon: 'star', title: 'Dua of Laylat al-Qadr', minutes: 5 });
+  if (n >= 21) {
     items.push({ id: 'sadaqah', at: at('12:45'), icon: 'gift', title: 'Give a little sadaqah today', minutes: 5 });
-    items.push({ id: 'qadr', at: add(taraweehAt, tired ? 20 : 60), icon: 'star', title: 'Dua of Laylat al-Qadr', minutes: 5 });
     items.push({ id: 'qiyam', at: add(at(day.fajr), -75), icon: 'moon', title: 'Night prayer before suhoor, only if you can', minutes: tired ? 10 : 30 });
   }
   return items.sort((a, b) => a.at.localeCompare(b.at));

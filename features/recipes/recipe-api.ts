@@ -337,7 +337,7 @@ export function formatDuration(mins: number): string {
   if (mins < 60) return tr('{0} min', [mins]);
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return m ? tr('{0} h {1} min', [h, m]) : `${h} h`;
+  return m ? tr('{0} h {1} min', [h, m]) : tr('{0} h', [h]);
 }
 
 /** Ingredient names for every recipe, keyed by route key — used by "Cook with what I have". */

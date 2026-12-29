@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabel } from '@/supabase/functions/_shared/pantry-units';
 import { LittlePlatesWeb } from "@/features/little-plates/little-plates-web";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -559,7 +560,7 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1">
                       <span className="text-right tabular-nums text-muted-foreground">
-                        {formatScaled(ing.quantity, factor)} {trn(ing.unit)}
+                        {formatScaled(ing.quantity, factor)} {unitLabel(ing.unit)}
                       </span>
                       {checks[i] && !ing.optional && (
                         <IngredientActions
@@ -584,7 +585,7 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                         {Math.round(n.value)}
                       </p>
                       <p className="text-[10px] text-muted-foreground">
-                        {trn(n.unit)} {tr(n.label)}
+                        {n.unit === 'kcal' ? tr('kcal') : `${unitLabel(n.unit)} ${tr(n.label)}`}
                       </p>
                     </div>
                   ))}
@@ -596,7 +597,7 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
                 <span className="font-medium text-foreground">
                   {tr("Contains:")}
                 </span>{" "}
-                {recipe.allergens.join(", ")}
+                {recipe.allergens.map((a) => trn(a)).join(tr(", "))}
               </p>
             )}
           </CardContent>

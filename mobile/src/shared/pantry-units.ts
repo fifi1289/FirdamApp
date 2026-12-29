@@ -250,6 +250,12 @@ export function setUnitTranslator(fn: (word: string) => string) {
   translateUnit = fn;
 }
 
+/** A stored unit ("grams", "teaspoon") as the reader's own short word. */
+export function unitLabel(unit: string | null | undefined): string {
+  const u = (unit ?? '').trim().toLowerCase();
+  return u ? translateUnit(UNIT_WORD[u] ?? u) : '';
+}
+
 /** Unit words we know, written the one way the translations use. */
 const UNIT_WORD: Record<string, string> = {
   g: 'g', gr: 'g', gram: 'g', grams: 'g', kg: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg',

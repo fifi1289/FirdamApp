@@ -1,5 +1,5 @@
 import { fromStamp, toStamp } from '@/features/kitchen-setup/guests-core';
-import { BUSY_KINDS, START, startingWeek, type RamadanJob, type RamadanSettings, type SetupIcon } from '@/features/ramadan/ramadan-setup';
+import { BUSY_KINDS, START, startingWeek, type RamadanJob, type RamadanSettings, type SetupIcon, START_AHEAD } from '@/features/ramadan/ramadan-setup';
 
 /**
  * "Our Ramadan day": the cooking jobs plus Quran, dhikr, Taraweeh and time with the
@@ -26,7 +26,7 @@ export type DayItem = {
  */
 export function canWait(j: RamadanJob): boolean {
   if (j.kind === 'batch') return true;
-  return j.kind === 'ahead' && !/freezer/.test(j.label) && !Object.values(START).includes(j.label);
+  return j.kind === 'ahead' && !/freezer/.test(j.label) && j.label !== START_AHEAD && !Object.values(START).includes(j.label);
 }
 
 const add = (stamp: string, minutes: number) => toStamp(new Date(fromStamp(stamp).getTime() + minutes * 60_000));
@@ -35,7 +35,7 @@ export function ramadanDayItems(
   jobs: RamadanJob[],
   day: { date: string; fajr: string; dhuhr?: string | null; asr?: string | null; maghrib: string; isha?: string | null },
   s: Pick<RamadanSettings, 'children' | 'iftarChildren' | 'evenings' | 'week' | 'homeFrom'>,
-  opts: { tired: boolean; notFasting: boolean; ramadanDay?: number; gender?: 'sister' | 'brother' | null }
+  opts: { tired: boolean; notFasting: boolean; ramadanDay?: number }
 ): DayItem[] {
   const { tired, notFasting } = opts;
   const at = (time: string) => `${day.date}T${time}`;
@@ -85,11 +85,9 @@ export function ramadanDayItems(
     ['maghrib', day.maghrib, 'Iftar and Maghrib prayer'],
     ['isha', day.isha, 'Isha prayer'],
   ];
-  const friday = new Date(`${day.date}T12:00:00`).getDay() === 5;
-  // No reason is ever asked: a sister not fasting may or may not be praying, so both are offered.
-  const orDhikr = notFasting && opts.gender === 'sister';
+  // Nothing is asked about why: someone not fasting may or may not be praying, so both are offered.
   for (const [key, time, name] of prayers) {
-    const title = key === 'dhuhr' && friday && opts.gender === 'brother' ? 'Jumu’ah prayer' : orDhikr && key !== 'maghrib' ? 'Prayer, or dhikr if you are not praying' : name;
+    const title = notFasting && key !== 'maghrib' ? 'Prayer, or dhikr if you are not praying' : name;
     if (time)
       items.push({
         id: `prayer-${key}`,

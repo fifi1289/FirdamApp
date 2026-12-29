@@ -537,6 +537,9 @@ const HOT: IftarCourse[] = ['drink', 'soup', 'main'];
  * overnight (chopping, soaking, marinating, about 20 minutes, taken off tomorrow's time)
  * and suhoor if it isn't made fresh before fajr.
  */
+/** Reminder the evening before a dish with a long soak, marinade or chill. Never left out on a tired day. */
+export const START_AHEAD = 'Start tonight: tomorrow’s soak, marinade or chill';
+
 export function ramadanJobs(
   day: RamadanDay,
   times: { maghrib: string; fajrTomorrow?: string | null },
@@ -712,6 +715,8 @@ export function ramadanJobs(
     evening = addMin(evening, j.minutes + 10);
   };
   if (opts.tomorrow) {
+    for (const x of dishesOf(opts.tomorrow))
+      if (x.r.needs_ahead) tonight({ kind: 'ahead', label: START_AHEAD, dishName: x.r.name, recipeId: x.r.id, minutes: 10 });
     if (tomorrowBefore) {
       // "The night before": tomorrow's iftar cooked tonight, warmed at maghrib.
       for (const x of dishesOf(opts.tomorrow))

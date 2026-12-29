@@ -10,7 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { format12h } from '@/lib/prayer/prayer';
 import { cn } from '@/lib/utils';
-import { loadGender, oddNightTonight, ODD_NIGHT_PLAN, type Gender } from '@/features/ramadan/ramadan-family';
+import { oddNightTonight, ODD_NIGHT_PLAN } from '@/features/ramadan/ramadan-family';
 import { canWait, nowAndNext, ramadanDayItems, type DayItem } from '@/features/ramadan/ramadan-day';
 import { SetupGlyph } from '@/features/ramadan/ramadan-setup-card';
 import { dayPortions, someDays, type RamadanJob, type RamadanSettings } from '@/features/ramadan/ramadan-setup';
@@ -67,7 +67,6 @@ export function RamadanDayCard({
   const [tired, setTired] = useState(false);
   const [eating, setEating] = useState(false);
   const [notFasting, setNotFasting] = useState(false);
-  const [gender, setGender] = useState<Gender>(null);
   const [saving, setSaving] = useState(false);
   const [all, setAll] = useState(false);
   const [clock, setClock] = useState<Date | null>(null);
@@ -102,7 +101,6 @@ export function RamadanDayCard({
   }, [loadFast]);
 
   useEffect(() => {
-    loadGender(supabase).then(setGender);
   }, [supabase]);
 
   const countedKey = `firdam.ramadan-counted.${ramadanYear}.${ramadanDay}`;
@@ -144,7 +142,7 @@ export function RamadanDayCard({
   // Who eats during the day today: those eating all Ramadan, someone today, or you.
   const eaters = settings.dayEaters;
   const meals: DaytimeSlot[] = dayPortions(eaters) > 0 || eating ? ['breakfast', 'lunch'] : notFasting ? ['lunch'] : [];
-  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay, gender });
+  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay });
   for (const slot of meals) {
     const r = daytime?.[slot];
     if (r)

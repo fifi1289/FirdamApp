@@ -53,6 +53,7 @@ export interface RecipeDetail extends RecipeSummary {
   nutrition: { label: string; value: number; unit: string }[];
   storage: string | null;
   reheating: string | null;
+  needsAhead?: boolean;
   isPublic?: boolean;
   userRecipe?: UserRecipe;
 }
@@ -167,7 +168,7 @@ export async function fetchAllRecipes(): Promise<{ recipes: RecipeSummary[]; use
 const DETAIL_SELECT = `
   id, name, short_description, long_description, image_path, prep_time_minutes, cook_time_minutes,
   servings, calories, protein, carbs, fat, fiber, sugar, sodium, cholesterol,
-  storage_instructions, reheating_instructions,
+  storage_instructions, reheating_instructions, needs_ahead,
   cuisine:cuisines(name), meal_type:meal_types(name), difficulty:difficulties(name),
   recipe_ingredients(quantity, unit, optional, display_order, notes, ingredient:ingredients(name)),
   recipe_steps(step_number, instruction, estimated_minutes),
@@ -188,6 +189,7 @@ interface DetailRow extends CatalogRow {
   cholesterol: number | null;
   storage_instructions: string | null;
   reheating_instructions: string | null;
+  needs_ahead?: boolean | null;
   recipe_ingredients: {
     quantity: number | null;
     unit: string | null;
@@ -292,6 +294,7 @@ export async function fetchRecipe(key: string): Promise<RecipeDetail | null> {
     })),
     storage: r.storage_instructions,
     reheating: r.reheating_instructions,
+    needsAhead: !!r.needs_ahead,
   };
   // French / Arabic steps, tips and notes for this recipe (English stays if there are none yet).
   await addRecipeDetailTranslations(r.id, {

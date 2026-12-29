@@ -1,7 +1,6 @@
 'use client';
 
 import { toast } from 'sonner';
-import { loadGender, saveGender, type Gender } from '@/features/ramadan/ramadan-family';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Loader2, Minus, Plus } from 'lucide-react';
 
@@ -256,34 +255,6 @@ export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: st
     .filter((c) => c.count >= 5)
     .sort((a, b) => b.count - a.count);
 }
-/** Optional and private: only words the day fittingly. Saved as soon as it is tapped. */
-function RamadanMe() {
-  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const [gender, setGender] = useState<Gender>(null);
-  useEffect(() => {
-    loadGender(supabase).then(setGender);
-  }, [supabase]);
-  const choose = (g: Gender) => {
-    const next = gender === g ? null : g;
-    setGender(next);
-    saveGender(supabase, next).catch(() => toast.error(tr('Could not save')));
-  };
-  return (
-    <section className="space-y-2">
-      <h3 className="font-semibold">{tr('You are (optional)')}</h3>
-      <div className="flex gap-2">
-        {(['sister', 'brother'] as const).map((g) => (
-          <Button key={g} type="button" variant={gender === g ? 'default' : 'outline'} aria-pressed={gender === g} onClick={() => choose(g)}>
-            {tr(g === 'sister' ? 'A sister' : 'A brother')}
-          </Button>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">{tr('Only for you. It words your day, for example Jumu’ah on Friday.')}</p>
-    </section>
-  );
-}
-
-
 /** "Set up your Ramadan": every answer is a tap on a picture. */
 export function RamadanSetupForm({
   initial,
@@ -318,8 +289,6 @@ export function RamadanSetupForm({
           <h2 className="text-xl font-bold text-foreground">{tr('Set up your Ramadan')}</h2>
           <p className="text-sm text-muted-foreground">{tr('Tap what fits your family. You can change it any time.')}</p>
         </div>
-
-        <RamadanMe />
 
         <section className="space-y-3 rounded-2xl border-2 border-primary/30 bg-primary/5 p-4">
           <h3 className="flex items-center gap-2 font-semibold">

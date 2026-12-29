@@ -3450,4 +3450,8 @@ export const AR: Record<string, string> = {
   "Eid al-Fitr: around {0}": "عيد الفطر: حوالي {0}",
   "The day depends on the moon sighting.": "يتحدد اليوم برؤية الهلال.",
   "Get ready for Eid ({0} of {1})": "الاستعداد للعيد ({0} من {1})",
+  "Shared from Firdam": "تمت المشاركة من فردام",
+  "Send the list": "أرسل القائمة",
+  "Start tonight: tomorrow’s soak, marinade or chill": "ابدأ الليلة: نقع الغد أو تتبيله أو تبريده",
+  "Start ahead: this recipe needs an overnight soak, or several hours of marinating or chilling.": "ابدأ مسبقًا: تحتاج هذه الوصفة إلى نقع طوال الليل، أو إلى ساعات من التتبيل أو التبريد.",
 };

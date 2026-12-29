@@ -11,7 +11,7 @@ import { formatTime } from '@/lib/prayer';
 import { supabase } from '@/lib/supabase';
 import { tr } from '@/lib/i18n';
 import { minutesOf } from '@/shared/plan-core';
-import { loadGender, oddNightTonight, ODD_NIGHT_PLAN, type Gender } from '@/shared/ramadan-family';
+import { oddNightTonight, ODD_NIGHT_PLAN } from '@/shared/ramadan-family';
 import { canWait, nowAndNext, ramadanDayItems, type DayItem } from '@/shared/ramadan-day';
 import type { DaytimeDay, DaytimeSlot } from '@/shared/ramadan-plan';
 import { dayPortions, someDays, type RamadanJob, type RamadanSettings } from '@/shared/ramadan-setup';
@@ -63,7 +63,6 @@ export function RamadanDayCard({
   const [tired, setTired] = useState(false);
   const [eating, setEating] = useState(false);
   const [notFasting, setNotFasting] = useState(false);
-  const [gender, setGender] = useState<Gender>(null);
   const [saving, setSaving] = useState(false);
   const [all, setAll] = useState(false);
   const [clock, setClock] = useState(() => new Date());
@@ -103,7 +102,6 @@ export function RamadanDayCard({
   }, [loadFast]);
 
   useEffect(() => {
-    loadGender(supabase).then(setGender);
   }, []);
 
   // Private to this person: the day in their tracker and one more (or one less) day to make up. No reason is stored.
@@ -142,7 +140,7 @@ export function RamadanDayCard({
   // Who eats during the day today: those eating all Ramadan, someone today, or you.
   const eaters = settings.dayEaters;
   const meals: DaytimeSlot[] = dayPortions(eaters) > 0 || eating ? ['breakfast', 'lunch'] : notFasting ? ['lunch'] : [];
-  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay, gender });
+  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay });
   for (const slot of meals) {
     const r = daytime?.[slot];
     if (r)

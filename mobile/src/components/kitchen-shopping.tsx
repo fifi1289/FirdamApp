@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 
 import { Checkbox } from '@/components/kitchen-ui';
 import { Button, Card, T } from '@/components/ui';
@@ -9,11 +9,11 @@ import { addShoppingItems, markHave, removeCheckedItems, setItemChecked } from '
 import { ingredientKey } from '@/shared/pantry-units';
 import type { Line } from '@/shared/pantry-engine';
 import { patchKitchen, refreshKitchen, refreshShopping, useKitchen } from '@/lib/kitchen-store';
-import { formatQty, groupByAisle, needsHalalSource, parseQuickAdd } from '@/shared/grocery-utils';
+import { formatQty, groupByAisle, listToText, needsHalalSource, parseQuickAdd } from '@/shared/grocery-utils';
 import { haramItemMessage } from '@/shared/halal';
 import { getCurrency } from '@/lib/finance';
 import { router, type Href } from 'expo-router';
-import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, amazonStoreName, canBuyOnline, halalIsTheNorm, listNames, needsHalalCheck, nearYouHint, shopsAvailable } from '@/shared/shop-links';
+import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, amazonStoreName, canBuyOnline, foodShipsHere, halalIsTheNorm, listNames, needsHalalCheck, nearYouHint, shopsAvailable } from '@/shared/shop-links';
 import { colors, fonts } from '@/theme';
 import { showAlert } from '@/components/firdam-alert';
 import { tr } from '@/lib/i18n';
@@ -35,9 +35,9 @@ export function ShoppingView() {
     getCurrency()
       .then((c) => {
         setCurrency(c);
-        setOnline(shopsAvailable(c));
+        setOnline(shopsAvailable(c) && foodShipsHere(c));
       })
-      .catch(() => setOnline(true));
+      .catch(() => setOnline(foodShipsHere(null)));
   }, []);
 
   const add = async () => {
@@ -159,6 +159,14 @@ export function ShoppingView() {
           </View>
         ))
       )}
+      {open.length ? (
+        <Button
+          label={tr('Send the list')}
+          variant="secondary"
+          onPress={() => Share.share({ message: listToText(tr('Shopping list'), open) }).catch(() => {})}
+          style={{ height: 46 }}
+        />
+      ) : null}
       {online && onAmazon.length && amazonIsAffiliate(currency) ? (
         <T size={12} color={colors.muted} style={{ lineHeight: 17 }}>
           {tr(AFFILIATE_NOTE)}

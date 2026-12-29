@@ -1,6 +1,6 @@
 // GENERATED from features/ramadan/ramadan-day.ts by mobile/scripts/sync-shared.mjs — do not edit here.
 import { fromStamp, toStamp } from './guests-core';
-import { BUSY_KINDS, START, startingWeek, type RamadanJob, type RamadanSettings, type SetupIcon } from './ramadan-setup';
+import { BUSY_KINDS, START, startingWeek, type RamadanJob, type RamadanSettings, type SetupIcon, START_AHEAD } from './ramadan-setup';
 
 /**
  * "Our Ramadan day": the cooking jobs plus Quran, dhikr, Taraweeh and time with the
@@ -27,7 +27,7 @@ export type DayItem = {
  */
 export function canWait(j: RamadanJob): boolean {
   if (j.kind === 'batch') return true;
-  return j.kind === 'ahead' && !/freezer/.test(j.label) && !Object.values(START).includes(j.label);
+  return j.kind === 'ahead' && !/freezer/.test(j.label) && j.label !== START_AHEAD && !Object.values(START).includes(j.label);
 }
 
 const add = (stamp: string, minutes: number) => toStamp(new Date(fromStamp(stamp).getTime() + minutes * 60_000));

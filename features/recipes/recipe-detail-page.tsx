@@ -653,6 +653,9 @@ export function RecipeDetailPage({ recipeKey }: { recipeKey: string }) {
           <Card>
             <CardContent className="p-5">
               <h2 className="font-semibold text-foreground">{tr("Method")}</h2>
+              {recipe.needsAhead && (
+                <p className="mt-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-medium text-foreground">{tr('Start ahead: this recipe needs an overnight soak, or several hours of marinating or chilling.')}</p>
+              )}
               <p className="mt-1 text-xs text-muted-foreground">
                 {tr("Tap a step to tick it off as you cook. Bismillah!")}
               </p>

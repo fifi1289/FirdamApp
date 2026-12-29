@@ -140,6 +140,8 @@ export interface RecipeRow {
   sodium?: number | string | null;
   cholesterol?: number | string | null;
   micros_source?: string | null;
+  /** Needs an overnight soak, or hours of marinating or chilling. */
+  needs_ahead?: boolean | null;
   recipe_allergens?: { allergen: { name: string } | null }[];
   recipe_tags?: { tag: { name: string } | null }[];
 }
@@ -178,6 +180,7 @@ export const RECIPE_SELECT = `
   sodium,
   cholesterol,
   micros_source,
+  needs_ahead,
   recipe_allergens(allergen:allergens(name)),
   recipe_tags(tag:tags(name))
 ` as const;

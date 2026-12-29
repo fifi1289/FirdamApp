@@ -5085,4 +5085,6 @@ export const FR: Record<string, string> = {
   "Get ready for Eid ({0} of {1})": "Préparer l’Aïd ({0} sur {1})",
   "Shared from Firdam": "Partagé depuis Firdam",
   "Send the list": "Envoyer la liste",
+  "Start tonight: tomorrow’s soak, marinade or chill": "À commencer ce soir : trempage, marinade ou mise au frais de demain",
+  "Start ahead: this recipe needs an overnight soak, or several hours of marinating or chilling.": "À commencer à l’avance : cette recette demande un trempage d’une nuit, ou plusieurs heures de marinade ou de frais.",
 };

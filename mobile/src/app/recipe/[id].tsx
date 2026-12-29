@@ -297,6 +297,11 @@ export default function RecipeScreen() {
           <T weight="bold" size={17} style={{ marginTop: 22, marginBottom: 8 }}>
             {tr('Method')}
           </T>
+          {recipe.needs_ahead ? (
+            <T size={13.5} weight="bold" color={colors.walnut} style={{ marginBottom: 10 }}>
+              {tr('Start ahead: this recipe needs an overnight soak, or several hours of marinating or chilling.')}
+            </T>
+          ) : null}
           <View style={{ gap: 12 }}>
             {steps.map((s, i) => (
               <View key={s.step_number} style={{ flexDirection: 'row', gap: 12 }}>

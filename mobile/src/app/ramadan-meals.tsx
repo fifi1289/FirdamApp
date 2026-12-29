@@ -52,6 +52,7 @@ import {
 } from '@/shared/ramadan-setup';
 import type { StoredStage } from '@/shared/day-plan';
 import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamadanSettings } from '@/components/ramadan-setup';
+import { EidCard, FamilyQuranCard } from '@/components/ramadan-family-cards';
 import { RamadanDayCard } from '@/components/ramadan-day-card';
 import { RamadanDayEaters } from '@/components/ramadan-day-eaters';
 import { RamadanShareCard } from '@/components/ramadan-share-card';
@@ -413,6 +414,8 @@ export default function RamadanMeals() {
                     leftover={todayIndex > 0 ? (plan[todayIndex - 1]?.main ?? null) : null}
                   />
                 ) : null}
+                {today && ramadan ? <FamilyQuranCard year={ramadan.year} day={today.day} started={!preview} /> : null}
+                {today && ramadan ? <EidCard year={ramadan.year} day={today.day} started={!preview} start={ramadan.start} /> : null}
                 {today ? <RamadanDayEaters value={settings.dayEaters} onChange={(dayEaters) => save({ ...settings, dayEaters }).catch((e: Error) => showAlert(tr('Could not save'), e.message))} /> : null}
                 {today ? <RamadanNightsCard dates={dates} today={today.date} started={!preview} /> : null}
                 <RamadanShareCard />

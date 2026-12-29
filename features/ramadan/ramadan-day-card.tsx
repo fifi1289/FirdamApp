@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { format12h } from '@/lib/prayer/prayer';
 import { cn } from '@/lib/utils';
+import { loadGender, oddNightTonight, ODD_NIGHT_PLAN, type Gender } from '@/features/ramadan/ramadan-family';
 import { canWait, nowAndNext, ramadanDayItems, type DayItem } from '@/features/ramadan/ramadan-day';
 import { SetupGlyph } from '@/features/ramadan/ramadan-setup-card';
 import { dayPortions, someDays, type RamadanJob, type RamadanSettings } from '@/features/ramadan/ramadan-setup';
@@ -66,6 +67,7 @@ export function RamadanDayCard({
   const [tired, setTired] = useState(false);
   const [eating, setEating] = useState(false);
   const [notFasting, setNotFasting] = useState(false);
+  const [gender, setGender] = useState<Gender>(null);
   const [saving, setSaving] = useState(false);
   const [all, setAll] = useState(false);
   const [clock, setClock] = useState<Date | null>(null);
@@ -98,6 +100,10 @@ export function RamadanDayCard({
   useEffect(() => {
     loadFast();
   }, [loadFast]);
+
+  useEffect(() => {
+    loadGender(supabase).then(setGender);
+  }, [supabase]);
 
   const countedKey = `firdam.ramadan-counted.${ramadanYear}.${ramadanDay}`;
 
@@ -138,7 +144,7 @@ export function RamadanDayCard({
   // Who eats during the day today: those eating all Ramadan, someone today, or you.
   const eaters = settings.dayEaters;
   const meals: DaytimeSlot[] = dayPortions(eaters) > 0 || eating ? ['breakfast', 'lunch'] : notFasting ? ['lunch'] : [];
-  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay });
+  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay, gender });
   for (const slot of meals) {
     const r = daytime?.[slot];
     if (r)
@@ -187,10 +193,20 @@ export function RamadanDayCard({
               <SetupGlyph icon={i.icon} size={18} /> {trn(i.title)} · {format12h(i.at.slice(11))} – {format12h(i.until!)}
             </p>
           ))}
-          {ramadanDay >= 21 && (
+          {ramadanDay >= 20 && (
             <div className="rounded-2xl bg-primary p-4 text-primary-foreground">
               <p className="text-lg font-bold">{tr('The last ten nights')}</p>
               <p className="text-sm">{tr('Seek Laylat al-Qadr. Keep the rest of the day light.')}</p>
+              {oddNightTonight(ramadanDay) !== null && (
+                <div className="mt-3 space-y-2 rounded-xl bg-background p-3 text-foreground">
+                  <p className="text-sm font-bold">{tr('Tonight is an odd night: {0}', [oddNightTonight(ramadanDay)!])}</p>
+                  {ODD_NIGHT_PLAN.map((x) => (
+                    <p key={x.title} className="flex items-start gap-2 text-sm">
+                      <SetupGlyph icon={x.icon} size={18} /> {tr(x.title)}
+                    </p>
+                  ))}
+                </div>
+              )}
               <Link href="/dashboard/quran" className="mt-2 inline-block text-sm font-bold underline">
                 {tr('Quran & duas')}
               </Link>

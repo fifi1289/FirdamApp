@@ -62,6 +62,7 @@ import { RamadanSetupForm, RamadanSummary, SetupGlyph, ramadanCuisines, useRamad
 import { householdAllergies, loadRamadanShare, type RamadanShare } from '@/features/ramadan/ramadan-share';
 import { RamadanShareCard } from '@/features/ramadan/ramadan-share-card';
 import { RamadanDayEaters } from '@/features/ramadan/ramadan-day-eaters';
+import { EidCard, FamilyQuranCard } from '@/features/ramadan/ramadan-family-cards';
 import { RamadanDayCard } from '@/features/ramadan/ramadan-day-card';
 import { RamadanNightsCard } from '@/features/ramadan/ramadan-nights-card';
 import { RamadanRecipesTab } from '@/features/ramadan/ramadan-recipes-tab';
@@ -534,6 +535,8 @@ export function RamadanMeals() {
                   leftover={todayIndex > 0 ? (plan[todayIndex - 1]?.main ?? null) : null}
                 />
               )}
+              {today && ramadan && <FamilyQuranCard year={ramadan.year} day={today.day} started={!preview} />}
+              {today && ramadan && <EidCard year={ramadan.year} day={today.day} started={!preview} start={ramadan.start} />}
               {today && <RamadanDayEaters value={settings.dayEaters} onChange={(dayEaters) => save({ ...settings, dayEaters }).catch((e: Error) => toast.error(tr('Could not save'), { description: e.message }))} />}
               {settings.reminders && <p className="text-xs text-muted-foreground">{tr('Reminders for these jobs come on your phone in the Firdam app.')}</p>}
               {today && <RamadanNightsCard dates={dates} today={today.date} started={!preview} />}

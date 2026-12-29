@@ -11,6 +11,7 @@ import { formatTime } from '@/lib/prayer';
 import { supabase } from '@/lib/supabase';
 import { tr } from '@/lib/i18n';
 import { minutesOf } from '@/shared/plan-core';
+import { loadGender, oddNightTonight, ODD_NIGHT_PLAN, type Gender } from '@/shared/ramadan-family';
 import { canWait, nowAndNext, ramadanDayItems, type DayItem } from '@/shared/ramadan-day';
 import type { DaytimeDay, DaytimeSlot } from '@/shared/ramadan-plan';
 import { dayPortions, someDays, type RamadanJob, type RamadanSettings } from '@/shared/ramadan-setup';
@@ -62,6 +63,7 @@ export function RamadanDayCard({
   const [tired, setTired] = useState(false);
   const [eating, setEating] = useState(false);
   const [notFasting, setNotFasting] = useState(false);
+  const [gender, setGender] = useState<Gender>(null);
   const [saving, setSaving] = useState(false);
   const [all, setAll] = useState(false);
   const [clock, setClock] = useState(() => new Date());
@@ -100,6 +102,10 @@ export function RamadanDayCard({
     loadFast();
   }, [loadFast]);
 
+  useEffect(() => {
+    loadGender(supabase).then(setGender);
+  }, []);
+
   // Private to this person: the day in their tracker and one more (or one less) day to make up. No reason is stored.
   const toggleFasting = async () => {
     const next = !notFasting;
@@ -136,7 +142,7 @@ export function RamadanDayCard({
   // Who eats during the day today: those eating all Ramadan, someone today, or you.
   const eaters = settings.dayEaters;
   const meals: DaytimeSlot[] = dayPortions(eaters) > 0 || eating ? ['breakfast', 'lunch'] : notFasting ? ['lunch'] : [];
-  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay });
+  const items = ramadanDayItems(jobs, day, settings, { tired, notFasting, ramadanDay, gender });
   for (const slot of meals) {
     const r = daytime?.[slot];
     if (r)
@@ -191,7 +197,7 @@ export function RamadanDayCard({
               </T>
             </View>
           ))}
-        {ramadanDay >= 21 ? (
+        {ramadanDay >= 20 ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/quran')} style={{ backgroundColor: colors.walnut, borderRadius: 16, padding: 14, gap: 4 }}>
             <T size={17} weight="extrabold" color={colors.white}>
               {tr('The last ten nights')}
@@ -199,6 +205,21 @@ export function RamadanDayCard({
             <T size={13.5} color={colors.white}>
               {tr('Seek Laylat al-Qadr. Keep the rest of the day light.')}
             </T>
+            {oddNightTonight(ramadanDay) !== null ? (
+              <View style={{ backgroundColor: colors.card, borderRadius: 12, padding: 12, gap: 8, marginVertical: 4 }}>
+                <T size={14} weight="bold">
+                  {tr('Tonight is an odd night: {0}', [oddNightTonight(ramadanDay)!])}
+                </T>
+                {ODD_NIGHT_PLAN.map((x) => (
+                  <View key={x.title} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                    <SetupGlyph icon={x.icon} size={18} />
+                    <T size={13.5} style={{ flex: 1 }}>
+                      {tr(x.title)}
+                    </T>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             <T size={14} weight="bold" color={colors.white}>
               {tr('Quran & duas')}
             </T>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, ChevronDown, ExternalLink, Laptop, MapPin, Phone, Tag, Truck } from 'lucide-react';
 
+import { PARTNERS_OPEN } from '@/lib/partners-open';
 import { Card, CardContent } from '@/components/ui/card';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import {
@@ -67,11 +68,14 @@ export function NoPartnersHere({ what }: { what: string }) {
       {tr('No {0} reach {1} yet.', [tr(what), tr(countryName(viewing))])}{' '}
       <button type="button" onClick={() => setViewing(ALL_COUNTRIES)} className="font-semibold text-primary hover:underline">
         {tr('See all countries')}
-      </button>{' '}
-      ·{' '}
-      <a href="/partners" className="font-semibold text-primary hover:underline">
-        {tr('Become a partner')}
-      </a>
+      </button>{PARTNERS_OPEN && (
+        <>
+          {' '}·{' '}
+          <a href="/partners" className="font-semibold text-primary hover:underline">
+            {tr('Become a partner')}
+          </a>
+        </>
+      )}
     </div>
   );
 }

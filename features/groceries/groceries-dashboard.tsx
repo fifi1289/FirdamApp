@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { ExternalLink, Receipt } from 'lucide-react';
+import { PARTNERS_OPEN } from '@/lib/partners-open';
 import { SHOPPING_DEPARTMENTS } from '@/features/groceries/shopping-departments';
 import { AFFILIATE_NOTE, amazonFoodUrl, amazonIsAffiliate, canBuyOnline, foodShipsHere, halalIsTheNorm, listNames, nearYouHint, needsHalalCheck, shopsAvailable } from '@/features/groceries/shop-links';
 import { ShopDepartment } from '@/features/groceries/shop-department';
@@ -453,13 +454,15 @@ export function GroceriesDashboard() {
         <div className="space-y-5">
           <PartnerShops shops={partners} department={activeDepartment.id} />
           {online && <ShopDepartment id={activeDepartment.id} label={tr(activeDepartment.label)} note={activeDepartment.note} currency={currency} />}
-          <p className="text-sm text-muted-foreground">
+          {PARTNERS_OPEN && (
+            <p className="text-sm text-muted-foreground">
             {tr('Run a Muslim-owned shop?')}{' '}
             <Link href="/partners" className="font-semibold text-primary underline-offset-2 hover:underline">
               {tr('Become a Firdam partner')}
             </Link>
             {tr(', free for founding partners.')}
           </p>
+          )}
         </div>
       ) : loading ? (
         <Card>

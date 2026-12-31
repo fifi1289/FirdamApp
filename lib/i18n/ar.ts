@@ -2175,6 +2175,7 @@ export const AR: Record<string, string> = {
   "Qibla {0}° {1}": "القبلة {0}° {1}",
   "Qty": "الكمية",
   "Quantity": "الكمية",
+  "We’re not taking new partners right now": "لا نستقبل شركاء جددًا حاليًا",
   "Questions first? Email": "أسئلة أولًا؟ راسل",
   "Questions, answered": "أسئلة وأجوبة",
   "Questions? Email": "أسئلة؟ راسل",

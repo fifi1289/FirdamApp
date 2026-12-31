@@ -1,5 +1,6 @@
 import { BadgeCheck, BarChart3, HeartHandshake, Store } from 'lucide-react';
 
+import { PARTNERS_OPEN } from '@/lib/partners-open';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
 import { PartnerApplyForm } from '@/features/partners/partner-apply-form';
@@ -36,6 +37,30 @@ const BENEFITS = [
 ];
 
 export default function PartnersPage() {
+  if (!PARTNERS_OPEN) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background">
+        <SiteHeader />
+        <main className="flex-1 py-14 md:py-20">
+          <div className="container max-w-4xl">
+            <h1 className="font-display text-3xl font-semibold text-foreground">{tr('We’re not taking new partners right now')}</h1>
+            <p className="mt-4 text-base text-muted-foreground">
+              {tr('Questions first? Email')} <a className="font-medium text-primary underline-offset-2 hover:underline" href={`mailto:${SITE.supportEmail}`}>{trn(SITE.supportEmail)}</a>.
+            </p>
+            <div id="terms" className="mt-10 scroll-mt-24 rounded-2xl border border-primary/20 bg-primary/5 p-5">
+              <h2 className="font-semibold text-foreground">{tr('Partner terms')}</h2>
+              <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-foreground">
+                {PARTNER_TERMS.map((t) => (
+                  <li key={t}>{trn(t)}</li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <SiteHeader />

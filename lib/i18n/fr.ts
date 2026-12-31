@@ -2094,6 +2094,7 @@ export const FR: Record<string, string> = {
   "Qibla {0} degrees {1}": "Qibla {0} degrés {1}",
   "Qty": "Qté",
   "Quantity": "Quantité",
+  "We’re not taking new partners right now": "Nous n’acceptons pas de nouveaux partenaires pour le moment",
   "Questions first? Email": "Des questions d’abord ? Écrivez à",
   "Questions, answered": "Vos questions, nos réponses",
   "Questions? Email": "Des questions ? Écrivez à",

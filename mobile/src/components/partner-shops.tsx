@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PARTNERS_OPEN } from '@/lib/partners-open';
 import { Badge, Chip } from '@/components/kitchen-ui';
 import { Button, Card, T } from '@/components/ui';
 import { usePartnerCountry } from '@/lib/partner-country';
@@ -83,11 +84,13 @@ export function NoPartnersHere({ what }: { what: string }) {
             {tr('See all countries')}
           </T>
         </Pressable>
-        <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://firdam.com/partners').catch(() => {})} hitSlop={8}>
+        {PARTNERS_OPEN && (
+          <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://firdam.com/partners').catch(() => {})} hitSlop={8}>
           <T size={14} weight="bold" color={colors.walnut}>
             {tr('Become a partner ↗')}
           </T>
         </Pressable>
+        )}
       </View>
     </Card>
   );

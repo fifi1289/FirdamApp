@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { BookOpenText, GraduationCap, Languages, Users } from 'lucide-react';
 
+import { PARTNERS_OPEN } from '@/lib/partners-open';
 import { AppShell } from '@/components/layout/app-shell';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent } from '@/components/ui/card';
@@ -91,13 +92,15 @@ export function LearningDashboard() {
         </Card>
       )}
 
-      <p className="mt-6 text-sm text-muted-foreground">
+      {PARTNERS_OPEN && (
+        <p className="mt-6 text-sm text-muted-foreground">
         {tr('Teach Quran, Arabic or Islamic studies?')}{' '}
         <Link href="/partners" className="font-semibold text-primary underline-offset-2 hover:underline">
           {tr('Become a Firdam learning partner')}
         </Link>
         {tr(', free for founding partners.')}
       </p>
+      )}
     </AppShell>
   );
 }

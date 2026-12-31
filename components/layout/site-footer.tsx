@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { PARTNERS_OPEN } from '@/lib/partners-open';
 import { Logo } from '@/components/brand/logo';
 import { SITE } from '@/lib/site';
 import { tr } from '@/lib/i18n';
@@ -10,7 +11,7 @@ const columns = [
     links: [
       { label: 'iPhone app (App Store)', href: SITE.appStoreUrl },
       { label: 'Android app (Google Play)', href: SITE.playStoreUrl },
-      { label: 'Become a partner', href: '/partners' },
+      ...(PARTNERS_OPEN ? [{ label: 'Become a partner', href: '/partners' }] : []),
       { label: 'Features', href: '/#features' },
       { label: 'FAQ', href: '/#faq' },
     ],

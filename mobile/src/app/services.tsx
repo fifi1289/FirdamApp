@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PARTNERS_OPEN } from '@/lib/partners-open';
 import { Chip } from '@/components/kitchen-ui';
 import { NoPartnersHere, PartnerCard, PartnerFilters, useVisiblePartners, type WorksFilter } from '@/components/partner-shops';
 import { HomeButton } from '@/components/screen';
@@ -106,12 +107,14 @@ export default function Services() {
           </>
         )}
 
-        <T size={13} color={colors.muted}>
+        {PARTNERS_OPEN && (
+          <T size={13} color={colors.muted}>
           {tr('Run a Muslim-owned business? ')}
           <T size={13} weight="bold" color={colors.walnut} accessibilityRole="link" onPress={() => Linking.openURL('https://firdam.com/partners')}>
             {tr('Become a Firdam partner ↗')}
           </T>
         </T>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

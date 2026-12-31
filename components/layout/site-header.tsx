@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 
+import { PARTNERS_OPEN } from '@/lib/partners-open';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/logo';
@@ -16,7 +17,7 @@ import { tr } from '@/lib/i18n';
 const navLinks = [
   { label: 'Features', href: '/#features' },
   { label: 'FAQ', href: '/#faq' },
-  { label: 'For shops', href: '/partners' },
+  ...(PARTNERS_OPEN ? [{ label: 'For shops', href: '/partners' }] : []),
 ];
 
 export function SiteHeader() {

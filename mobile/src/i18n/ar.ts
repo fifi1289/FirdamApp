@@ -3440,6 +3440,7 @@ export const AR: Record<string, string> = {
   "Family Quran goal": "ختمة الأسرة",
   "How many times will your family finish the Quran together?": "كم ختمة تنوي أسرتك معاً؟",
   "{0} times": "الختمات: {0}",
+  "1 time": "ختمة واحدة",
   "About {0} pages a day for each person": "نحو {0} من الصفحات يومياً لكل شخص",
   "Your family reached its goal. May Allah accept it.": "بلغت أسرتك هدفها. تقبّل الله.",
   "I read": "قرأت",

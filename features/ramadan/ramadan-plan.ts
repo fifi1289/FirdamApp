@@ -194,7 +194,7 @@ export function isBalancedSuhoor(r: RecipeRow): boolean {
 
 /** The recipes that can go in a slot, best first: the family's cuisines, then any cuisine. */
 export function ramadanPool(slot: RamadanSlot, recipes: RecipeRow[], flags: RamadanFlags, family: RamadanFamily): RecipeRow[] {
-  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d));
+  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
   const dislikes = (family.dislikes ?? []).map((d) => d.toLowerCase());
   const health = family.health ?? [];
   const safe = recipes.filter(
@@ -425,7 +425,7 @@ export type DaytimeDay = Record<DaytimeSlot, RecipeRow | null>;
 
 /** Simple dishes safe for the family (allergies, diets, health), their cuisines first. */
 export function daytimePool(slot: DaytimeSlot, recipes: RecipeRow[], family: RamadanFamily): RecipeRow[] {
-  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d));
+  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
   const dislikes = (family.dislikes ?? []).map((d) => d.toLowerCase());
   const safe = recipes.filter(
     (r) =>

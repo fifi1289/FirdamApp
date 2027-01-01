@@ -57,7 +57,7 @@ export function ramadanBrowse(
   f: BrowseFilters,
   pantry: PantryLike[] = []
 ): { r: RecipeRow; missing: string[] }[] {
-  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d));
+  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
   const dislikes = (family.dislikes ?? []).map((d) => d.toLowerCase());
   const words = (f.search ?? '').trim().toLowerCase();
   const cuisines = f.cuisine ? [f.cuisine] : family.cuisines;

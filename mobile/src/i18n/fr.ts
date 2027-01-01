@@ -3381,6 +3381,7 @@ export const FR: Record<string, string> = {
   "Family Quran goal": "Objectif Coran de la famille",
   "How many times will your family finish the Quran together?": "Combien de fois votre famille terminera-t-elle le Coran ensemble ?",
   "{0} times": "{0} fois",
+  "1 time": "1 fois",
   "About {0} pages a day for each person": "Environ {0} pages par jour et par personne",
   "Your family reached its goal. May Allah accept it.": "Votre famille a atteint son objectif. Qu’Allah l’accepte.",
   "I read": "J’ai lu",

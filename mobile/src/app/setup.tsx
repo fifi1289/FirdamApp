@@ -111,7 +111,7 @@ export default function Setup() {
               {tr('Assalamu alaikum{0}', [firstName ? `, ${firstName}` : ''])}
             </T>
             <T size={15.5} color={colors.muted} style={{ lineHeight: 22 }}>
-              {tr('Let’s set up Firdam for your family. It takes a minute. First, where are you? We use it for prayer times, the Qibla and halal places near you.')}
+              {tr('Let’s set up Firdam for your family. It takes a minute. First, where are you? We use it for prayer times and the Qibla.')}
             </T>
             {settings?.place ? (
               <Card style={{ gap: 8 }}>
@@ -169,7 +169,7 @@ export default function Setup() {
               {tr('You’re all set')}
             </T>
             <T size={15.5} color={colors.muted} style={{ lineHeight: 22 }}>
-              {tr('Everything Firdam does is on the Home ring: prayer and Qibla, Quran & duas, learning, fasting, your family calendar, services, halal places, meal plans, recipes, shopping, pantry and finance. Tap any circle to open it, and “Home” to come back.')}
+              {tr('Everything Firdam does is on the Home ring: prayer and Qibla, Ramadan, fasting, zakat, meal plans, recipes, shopping, pantry, family and learning. Tap any circle to open it, and “Home” to come back.')}
             </T>
             <Card style={{ gap: 6, backgroundColor: colors.sageTint, borderColor: '#CFE0C6' }}>
               <T weight="bold" color={colors.sageDark}>

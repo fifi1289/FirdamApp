@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     template: '%s · Firdam',
   },
   description:
-    'Firdam is the digital home for Muslim families: halal places near you, halal meal planning, prayer times, Ramadan, Quran and duas, family calendar, groceries and budget — in one calm, trusted app.',
+    'Firdam is the digital home for Muslim families: halal recipes and meal planning, Ramadan, shopping list and pantry, prayer times, fasting and zakat — in one calm app.',
   applicationName: 'Firdam',
   itunes: { appId: SITE.appStoreId },
   // Firdam translates itself (English, French, Arabic): stop browsers from re-translating pages.
@@ -35,14 +35,14 @@ export const metadata: Metadata = {
   keywords: [
     'Firdam',
     'Muslim family app',
-    'halal food near me',
+    'halal recipes',
     'halal meal planner',
     'prayer times',
     'Ramadan planner',
-    'Quran',
-    'duas',
+    'iftar recipes',
+    'suhoor',
     'zakat calculator',
-    'family organizer',
+    'shopping list',
   ],
   authors: [{ name: 'Firdam' }],
   creator: 'Firdam',
@@ -64,7 +64,7 @@ export const metadata: Metadata = {
     siteName: 'Firdam',
     title: 'Firdam — One Home for Your Muslim Life',
     description:
-      'Halal places, halal meals, prayer times, Ramadan, Quran and family life — together in one calm, trusted app for Muslim families.',
+      'Halal meals, Ramadan, shopping, prayer times and family life — together in one calm app for Muslim families.',
     images: [
       {
         url: '/images/logo.png',
@@ -78,7 +78,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Firdam — One Home for Your Muslim Life',
     description:
-      'Halal places, halal meals, prayer times, Ramadan, Quran and family life — in one app for Muslim families.',
+      'Halal meals, Ramadan, shopping, prayer times and family life — in one app for Muslim families.',
     images: ['/images/logo.png'],
   },
 };

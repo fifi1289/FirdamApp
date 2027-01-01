@@ -1,43 +1,43 @@
 import {
-  BadgeCheck,
-  Bell,
+  CalendarDays,
+  ChefHat,
   Compass,
-  HandHeart,
   ShieldCheck,
-  Users,
+  ShoppingCart,
+  Sunrise,
 } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 
 const features = [
   {
-    icon: BadgeCheck,
-    title: 'Halal you can trust',
+    icon: ChefHat,
+    title: 'Meals for the whole family',
     description:
-      'Halal places come from OpenStreetMap and from families like yours, with ratings, certification and “confirmed halal” checks — at home or abroad.',
+      'Halal recipes from around the Muslim world and a meal plan that follows your family’s tastes and allergies.',
+  },
+  {
+    icon: CalendarDays,
+    title: 'Ramadan, week by week',
+    description:
+      'Choose your suhoor and iftar dishes, plan one week at a time, prepare for iftar guests and follow your Quran goal.',
+  },
+  {
+    icon: ShoppingCart,
+    title: 'One shopping list',
+    description:
+      'The ingredients from your plan go to your list, and the pantry shows what you already have at home.',
   },
   {
     icon: Compass,
-    title: 'Faith, woven into the day',
+    title: 'Prayer and Qibla',
     description:
-      'Accurate prayer times for your calculation method, the Qibla, Jumu’ah reminders, Ramadan timetables and duas for every moment.',
+      'Daily prayer times for your calculation method, a monthly timetable and the Qibla direction.',
   },
   {
-    icon: Users,
-    title: 'Built for the whole family',
+    icon: Sunrise,
+    title: 'Fasting and zakat',
     description:
-      'Family profiles, a shared calendar with Eid, Aqiqah and Nikah, household tasks and meal plans that feed the whole home.',
-  },
-  {
-    icon: HandHeart,
-    title: 'Money with barakah',
-    description:
-      'Budget with intention, save for Hajj and Eid, track your sadaqah and work out your zakat with a clear, simple calculator.',
-  },
-  {
-    icon: Bell,
-    title: 'Gentle reminders',
-    description:
-      'Optional reminders before each prayer and before family events — helpful, never noisy.',
+      'See the Sunnah fasts coming up, count the fasts to make up, and work out your zakat step by step.',
   },
   {
     icon: ShieldCheck,

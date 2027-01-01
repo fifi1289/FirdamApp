@@ -5218,4 +5218,5 @@ export const AR: Record<string, string> = {
   "Prayer times, Qibla, Ramadan and a family kitchen that plans halal meals around what you have.": "مواقيت الصلاة والقبلة ورمضان ومطبخ عائلي يخطط وجبات حلال مما لديك.",
   "Everything Firdam does is on the Home ring: prayer and Qibla, Ramadan, fasting, zakat, meal plans, recipes, shopping, pantry, family and learning. Tap any circle to open it, and “Home” to come back.": "كل ما في فردام على حلقة الصفحة الرئيسية: الصلاة والقبلة، ورمضان، والصيام، والزكاة، وخطة الوجبات، والوصفات، والتسوق، ومخزن المطبخ، والعائلة، والتعلّم. المس أي دائرة لفتحها، و«الرئيسية» للعودة.",
   "Let’s set up Firdam for your family. It takes a minute. First, where are you? We use it for prayer times and the Qibla.": "لنجهّز فردام لعائلتك. يستغرق دقيقة. أولًا، أين أنت؟ نستخدم ذلك لأوقات الصلاة والقبلة.",
+  'Around {0}, depending on the moon sighting. Your Ramadan day appears here from the first day.': 'حوالي {0} بحسب رؤية الهلال. يظهر يومك الرمضاني هنا ابتداءً من اليوم الأول.',
 };

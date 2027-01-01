@@ -5136,4 +5136,5 @@ export const FR: Record<string, string> = {
   "Prayer times, Qibla, Ramadan and a family kitchen that plans halal meals around what you have.": "Heures de prière, Qibla, Ramadan et une cuisine familiale qui prépare des menus halal selon ce que vous avez.",
   "Everything Firdam does is on the Home ring: prayer and Qibla, Ramadan, fasting, zakat, meal plans, recipes, shopping, pantry, family and learning. Tap any circle to open it, and “Home” to come back.": "Tout Firdam se trouve sur l’anneau de l’Accueil : prière et Qibla, Ramadan, jeûne, zakat, menus, recettes, courses, garde-manger, famille et apprentissage. Touchez un cercle pour l’ouvrir, puis « Accueil » pour revenir.",
   "Let’s set up Firdam for your family. It takes a minute. First, where are you? We use it for prayer times and the Qibla.": "Configurons Firdam pour votre famille. Cela prend une minute. D’abord, où êtes-vous ? Nous l’utilisons pour les heures de prière et la Qibla.",
+  'Around {0}, depending on the moon sighting. Your Ramadan day appears here from the first day.': 'Vers le {0}, selon l’observation de la lune. Votre journée de Ramadan s’affichera ici dès le premier jour.',
 };

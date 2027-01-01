@@ -200,7 +200,21 @@ export function isBalancedSuhoor(r: RecipeRow): boolean {
 }
 
 /** The recipes that can go in a slot, best first: the family's cuisines, then any cuisine. */
+// Sorting the whole library takes a moment on a phone, so each list is worked out once for a
+// family's answers. Keyed on the family object: keep it the same while only dishes change.
+const poolCache = new WeakMap<RamadanFamily, Map<RamadanSlot, { recipes: RecipeRow[]; flags: RamadanFlags; pool: RecipeRow[] }>>();
+
 export function ramadanPool(slot: RamadanSlot, recipes: RecipeRow[], flags: RamadanFlags, family: RamadanFamily): RecipeRow[] {
+  let mine = poolCache.get(family);
+  if (!mine) poolCache.set(family, (mine = new Map()));
+  const kept = mine.get(slot);
+  if (kept && kept.recipes === recipes && kept.flags === flags) return kept.pool;
+  const pool = buildPool(slot, recipes, flags, family);
+  mine.set(slot, { recipes, flags, pool });
+  return pool;
+}
+
+function buildPool(slot: RamadanSlot, recipes: RecipeRow[], flags: RamadanFlags, family: RamadanFamily): RecipeRow[] {
   const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
   const dislikes = (family.dislikes ?? []).map((d) => d.toLowerCase());
   const health = family.health ?? [];

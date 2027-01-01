@@ -160,6 +160,11 @@ export function weekGroups(week: BusyTime[][]): { kind: BusyKind; from: string; 
 }
 
 /** A first week from the quick answer (home from 5 pm → work until 5 on weekdays), to adjust. */
+/** Home by mid-afternoon: there is time for a pot to simmer before maghrib. */
+export function cooksFromAfternoon(s: Pick<RamadanSettings, 'homeFrom'>): boolean {
+  return s.homeFrom === 'allday' || s.homeFrom === 'noon' || s.homeFrom === 'three';
+}
+
 export function startingWeek(s: Pick<RamadanSettings, 'homeFrom'>): BusyTime[][] {
   const home = HOME_START[s.homeFrom];
   const until = home === null ? null : `${String(Math.floor(home / 60)).padStart(2, '0')}:${String(home % 60).padStart(2, '0')}`;

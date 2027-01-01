@@ -240,6 +240,13 @@ function WeekEditor({ week, onChange }: { week: BusyTime[][]; onChange: (w: Busy
 }
 
 
+/** Shown first in the setup: the Gulf, Egypt, Jordan and North Africa. Every other cuisine follows, and search finds any. */
+const FIRST_CUISINES = ['Saudi', 'Egyptian', 'Emirati', 'Jordanian', 'Kuwaiti', 'Moroccan', 'Qatari', 'Algerian', 'Omani', 'Tunisian', 'Bahraini'];
+const firstRank = (name: string) => {
+  const i = FIRST_CUISINES.indexOf(name);
+  return i < 0 ? FIRST_CUISINES.length : i;
+};
+
 /** The cuisines that have Ramadan dishes, most dishes first, each with one of its photos. */
 export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: string | null; count: number }[] {
   const by = new Map<string, { photo: string | null; count: number }>();
@@ -253,7 +260,7 @@ export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: st
   }
   return Array.from(by, ([name, e]) => ({ name, ...e }))
     .filter((c) => c.count >= 5)
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => firstRank(a.name) - firstRank(b.name) || b.count - a.count);
 }
 /** "Set up your Ramadan": every answer is a tap on a picture. */
 export function RamadanSetupForm({

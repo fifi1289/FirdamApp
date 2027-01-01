@@ -47,7 +47,7 @@ export function FamilyQuranCard({ year, day, started }: { year: number; day: num
           </T>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {KHATMA_CHOICES.map((k) => (
-              <Button key={k} label={tr('{0} times', [k])} variant="secondary" disabled={busy} style={{ flex: 1 }} onPress={() => run(() => setQuranGoal(supabase, year, k))} />
+              <Button key={k} label={k === 1 ? tr('1 time') : tr('{0} times', [k])} variant="secondary" disabled={busy} style={{ flex: 1 }} onPress={() => run(() => setQuranGoal(supabase, year, k))} />
             ))}
           </View>
         </>

@@ -31,7 +31,7 @@ const SOGGY = /\b(fried|fritters?|tempura|crispy|pakoras?|bhaji|chips|fries)\b/i
 /** Dishes to bring, best first: made ahead, quick, in the family's cuisines. */
 export function bringPool(kind: BringKind, recipes: RecipeRow[], flags: RamadanFlags, family: { allergies: string[]; diets: string[]; cuisines: string[] }): RecipeRow[] {
   if (kind === 'buy') return [];
-  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d));
+  const hard = family.diets.filter((d) => !SOFT_DIETS.includes(d.toLowerCase()));
   const safe = recipes.filter((r) => recipeSuits(r, family.allergies, hard) && !SOUP.test(r.name) && !SOGGY.test(r.name) && minutesOf(r) > 0);
   const pool =
     kind === 'dessert'

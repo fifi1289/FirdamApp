@@ -46,7 +46,7 @@ export function FamilyQuranCard({ year, day, started }: { year: number; day: num
             <div className="flex gap-2">
               {KHATMA_CHOICES.map((k) => (
                 <Button key={k} variant="outline" className="flex-1" disabled={busy} onClick={() => run(() => setQuranGoal(supabase, year, k))}>
-                  {tr('{0} times', [k])}
+                  {k === 1 ? tr('1 time') : tr('{0} times', [k])}
                 </Button>
               ))}
             </div>

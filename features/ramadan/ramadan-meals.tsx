@@ -47,6 +47,7 @@ import {
   COURSE_ICON,
   DEFAULT_RAMADAN,
   freezerBatches,
+  cooksFromAfternoon,
   ramadanDayMinutes,
   ramadanFreezerDays,
   ramadanFreezerMains,
@@ -218,6 +219,7 @@ export function RamadanMeals() {
       health: settings.health,
       balancedSuhoor: settings.balancedSuhoor,
       budget: settings.kitchenMinutes,
+      longSimmer: cooksFromAfternoon(settings),
       portions: ramadanPortions(settings),
       freshSuhoor: settings.cookTimes.includes('suhoor'),
       dayBudget: ramadanDayMinutes(settings, dates, (d) => {

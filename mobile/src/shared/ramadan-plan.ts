@@ -58,7 +58,14 @@ export interface RamadanFamily {
   freezerMains?: number;
   /** Evenings are free for a little prep: a dish counts only what is left to do on the day. */
   eveningPrep?: boolean;
+  /** Someone is home by mid-afternoon, so a pot can simmer for hours (machboos, harees). */
+  longSimmer?: boolean;
 }
+
+/** A slow classic: little to do by hand, long on the stove. */
+const SLOW_HANDS_ON = 35;
+const SLOW_TOTAL = 180;
+const isSlowClassic = (r: RecipeRow) => (r.prep_time_minutes ?? 0) > 0 && r.prep_time_minutes! <= SLOW_HANDS_ON && minutesOf(r) <= SLOW_TOTAL;
 
 /** Most of the evening before that goes on getting tomorrow's iftar ready. */
 export const EVENING_PREP_MAX = 45;
@@ -215,7 +222,7 @@ export function ramadanPool(slot: RamadanSlot, recipes: RecipeRow[], flags: Rama
     pool = safe.filter((r) => !isSoup(r) && (['starter', 'salad'].includes(typeOf(r)) || ramadanCategory(r, flags) === 'salads' || (typeOf(r) === 'snack' && flags.iftar.has(r.id))) && minutesOf(r) <= 60);
   } else if (slot === 'main') {
     // Not salads and dips (zaalouk, tabbouleh): they belong with the starters.
-    pool = safe.filter((r) => flags.iftar.has(r.id) && ['lunch', 'dinner'].includes(typeOf(r)) && !isSoup(r) && ramadanCategory(r, flags) !== 'salads' && minutesOf(r) <= 75);
+    pool = safe.filter((r) => flags.iftar.has(r.id) && ['lunch', 'dinner'].includes(typeOf(r)) && !isSoup(r) && ramadanCategory(r, flags) !== 'salads' && (minutesOf(r) <= 75 || (!!family.longSimmer && isSlowClassic(r))));
   } else {
     pool = safe.filter((r) => typeOf(r) === 'dessert');
     // Lightest first for a family with diabetes.

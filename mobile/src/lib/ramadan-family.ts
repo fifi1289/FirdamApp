@@ -1,7 +1,7 @@
 import type { timesFor } from '@/lib/prayer';
 import type { KitchenState } from '@/lib/kitchen-store';
 import { householdAllergies, type RamadanShare } from '@/shared/ramadan-share';
-import { ramadanDayMinutes, ramadanFreezerDays, ramadanFreezerMains, ramadanPortions, type RamadanSettings } from '@/shared/ramadan-setup';
+import { cooksFromAfternoon, ramadanDayMinutes, ramadanFreezerDays, ramadanFreezerMains, ramadanPortions, type RamadanSettings } from '@/shared/ramadan-setup';
 
 export const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
@@ -18,6 +18,7 @@ export function ramadanFamily(settings: RamadanSettings, prefs: KitchenState['pr
       health: settings.health,
       balancedSuhoor: settings.balancedSuhoor,
       budget: settings.kitchenMinutes,
+      longSimmer: cooksFromAfternoon(settings),
       portions: ramadanPortions(settings),
       freshSuhoor: settings.cookTimes.includes('suhoor'),
       dayBudget: ramadanDayMinutes(settings, dates, (d) => {

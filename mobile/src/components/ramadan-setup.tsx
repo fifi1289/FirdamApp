@@ -68,6 +68,13 @@ export function useRamadanSettings() {
   return { settings, save };
 }
 
+/** Shown first in the setup: the Gulf, Egypt, Jordan and North Africa. Every other cuisine follows, and search finds any. */
+const FIRST_CUISINES = ['Saudi', 'Egyptian', 'Emirati', 'Jordanian', 'Kuwaiti', 'Moroccan', 'Qatari', 'Algerian', 'Omani', 'Tunisian', 'Bahraini'];
+const firstRank = (name: string) => {
+  const i = FIRST_CUISINES.indexOf(name);
+  return i < 0 ? FIRST_CUISINES.length : i;
+};
+
 /** The cuisines that have Ramadan dishes, most dishes first, each with one of its photos. */
 export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: string | null }[] {
   const by = new Map<string, { photo: string | null; count: number }>();
@@ -81,7 +88,7 @@ export function ramadanCuisines(recipes: RecipeRow[]): { name: string; photo: st
   }
   return Array.from(by, ([name, e]) => ({ name, ...e }))
     .filter((c) => c.count >= 5)
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => firstRank(a.name) - firstRank(b.name) || b.count - a.count);
 }
 
 const minutesText = (m: number) => (m < 60 ? tr('{0} min', [m]) : m === 60 ? tr('1 hour') : m === 90 ? tr('1½ hours') : tr('2 hours'));
@@ -382,7 +389,7 @@ export function RamadanSetupForm({
           options={cuisines.map((c) => ({ key: c.name }))}
           picked={s.cuisines}
           onToggle={(name) => set('cuisines', toggle(s.cuisines, name))}
-          suggest={8}
+          suggest={11}
           listStyle={styles.grid}
           first={<Tile on={!s.cuisines.length} onPress={() => set('cuisines', [])} icon="sun" label={tr('Surprise me')} />}
           renderItem={(o, on, flip) => <Tile on={on} onPress={flip} photo={photos.get(o.key) ?? null} label={tr(o.key)} />}

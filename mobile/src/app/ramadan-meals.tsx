@@ -68,6 +68,8 @@ const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 /** Has Ramadan begun (the family's own date)? */
 const isStarted = (start: string) => new Date() >= new Date(`${start}T00:00:00`);
 
+/** Whole days from today to a date. */
+const daysUntil = (iso: string) => Math.round((new Date(`${iso}T12:00:00`).getTime() - new Date().setHours(12, 0, 0, 0)) / 86_400_000);
 const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Iftar and suhoor for the whole of Ramadan, laid out like Kitchen: the plan, the recipes, and shopping. */
@@ -144,9 +146,11 @@ export default function RamadanMeals() {
     return m;
   }, [dates, prayer]);
   const swaps: RamadanSwaps = settings.swaps;
+  // Everything but the chosen dishes: choosing one must answer at once.
+  const answersKey = JSON.stringify({ ...settings, swaps: undefined });
   const family = useMemo(
     () => ramadanFamily(settings, k.prefs, share ?? null, dates, timesByDate),
-    [k.prefs, settings, dates, timesByDate, share]
+    [k.prefs, answersKey, dates, timesByDate, share]
   );
   const cuisineList = useMemo(() => (recipes && flags ? ramadanCuisines(recipes.filter((r) => flags.iftar.has(r.id) || flags.suhoor.has(r.id))) : []), [recipes, flags]);
   const ready = !!(recipes && flags && seed && ramadan && saved !== undefined && answered !== null);
@@ -158,17 +162,11 @@ export default function RamadanMeals() {
     [ready, inSetup, recipes, flags, family, dates, seed, share, ramadan, swaps, settings.courses]
   );
   const weeks = ramadanWeeks(plan);
-  const hasDishes = plan.some((d) => RAMADAN_SLOTS.some(({ key }) => d[key]));
-  const pools = useMemo(() => {
-    if (!recipes || !flags || !hasDishes) return null;
-    const p = {} as Record<RamadanSlot, RecipeRow[]>;
-    for (const { key } of RAMADAN_SLOTS) p[key] = ramadanPool(key, recipes, flags, family);
-    return p;
-  }, [recipes, flags, family, hasDishes]);
+  const poolFor = (slot: RamadanSlot) => (recipes && flags ? ramadanPool(slot, recipes, flags, family) : []);
 
   const swap = (day: number, slot: RamadanSlot) => {
-    if (!pools || !ramadan) return;
-    const next = ramadanSwap(plan, day, slot, pools[slot]);
+    if (!recipes || !flags || !ramadan) return;
+    const next = ramadanSwap(plan, day, slot, poolFor(slot));
     if (!next) return;
     const updated = { ...swaps, [`${day}:${slot}`]: next.id };
     save({ ...settings, swaps: updated }).catch((e: Error) => showAlert(tr('Could not save'), e.message));
@@ -252,15 +250,15 @@ export default function RamadanMeals() {
   // For a tired day: the quickest safe main (the pool already respects allergies and diets).
   const quickMain = useMemo(() => {
     const main = today?.main;
-    if (!today || !main || !pools || today.frozen || today.again.main || minutesOf(main) <= 30) return null;
-    const quick = [...pools.main].filter((r) => r.id !== main.id && minutesOf(r) > 0 && minutesOf(r) <= 30).sort((a, b) => minutesOf(a) - minutesOf(b))[0];
+    if (!today || !main || !recipes || !flags || today.frozen || today.again.main || minutesOf(main) <= 30) return null;
+    const quick = [...ramadanPool('main', recipes, flags, family)].filter((r) => r.id !== main.id && minutesOf(r) > 0 && minutesOf(r) <= 30).sort((a, b) => minutesOf(a) - minutesOf(b))[0];
     if (!quick) return null;
     return {
       name: quick.name,
       minutes: minutesOf(quick),
       use: () => save({ ...settings, swaps: { ...swaps, [`${today.day}:main`]: quick.id } }).catch((e: Error) => showAlert(tr('Could not save'), e.message)),
     };
-  }, [today, pools, settings, swaps, save]);
+  }, [today, recipes, flags, family, settings, swaps, save]);
 
   const addWeek = async (w: number) => {
     const days = weeks[w];
@@ -364,6 +362,22 @@ export default function RamadanMeals() {
                   {tr('Loading…')}
                 </T>
               </View>
+            ) : shownTab === 'today' && preview && today ? (
+              // Before Ramadan there is no day to follow yet: a countdown, and what can be prepared now.
+              <>
+                <Card style={{ gap: 10 }}>
+                  <T size={24} weight="extrabold">
+                    {tr('Days until Ramadan: {0}', [daysUntil(today.date)])}
+                  </T>
+                  <T size={14} color={colors.muted}>
+                    {tr('Around {0}, depending on the moon sighting. Your Ramadan day appears here from the first day.', [dayLabel(today.date)])}
+                  </T>
+                  <Button label={tr('Choose recipes')} onPress={() => setTab('recipes')} />
+                  <Button label={tr('Plan my week')} variant="secondary" onPress={() => setTab('plan')} />
+                </Card>
+                {ramadan ? <FamilyQuranCard year={ramadan.year} day={today.day} started={false} /> : null}
+                <RamadanShareCard />
+              </>
             ) : shownTab === 'today' ? (
               <>
                 {today ? (

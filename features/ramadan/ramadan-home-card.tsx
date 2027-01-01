@@ -26,8 +26,8 @@ export function RamadanHomeCard({ now }: { now: Date }) {
         <Link href="/dashboard/quran" className="flex-1 rounded-2xl border border-primary-foreground/40 py-2.5 text-center text-sm font-bold">
           {tr('Quran & duas')}
         </Link>
-        <Link href="/dashboard/ramadan/meals?tab=recipes" className="flex-1 rounded-2xl border border-primary-foreground/40 py-2.5 text-center text-sm font-bold">
-          {tr('Recipes')}
+        <Link href="/dashboard/ramadan/shopping" className="flex-1 rounded-2xl border border-primary-foreground/40 py-2.5 text-center text-sm font-bold">
+          {tr('Ramadan shopping')}
         </Link>
       </span>
     </div>

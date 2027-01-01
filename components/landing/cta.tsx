@@ -16,7 +16,7 @@ export function CTA() {
             {tr('One home for your Muslim life.')}
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground md:text-lg">
-            {tr('Join Firdam today — halal living, faith and family, organised in one trusted place.')}
+            {tr('Join Firdam today — meals, Ramadan, prayer and family in one calm place.')}
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild size="lg">

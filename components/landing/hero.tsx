@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Check, Clock, MapPin } from 'lucide-react';
+import { ArrowRight, Check, Clock, MoonStar } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { AppStoreButton, SHOW_APP_STORE } from '@/components/landing/app-store-button';
@@ -15,10 +15,11 @@ const PREVIEW_PRAYERS = [
   { name: 'Isha', time: '8:08' },
 ];
 
-const PREVIEW_PLACES = [
-  { name: 'Al-Noor Halal Meats', type: 'Butcher', distance: '0.8 km', tone: 'bg-destructive' },
-  { name: 'Barakah Grocery', type: 'Grocery', distance: '1.2 km', tone: 'bg-brand-sage' },
-  { name: 'Sahara Grill', type: 'Restaurant', distance: '1.9 km', tone: 'bg-primary' },
+const PREVIEW_IFTAR = [
+  { slot: 'Suhoor', dish: 'Overnight oats with dates' },
+  { slot: 'Soup', dish: 'Lentil soup' },
+  { slot: 'Main dish', dish: 'Chicken kabsa' },
+  { slot: 'Dessert', dish: 'Umm Ali' },
 ];
 
 export function Hero() {
@@ -46,7 +47,7 @@ export function Hero() {
           </h1>
 
           <p className="mx-auto mt-6 max-w-xl text-balance text-base text-muted-foreground md:text-lg">
-            {tr('Find halal food wherever you live or travel, plan halal meals for the family, never miss a prayer, and prepare for Ramadan — all in one calm, trusted app.')}
+            {tr('Plan your family’s meals and your Ramadan, keep one shopping list and see every prayer time — all in one calm app.')}
           </p>
 
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -84,7 +85,7 @@ export function Hero() {
                 <p className="text-xs uppercase tracking-wider text-brand-linen/70">{tr('Next prayer')}</p>
                 <p className="mt-1 font-display text-3xl font-bold">{tr('Asr')}</p>
                 <p className="flex items-center gap-1.5 text-sm text-brand-linen/80">
-                  <Clock className="h-4 w-4 text-brand-gold" /> {tr('in 1h 12m · 14 Rabi\' al-Thani 1448')}
+                  <Clock className="h-4 w-4 text-brand-gold" /> {tr('in 1h 12m')}
                 </p>
                 <div className="mt-5 grid grid-cols-5 gap-1.5 text-center">
                   {PREVIEW_PRAYERS.map((p) => (
@@ -100,17 +101,13 @@ export function Hero() {
               </div>
               <div className="rounded-2xl border border-border/70 bg-card p-4">
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <MapPin className="h-4 w-4 text-primary" /> {tr('Halal near you')}
+                  <MoonStar className="h-4 w-4 text-primary" /> {tr('A Ramadan day, planned')}
                 </p>
                 <ul className="mt-3 space-y-2">
-                  {PREVIEW_PLACES.map((p) => (
-                    <li key={p.name} className="flex items-center gap-3 rounded-xl border border-border/60 p-2.5">
-                      <span className={`h-2.5 w-2.5 rounded-full ${p.tone}`} />
-                      <span className="flex-1">
-                        <span className="block text-sm font-medium text-foreground">{trn(p.name)}</span>
-                        <span className="text-xs text-muted-foreground">{trn(p.type)} {tr('· Halal certified')}</span>
-                      </span>
-                      <span className="text-xs tabular-nums text-muted-foreground">{trn(p.distance)}</span>
+                  {PREVIEW_IFTAR.map((d) => (
+                    <li key={d.slot} className="flex items-center gap-3 rounded-xl border border-border/60 p-2.5">
+                      <span className="flex-1 text-sm font-medium text-foreground">{trn(d.dish)}</span>
+                      <span className="text-xs text-muted-foreground">{trn(d.slot)}</span>
                     </li>
                   ))}
                 </ul>

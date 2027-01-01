@@ -14,15 +14,11 @@ import { tr, trn } from '@/lib/i18n';
 const faqs = [
   {
     q: 'What is Firdam?',
-    a: 'Firdam is a digital home for Muslim families. It brings halal places, halal meal planning, groceries, prayer times, Ramadan, Quran and duas, your family calendar and your budget together in one calm, trusted app — instead of a dozen disconnected ones.',
-  },
-  {
-    q: 'How do you know a place is halal?',
-    a: 'Places come from OpenStreetMap, where contributors tag halal shops and restaurants, and from Firdam members who add places they know. Members rate places, note their certification and confirm whether they found them halal. Always ask to see a current certificate when in doubt.',
+    a: 'Firdam is a digital home for Muslim families. It brings recipes, meal planning, Ramadan, your shopping list and pantry, prayer times, fasting and zakat together in one calm app.',
   },
   {
     q: 'Does it work outside my home country?',
-    a: 'Yes. Halal Places, prayer times and the Qibla work anywhere in the world — search your travel destination to plan ahead.',
+    a: 'Yes. Prayer times and the Qibla work anywhere in the world, and the recipes come from many Muslim countries.',
   },
   {
     q: 'Which prayer time calculation methods are supported?',
@@ -34,7 +30,7 @@ const faqs = [
   },
   {
     q: 'Which devices does Firdam work on?',
-    a: 'Firdam is a responsive web app that works in any modern browser on phone, tablet or computer.',
+    a: 'Firdam is on iPhone and Android, and also works in any modern web browser.',
   },
 ];
 

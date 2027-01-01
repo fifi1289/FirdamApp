@@ -3419,6 +3419,8 @@ export const FR: Record<string, string> = {
   "shots": "doses",
   "package": "paquet",
   "scoops": "boules",
+  "Time for suhoor": "C’est l’heure du Suhour",
+  "Fajr is at {0}.": "Le Fajr est à {0}.",
   "Plan your family’s meals and your Ramadan, keep one shopping list and see every prayer time — all in one calm app.": "Planifiez les repas de la famille et votre Ramadan, gardez une seule liste de courses et consultez chaque heure de prière — dans une seule appli apaisante.",
   "in 1h 12m": "dans 1 h 12 min",
   "A Ramadan day, planned": "Une journée de Ramadan, planifiée",

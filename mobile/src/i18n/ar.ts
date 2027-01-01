@@ -3478,6 +3478,8 @@ export const AR: Record<string, string> = {
   "shots": "جرعات",
   "package": "عبوة",
   "scoops": "مغارف",
+  "Time for suhoor": "حان وقت السحور",
+  "Fajr is at {0}.": "الفجر على الساعة {0}.",
   "Plan your family’s meals and your Ramadan, keep one shopping list and see every prayer time — all in one calm app.": "خطّط وجبات العائلة ورمضانك، واحتفظ بقائمة تسوق واحدة، واطّلع على كل مواقيت الصلاة — في تطبيق واحد هادئ.",
   "in 1h 12m": "بعد ساعة و12 دقيقة",
   "A Ramadan day, planned": "يوم من رمضان جاهز",

@@ -9,6 +9,7 @@ import { loadPrayerSettings, usePrayerSettings } from '@/lib/prayer';
 import { isWeeklyPlanTap, scheduleWeeklyPlanReminder } from '@/lib/weekly-plan-alert';
 import { isKitchenReminderTap } from '@/lib/kitchen-reminders';
 import { refreshKitchenReminders } from '@/lib/today';
+import { isRamadanReminderTap, refreshRamadanReminders } from '@/lib/ramadan-reminders';
 import { isExpiryTap } from '@/lib/expiry-alerts';
 import { refreshRecipeTranslations } from '@/lib/recipe-i18n';
 import { colors } from '@/theme';
@@ -78,6 +79,33 @@ function useWeeklyPlanReminder() {
   }, []);
 }
 
+/** Ramadan reminders (suhoor wake-up, cooking jobs): refreshed on open, on return and when the location changes. */
+function useRamadanReminders() {
+  const { settings } = usePrayerSettings();
+  useEffect(() => {
+    // A moment later, so the app opens first.
+    const timer = setTimeout(() => refreshRamadanReminders().catch(() => {}), 3000);
+    return () => clearTimeout(timer);
+  }, [settings]);
+  useEffect(() => {
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshRamadanReminders().catch(() => {});
+    });
+    Notifications.getLastNotificationResponseAsync()
+      .then((r) => {
+        if (isRamadanReminderTap(r)) router.push('/ramadan-meals');
+      })
+      .catch(() => {});
+    const tap = Notifications.addNotificationResponseReceivedListener((r) => {
+      if (isRamadanReminderTap(r)) router.push('/ramadan-meals');
+    });
+    return () => {
+      app.remove();
+      tap.remove();
+    };
+  }, []);
+}
+
 /** Home (the ring) is always the screen underneath. */
 export const unstable_settings = { initialRouteName: 'index' };
 
@@ -86,6 +114,7 @@ export const unstable_settings = { initialRouteName: 'index' };
  * button (or a swipe back) returns to the ring. No bottom tab bar.
  */
 export default function FeaturesLayout() {
+  useRamadanReminders();
   useEffect(() => {
     refreshRecipeTranslations().catch(() => {});
   }, []);

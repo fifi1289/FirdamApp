@@ -51,6 +51,8 @@ const KEYWORDS: [PantryCategory, string[]][] = [
 
 export function guessCategory(name: string): PantryCategory {
   const n = name.toLowerCase();
+  // Eggplant is a vegetable, not an egg.
+  if (/eggplant|aubergine/.test(n) && !/canned|tinned|frozen|sauce|dip/.test(n)) return 'Vegetables';
   for (const [category, words] of KEYWORDS) {
     if (words.some((w) => n.includes(w))) return category;
   }

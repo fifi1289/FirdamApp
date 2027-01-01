@@ -6,7 +6,7 @@
 import type { MealIngredient } from '@/features/meals/meal-plan-generator';
 import type { PantryItem } from '@/types/database';
 import { checkNeeds, Ledger, type Line, type Need, type PantryLike } from '@/lib/pantry/engine';
-import { formatAmount } from '@/lib/pantry/units';
+import { formatAmount, ingredientKey } from '@/lib/pantry/units';
 import { tr } from '@/lib/i18n';
 
 export type IngredientStatus = 'available' | 'low' | 'missing';
@@ -155,7 +155,8 @@ export function getPlanPantrySummary(
           complete = false;
           const s = line.shortfall;
           const ing = meal.ingredients[idx]!;
-          const key = `${ing.name.toLowerCase()}|${s?.unit ?? ''}`;
+          // One line for one food: "Onion", "onions" and "fresh onion" are the same thing to buy.
+          const key = `${ingredientKey(ing.name) || ing.name.toLowerCase()}|${s?.unit ?? ''}`;
           const prev = missingMap.get(key);
           if (prev) {
             prev.missingQuantity = +(prev.missingQuantity + (s?.quantity ?? 0)).toFixed(2);
@@ -177,6 +178,12 @@ export function getPlanPantrySummary(
       });
       if (complete && meal.ingredients.length > 0) completableMeals++;
     }
+  }
+
+  // A line with no amount ("parsley") adds nothing next to one that has it ("parsley, 20 g").
+  const measured = new Set(Array.from(missingMap).filter(([, m]) => m.missingQuantity > 0).map(([k]) => k.split('|')[0]));
+  for (const [k, m] of Array.from(missingMap)) {
+    if (m.missingQuantity <= 0 && measured.has(k.split('|')[0])) missingMap.delete(k);
   }
 
   return {

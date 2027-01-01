@@ -3478,4 +3478,6 @@ export const AR: Record<string, string> = {
   "shots": "جرعات",
   "package": "عبوة",
   "scoops": "مغارف",
+  "Time for suhoor": "حان وقت السحور",
+  "Fajr is at {0}.": "الفجر على الساعة {0}.",
 };

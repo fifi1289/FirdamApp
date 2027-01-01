@@ -3419,4 +3419,6 @@ export const FR: Record<string, string> = {
   "shots": "doses",
   "package": "paquet",
   "scoops": "boules",
+  "Time for suhoor": "C’est l’heure du Suhour",
+  "Fajr is at {0}.": "Le Fajr est à {0}.",
 };

@@ -41,9 +41,6 @@ import {
   DEFAULT_RAMADAN,
   dayPortions,
   freezerBatches,
-  ramadanDayMinutes,
-  ramadanFreezerDays,
-  ramadanFreezerMains,
   ramadanJobs,
   ramadanPortions,
   suhoorPortions,
@@ -57,15 +54,16 @@ import { RamadanDayCard } from '@/components/ramadan-day-card';
 import { RamadanDayEaters } from '@/components/ramadan-day-eaters';
 import { RamadanShareCard } from '@/components/ramadan-share-card';
 import { RamadanNightsCard } from '@/components/ramadan-nights-card';
-import { householdAllergies, loadRamadanShare, type RamadanShare } from '@/shared/ramadan-share';
-import { scheduleRamadanReminders } from '@/lib/ramadan-reminders';
+import { loadRamadanShare, type RamadanShare } from '@/shared/ramadan-share';
+import { hhmm, ramadanFamily } from '@/lib/ramadan-family';
+import { askForAlerts } from '@/lib/adhan-alerts';
+import { refreshRamadanReminders } from '@/lib/ramadan-reminders';
 import { RamadanRecipes } from '@/components/ramadan-recipes';
 import { PantryReminder } from '@/components/pantry-reminder';
 import type { PantryLike } from '@/shared/pantry-engine';
 import { colors } from '@/theme';
 
 type Tab = 'today' | 'plan' | 'recipes' | 'shopping';
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Has Ramadan begun (the family's own date)? */
 const isStarted = (start: string) => new Date() >= new Date(`${start}T00:00:00`);
@@ -147,26 +145,7 @@ export default function RamadanMeals() {
   }, [dates, prayer]);
   const swaps: RamadanSwaps = settings.swaps;
   const family = useMemo(
-    () => ({
-      // Everyone in the household: the shared plan is safe for all of them.
-      allergies: householdAllergies(k.prefs?.allergies ?? [], share ?? null),
-      diets: k.prefs?.dietaryPreferences ?? [],
-      cuisines: settings.cuisines,
-      dislikes: k.prefs?.dislikes ?? [],
-      health: settings.health,
-      balancedSuhoor: settings.balancedSuhoor,
-      budget: settings.kitchenMinutes,
-      portions: ramadanPortions(settings),
-      freshSuhoor: settings.cookTimes.includes('suhoor'),
-      dayBudget: ramadanDayMinutes(settings, dates, (d) => {
-        const t = timesByDate.get(d);
-        return t ? hhmm(t.maghrib) : null;
-      }),
-      freezerDays: ramadanFreezerDays(settings, dates),
-      freezerMains: ramadanFreezerMains(settings, dates),
-      // Evenings free for a little prep: dishes count only what is left to do on the day.
-      eveningPrep: !settings.evenings.includes('work') && !settings.evenings.includes('visits'),
-    }),
+    () => ramadanFamily(settings, k.prefs, share ?? null, dates, timesByDate),
     [k.prefs, settings, dates, timesByDate, share]
   );
   const cuisineList = useMemo(() => (recipes && flags ? ramadanCuisines(recipes.filter((r) => flags.iftar.has(r.id) || flags.suhoor.has(r.id))) : []), [recipes, flags]);
@@ -237,14 +216,11 @@ export default function RamadanMeals() {
     });
   }, [today, plan, todayIndex, stages, settings, timesByDate, batches]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Phone reminders for today's jobs, only once Ramadan has started.
+  // Phone reminders follow the plan as soon as it changes.
   useEffect(() => {
-    if (!saved || preview || !jobs.length) return;
-    scheduleRamadanReminders(
-      jobs.filter((j) => j.kind !== 'maghrib' && j.kind !== 'fajr'),
-      saved.reminders
-    ).catch(() => {});
-  }, [jobs, saved, preview]);
+    if (!saved) return;
+    refreshRamadanReminders({ settings: saved }).catch(() => {});
+  }, [saved]);
 
   // Breakfast and lunch for those eating during the day.
   const daytime = useMemo(
@@ -348,7 +324,7 @@ export default function RamadanMeals() {
                 if (!(sharedPlan && JSON.stringify(next) === JSON.stringify(settings))) await save(next);
                 setEditing(false);
                 // Asks for permission once, when reminders are wanted.
-                if (next.reminders) scheduleRamadanReminders([], true, true).catch(() => {});
+                if (next.reminders) askForAlerts().then(() => refreshRamadanReminders({ settings: next })).catch(() => {});
               } catch (e) {
                 showAlert(tr('Could not save'), e instanceof Error ? e.message : tr('Please try again.'));
               }

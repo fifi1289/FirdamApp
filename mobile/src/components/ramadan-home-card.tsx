@@ -42,9 +42,9 @@ export function RamadanHomeCard({ now }: { now: Date }) {
             {tr('Quran & duas')}
           </T>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/ramadan-meals?tab=recipes')} style={small}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/ramadan-shopping')} style={small}>
           <T size={14} weight="bold" color={colors.white}>
-            {tr('Recipes')}
+            {tr('Ramadan shopping')}
           </T>
         </Pressable>
       </View>
